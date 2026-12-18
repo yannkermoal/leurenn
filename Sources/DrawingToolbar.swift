@@ -4,13 +4,15 @@ private final class ToolbarButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Barre d'outils en verre, en haut de l'écran pendant le mode dessin.
-/// Ligne 1 : outils, épaisseur, couleurs, actions. Ligne 2 (si une forme est choisie) : les formes.
+/// Barre d'outils Liquid Glass, en haut de l'écran pendant le mode dessin.
+/// Capsules de verre groupées (outils · style · actions · Terminer) qui se fondent entre elles ;
+/// la capsule des formes apparaît dessous quand une forme est choisie.
 final class DrawingToolbar: NSView {
-    private let glass = GlassView(cornerRadius: 20)
+    // Distance de fusion plus petite que l'écart entre capsules : elles restent séparées.
+    private let container: GlassContainer
     private let rows = NSStackView()
-    private let mainRow = NSStackView()
-    private let shapesRow = NSStackView()
+    private let topRow = NSStackView()
+    private var shapesCapsule: NSView!
     private var toolButtons: [NSButton] = []
     private var shapesButton: NSButton!
     private var widthButtons: [NSButton] = []
@@ -26,99 +28,122 @@ final class DrawingToolbar: NSView {
     var onDone: (() -> Void)?
 
     private static let iconConfig = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-    private static let idleTint = NSColor.white.withAlphaComponent(0.82)
-    private static let selectedBackground = NSColor.white.withAlphaComponent(0.2).cgColor
+    private static let idleTint = NSColor.white.withAlphaComponent(0.85)
+    private static let selectedBackground = NSColor.white.withAlphaComponent(0.22).cgColor
+    /// Hauteur d'un bouton ; la capsule fait 5 pt de plus de chaque côté (coins concentriques).
+    private static let buttonSize: CGFloat = 30
+    private static let capsuleInset: CGFloat = 5
 
     init(mode: Mode = .screen) {
         self.mode = mode
+        // Dans une fenêtre inactive (capture épinglée), le verre fusionné déborde d'une capsule à l'autre :
+        // chaque capsule y garde son propre verre.
+        container = GlassContainer(spacing: 2, merge: mode == .screen)
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glass)
+        container.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(container)
 
         rows.orientation = .vertical
         rows.alignment = .centerX
-        rows.spacing = 4
-        rows.edgeInsets = NSEdgeInsets(top: 7, left: 10, bottom: 7, right: 10)
+        rows.spacing = 8
         rows.translatesAutoresizingMaskIntoConstraints = false
-        glass.contentView.addSubview(rows)
-        for row in [mainRow, shapesRow] {
-            row.orientation = .horizontal
-            row.alignment = .centerY
-            row.spacing = 3
-            rows.addArrangedSubview(row)
-        }
+        container.contentView.addSubview(rows)
+        topRow.orientation = .horizontal
+        topRow.alignment = .centerY
+        topRow.spacing = 8
+        rows.addArrangedSubview(topRow)
         NSLayoutConstraint.activate([
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            rows.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
-            rows.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
-            rows.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
-            rows.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+            container.leadingAnchor.constraint(equalTo: leadingAnchor),
+            container.trailingAnchor.constraint(equalTo: trailingAnchor),
+            container.topAnchor.constraint(equalTo: topAnchor),
+            container.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rows.leadingAnchor.constraint(equalTo: container.contentView.leadingAnchor),
+            rows.trailingAnchor.constraint(equalTo: container.contentView.trailingAnchor),
+            rows.topAnchor.constraint(equalTo: container.contentView.topAnchor),
+            rows.bottomAnchor.constraint(equalTo: container.contentView.bottomAnchor),
         ])
 
-        // Ligne 1 : outils
-        for tool in Tool.mainTools { mainRow.addArrangedSubview(toolButton(tool)) }
+        // Capsule 1 : outils
+        var tools: [NSView] = Tool.mainTools.map(toolButton)
         shapesButton = iconButton(Tool.arrow.symbol, tip: "Formes", action: #selector(shapesTapped))
-        mainRow.addArrangedSubview(shapesButton)
-        for tool in Tool.editTools { mainRow.addArrangedSubview(toolButton(tool)) }
-        mainRow.addArrangedSubview(separator())
+        tools.append(shapesButton)
+        tools += Tool.editTools.map(toolButton)
+        topRow.addArrangedSubview(capsule(tools))
 
-        // Épaisseur
+        // Capsule 2 : épaisseur et couleurs
+        var style: [NSView] = []
         for (i, name) in Tool.widthNames.enumerated() {
-            let b = plainButton(tip: "Épaisseur : \(name)", action: #selector(widthTapped(_:)), width: 24)
+            let b = plainButton(tip: "Épaisseur : \(name)", action: #selector(widthTapped(_:)), width: 26)
             b.tag = i
             b.image = Self.dot(diameter: [4, 7, 11][i], color: .white)
             widthButtons.append(b)
-            mainRow.addArrangedSubview(b)
+            style.append(b)
         }
-        mainRow.addArrangedSubview(separator())
-
-        // Couleurs
+        style.append(separator())
         for (i, entry) in Palette.colors.enumerated() {
-            let b = plainButton(tip: "\(entry.name) (\(i + 1))", action: #selector(colorTapped(_:)), width: 24)
+            let b = plainButton(tip: "\(entry.name) (\(i + 1))", action: #selector(colorTapped(_:)), width: 26)
             b.tag = i
             colorButtons.append(b)
-            mainRow.addArrangedSubview(b)
+            style.append(b)
         }
-        mainRow.addArrangedSubview(separator())
+        topRow.addArrangedSubview(capsule(style))
 
-        // Actions
+        // Capsule 3 : actions
+        var actions: [NSView] = []
         if mode == .screen {
             let board = iconButton("rectangle.inset.filled", tip: "Tableau blanc (W) / noir (K)", action: #selector(boardTapped))
             boardButton = board
-            mainRow.addArrangedSubview(board)
-            mainRow.addArrangedSubview(iconButton("crop", tip: "Capturer une zone (⌘⇧S)", action: #selector(captureZoneTapped)))
-            mainRow.addArrangedSubview(iconButton("camera", tip: "Capturer tout l'écran (⌘S)", action: #selector(captureTapped)))
+            actions.append(board)
+            actions.append(iconButton("crop", tip: "Capturer une zone (⌘⇧S)", action: #selector(captureZoneTapped)))
+            actions.append(iconButton("camera", tip: "Capturer tout l'écran (⌘S)", action: #selector(captureTapped)))
         }
-        mainRow.addArrangedSubview(iconButton("arrow.uturn.backward", tip: "Annuler (⌘Z)", action: #selector(undoTapped)))
-        mainRow.addArrangedSubview(iconButton("trash", tip: "Tout effacer (⌫)", action: #selector(clearTapped)))
-        mainRow.addArrangedSubview(separator())
+        actions.append(iconButton("arrow.uturn.backward", tip: "Annuler (⌘Z)", action: #selector(undoTapped)))
+        actions.append(iconButton("trash", tip: "Tout effacer (⌫)", action: #selector(clearTapped)))
+        topRow.addArrangedSubview(capsule(actions))
 
-        let done = ToolbarButton(title: mode == .screen ? "Terminer" : "OK", target: self, action: #selector(doneTapped))
-        // Pastille violette dessinée à la main : même rendu que la fenêtre soit active ou non.
+        // Capsule 4 : Terminer, en verre teinté (action principale)
+        let done = ToolbarButton(title: "", target: self, action: #selector(doneTapped))
         done.isBordered = false
-        done.wantsLayer = true
-        done.layer?.backgroundColor = brandNSColor.cgColor
-        done.layer?.cornerRadius = 9
-        done.attributedTitle = NSAttributedString(string: done.title, attributes: [
+        done.attributedTitle = NSAttributedString(string: mode == .screen ? "Terminer" : "OK", attributes: [
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.white,
         ])
-        done.widthAnchor.constraint(equalToConstant: mode == .screen ? 84 : 48).isActive = true
-        done.heightAnchor.constraint(equalToConstant: 28).isActive = true
-        done.keyEquivalent = ""
+        done.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
+        done.widthAnchor.constraint(equalToConstant: mode == .screen ? 76 : 40).isActive = true
         done.toolTip = mode == .screen ? "Quitter le mode dessin (Échap)" : "Terminer l'annotation et copier (↩)"
-        mainRow.addArrangedSubview(done)
+        topRow.addArrangedSubview(capsule([done], tint: brandNSColor.withAlphaComponent(0.9),
+                                          fill: brandNSColor.withAlphaComponent(0.55)))
 
-        // Ligne 2 : formes
-        for tool in Tool.shapes { shapesRow.addArrangedSubview(toolButton(tool)) }
-        shapesRow.addArrangedSubview(separator())
+        // Capsule des formes (sous les outils)
+        var shapes: [NSView] = Tool.shapes.map(toolButton)
+        shapes.append(separator())
         fillButton = iconButton("square", tip: "Remplir les formes (V)", action: #selector(fillTapped))
-        shapesRow.addArrangedSubview(fillButton)
+        shapes.append(fillButton)
+        shapesCapsule = capsule(shapes)
+        rows.addArrangedSubview(shapesCapsule)
 
         refresh()
+    }
+
+    /// Une capsule de verre contenant une rangée de boutons.
+    private func capsule(_ views: [NSView], tint: NSColor? = NSColor.black.withAlphaComponent(0.22),
+                         fill: NSColor? = NSColor.black.withAlphaComponent(0.12)) -> NSView {
+        let glass = GlassView(tint: tint, fill: fill, capsule: true)
+        let stack = NSStackView(views: views)
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.spacing = 2
+        let inset = Self.capsuleInset
+        stack.edgeInsets = NSEdgeInsets(top: inset, left: inset + 2, bottom: inset, right: inset + 2)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+        ])
+        return glass
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -137,7 +162,7 @@ final class DrawingToolbar: NSView {
         shapesButton.toolTip = "Formes (\(manager.lastShape.title))"
         shapesButton.layer?.backgroundColor = shapeSelected ? Self.selectedBackground : nil
         shapesButton.contentTintColor = shapeSelected ? .white : Self.idleTint
-        shapesRow.isHidden = !shapeSelected
+        shapesCapsule.isHidden = !shapeSelected
 
         for b in widthButtons {
             b.layer?.backgroundColor = b.tag == manager.widthIndex ? Self.selectedBackground : nil
@@ -188,7 +213,7 @@ final class DrawingToolbar: NSView {
     }
 
     private func iconButton(_ name: String, tip: String, action: Selector) -> NSButton {
-        let b = plainButton(tip: tip, action: action, width: 30)
+        let b = plainButton(tip: tip, action: action, width: 32)
         b.image = symbol(name)
         b.contentTintColor = Self.idleTint
         return b
@@ -200,9 +225,10 @@ final class DrawingToolbar: NSView {
         b.imagePosition = .imageOnly
         b.toolTip = tip
         b.wantsLayer = true
-        b.layer?.cornerRadius = 8
+        b.layer?.cornerRadius = Self.buttonSize / 2 // capsule, concentrique avec la capsule de verre
+        b.layer?.cornerCurve = .continuous
         b.widthAnchor.constraint(equalToConstant: width).isActive = true
-        b.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        b.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
         return b
     }
 
@@ -213,7 +239,7 @@ final class DrawingToolbar: NSView {
         line.widthAnchor.constraint(equalToConstant: 1).isActive = true
         line.heightAnchor.constraint(equalToConstant: 18).isActive = true
         let wrapper = NSStackView(views: [line])
-        wrapper.edgeInsets = NSEdgeInsets(top: 0, left: 5, bottom: 0, right: 5)
+        wrapper.edgeInsets = NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 4)
         return wrapper
     }
 

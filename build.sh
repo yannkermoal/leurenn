@@ -39,7 +39,10 @@ cp "$BUILD_DIR/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 echo "→ Signature…"
 xattr -cr "$APP"
 IDENTITY=""
-for name in "${SIGN_IDENTITY:-}" "TouchPresent Dev" "PresenTouche Dev"; do
+# Paquet public (release) ou SIGN_IDENTITY=- : signature « ad hoc », sans certificat personnel.
+CANDIDATES=("${SIGN_IDENTITY:-}" "TouchPresent Dev" "PresenTouche Dev")
+if [ "${1:-}" = "release" ] || [ "${SIGN_IDENTITY:-}" = "-" ]; then CANDIDATES=(); fi
+for name in "${CANDIDATES[@]+"${CANDIDATES[@]}"}"; do
   [ -z "$name" ] && continue
   IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk -v n="\"$name\"" 'index($0, n) {print $2; exit}')
   [ -n "$IDENTITY" ] && break
@@ -47,7 +50,7 @@ done
 if [ -n "$IDENTITY" ]; then
   codesign --force --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$APP"
 else
-  echo "   (aucun certificat de signature trouvé : signature locale simple)"
+  echo "   (signature « ad hoc », sans certificat)"
   codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 fi
 

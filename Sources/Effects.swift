@@ -67,7 +67,8 @@ final class SpotlightView: NSView {
 
 /// Pastille du minuteur, en haut à droite de l'écran principal.
 final class TimerView: NSView {
-    private let glass = GlassView(cornerRadius: 14, fill: NSColor.black.withAlphaComponent(0.45))
+    private let glass = GlassView(tint: NSColor.black.withAlphaComponent(0.4),
+                                  fill: NSColor.black.withAlphaComponent(0.2), capsule: true)
     private let label = NSTextField(labelWithString: "")
 
     init() {
@@ -89,7 +90,7 @@ final class TimerView: NSView {
         label.stringValue = text
         label.textColor = color
         let size = label.cell?.cellSize ?? .zero
-        setFrameSize(NSSize(width: ceil(size.width) + 32, height: ceil(size.height) + 14))
+        setFrameSize(NSSize(width: ceil(size.width) + 36, height: ceil(size.height) + 16))
         superview?.needsLayout = true
     }
 

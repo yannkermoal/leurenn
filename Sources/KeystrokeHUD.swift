@@ -14,15 +14,15 @@ final class KeyBubble: NSView {
     private let label = NSTextField(labelWithString: "")
     private let glass: GlassView
     private let scale: CGFloat
-    private var padH: CGFloat { 22 * scale }
+    private var padH: CGFloat { 26 * scale }
     private var padV: CGFloat { 10 * scale }
 
     init(isText: Bool, scale: CGFloat) {
         self.isText = isText
         self.scale = scale
-        // Verre foncé : lisible sur n'importe quel fond, même en vidéo.
-        glass = GlassView(cornerRadius: 16 * scale, tint: NSColor.black.withAlphaComponent(0.7),
-                          fill: NSColor.black.withAlphaComponent(0.5))
+        // Capsule de verre fumé : lisible sur n'importe quel fond, même en vidéo.
+        glass = GlassView(tint: NSColor.black.withAlphaComponent(0.45),
+                          fill: NSColor.black.withAlphaComponent(0.22), capsule: true)
         super.init(frame: .zero)
         glass.frame = bounds
         glass.autoresizingMask = [.width, .height]

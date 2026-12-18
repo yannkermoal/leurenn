@@ -81,7 +81,7 @@ final class PinnedCapture: NSObject {
         let w = HoverPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         w.backgroundColor = .clear
         w.isOpaque = false
-        w.hasShadow = true
+        w.hasShadow = false // le verre a sa propre ombre
         w.level = PinWindow.pinLevel
         w.isReleasedWhenClosed = false
         w.alphaValue = 0
@@ -468,14 +468,14 @@ private final class PinActionBar: NSView {
         self.owner = owner
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
-        let glass = GlassView(cornerRadius: 16)
+        let glass = GlassView(fill: NSColor.black.withAlphaComponent(0.12), capsule: true)
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
 
         let stack = NSStackView()
         stack.orientation = .horizontal
         stack.spacing = 2
-        stack.edgeInsets = NSEdgeInsets(top: 5, left: 6, bottom: 5, right: 6)
+        stack.edgeInsets = NSEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
         stack.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(stack)
 
@@ -529,6 +529,20 @@ private final class ActionButton: NSButton {
         self.action = #selector(run)
         widthAnchor.constraint(equalToConstant: 32).isActive = true
         heightAnchor.constraint(equalToConstant: 30).isActive = true
+        // Survol : petite capsule claire, concentrique avec la barre.
+        wantsLayer = true
+        layer?.cornerRadius = 15
+        layer?.cornerCurve = .continuous
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        layer?.backgroundColor = NSColor.white.withAlphaComponent(0.18).cgColor
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        layer?.backgroundColor = nil
     }
 
     required init?(coder: NSCoder) { fatalError() }

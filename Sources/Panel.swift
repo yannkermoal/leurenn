@@ -66,7 +66,8 @@ private struct MainPage: View {
             if model.keysNeedPermission() { permissionBanner }
             drawButton
 
-            HStack(alignment: .top, spacing: 0) {
+            GlassGroup(spacing: 14) {
+              HStack(alignment: .top, spacing: 0) {
                 RoundToggle(icon: "keyboard", title: "Touches", shortcut: "⌃⌥K", isOn: settings.showKeys) {
                     settings.showKeys.toggle()
                 }
@@ -79,8 +80,10 @@ private struct MainPage: View {
                 RoundToggle(icon: "plus.magnifyingglass", title: "Loupe", shortcut: "⌃⌥L", isOn: manager.magnifier.isActive) {
                     model.closeThen { OverlayManager.shared.toggleMagnifier() }
                 }
+              }
             }
 
+            // Contenu : fond discret, coins concentriques (18 = 12 des lignes + 6 de marge).
             VStack(spacing: 2) {
                 captureRow
                 timerRow
@@ -88,7 +91,7 @@ private struct MainPage: View {
                 todoRow
             }
             .padding(6)
-            .modifier(GlassCard(cornerRadius: 18, tint: nil))
+            .modifier(GroupFill(cornerRadius: 18))
 
             footer
         }
@@ -142,7 +145,7 @@ private struct MainPage: View {
             Button("Autoriser") { model.requestKeyPermission() }.controlSize(.small)
         }
         .padding(10)
-        .modifier(GlassCard(cornerRadius: 14, tint: .orange.opacity(0.18)))
+        .modifier(GroupFill(cornerRadius: 18, color: .orange.opacity(0.14)))
     }
 
     private var drawButton: some View {
@@ -221,7 +224,7 @@ private struct MainPage: View {
         .buttonStyle(.borderless)
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -334,7 +337,7 @@ private struct SettingsPage: View {
                         Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
                             .frame(width: 28, height: 28)
                     }
-                    .modifier(GlassButton())
+                    .modifier(GlassButton(circle: true))
                     Spacer()
                 }
             }
@@ -342,17 +345,19 @@ private struct SettingsPage: View {
             .padding(.top, 14)
             .padding(.bottom, 8)
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    keysSection
-                    cursorSection
-                    drawingSection
-                    effectsSection
-                    notesSection
-                    generalSection
-                }
-                .padding(16)
+            // Formulaire natif groupé : contrôles et sections au style système (Liquid Glass sur macOS 26).
+            Form {
+                keysSection
+                cursorSection
+                drawingSection
+                effectsSection
+                notesSection
+                generalSection
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .toggleStyle(.switch)
+            .controlSize(.small)
             .tint(brandColor)
             .frame(height: 500)
         }
@@ -383,8 +388,7 @@ private struct SettingsPage: View {
                 }
             }
             Toggle("Montrer ⌘ + clic, ⇧ + clic…", isOn: bind(\.showModifierClicks))
-            Divider().opacity(0.4)
-            Text("Jamais affichées dans").font(.system(size: 12, weight: .medium))
+            Text("Jamais affichées dans").foregroundStyle(.secondary)
             ForEach(s.excludedApps, id: \.self) { id in
                 HStack(spacing: 8) {
                     AppIcon(bundleID: id)
@@ -546,18 +550,10 @@ private struct SettingsSection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Section {
+            content
+        } header: {
             Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-            VStack(alignment: .leading, spacing: 10) { content }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .font(.system(size: 12))
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(GlassCard(cornerRadius: 14, tint: nil))
         }
     }
 }
@@ -571,9 +567,7 @@ private struct LabeledRow<Content: View>: View {
     }
 
     var body: some View {
-        HStack {
-            Text(label)
-            Spacer()
+        LabeledContent(label) {
             content.pickerStyle(.segmented).labelsHidden().fixedSize()
         }
     }
