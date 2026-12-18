@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var overlays: OverlayManager { OverlayManager.shared }
 
     // Codes physiques des touches (identiques en AZERTY et QWERTY)
-    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31 }
+    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38 }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NotesStorage.migrateLegacyFolder()
         PostItController.shared.loadAll()
         PinnedCapture.warmUpTextRecognition()
+        ActivityTracker.shared.start()
         installMouseMonitors()
         registerHotKeys()
 
@@ -40,12 +41,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NotificationCenter.default.addObserver(forName: .drawingStateChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateIcon()
         }
+        NotificationCenter.default.addObserver(forName: .focusChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.updateIcon()
+        }
 
         if settings.didOnboard {
             applyKeyMonitorState()
         } else {
             showWelcome()
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if FocusController.shared.isInSession { FocusController.shared.stopSession() }
+        ActivityTracker.shared.save()
+        ActivityTracker.shared.writeSummary()
     }
 
     // MARK: Panneau en verre
@@ -163,15 +173,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hk.register(keyCode: Key.t) { OverlayManager.shared.timer.toggle() }
         hk.register(keyCode: Key.n) { PostItController.shared.newNote() }
         hk.register(keyCode: Key.o) { TodoPanelController.shared.toggle() }
+        hk.register(keyCode: Key.f) { FocusController.shared.toggleSession() }
+        hk.register(keyCode: Key.j) { DashboardController.shared.toggle() }
     }
 
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
         let symbol: String
+        let focus = FocusController.shared
+        if let text = focus.menuBarText {
+            statusItem.length = NSStatusItem.variableLength
+            button.attributedTitle = NSAttributedString(string: " " + text, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
+            button.imagePosition = .imageLeading
+        } else if statusItem.length != NSStatusItem.squareLength {
+            statusItem.length = NSStatusItem.squareLength
+            button.title = ""
+            button.imagePosition = .imageOnly
+        }
         if overlays.isDrawing {
             symbol = "pencil.tip.crop.circle.fill"
         } else if settings.showKeys && !keyMonitor.isRunning {
             symbol = "exclamationmark.triangle"
+        } else if focus.isOnBreak {
+            symbol = "cup.and.saucer.fill"
+        } else if focus.isInSession {
+            symbol = "scope"
         } else {
             symbol = "cursorarrow.rays"
         }
@@ -202,6 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ⌃⌥R  capture d'une zone            ⌃⌥P  capture de l'écran
         ⌃⌥T  minuteur
         ⌃⌥N  nouveau post-it                 ⌃⌥O  tâches
+        ⌃⌥F  session de concentration     ⌃⌥J  ma journée (temps, score)
 
         Pendant le dessin
         P crayon · S surligneur · A laser · T texte
@@ -218,6 +246,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         Elle est copiée et reste épinglée à l'écran :
           glisser pour la déplacer · double-clic ou E pour l'annoter (↩ : terminer et copier)
           ⌘C copier · ⌘S enregistrer · clic droit : copier le texte · Échap fermer
+
+        Ma journée : le temps passé dans chaque app est noté automatiquement (sur ce Mac),
+        avec un score de concentration, des rappels de pause et, pendant une session,
+        un écran qui intercepte les apps et sites qui distraient.
 
         Post-it et tâches : fichiers Markdown sauvegardés automatiquement
         dans \(NotesStorage.displayPath).

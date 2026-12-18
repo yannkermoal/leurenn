@@ -17,7 +17,7 @@ final class PanelModel: ObservableObject {
     private var observers: [Any] = []
 
     init() {
-        for name in [Notification.Name.settingsChanged, .drawingStateChanged] {
+        for name in [Notification.Name.settingsChanged, .drawingStateChanged, .focusChanged, .activityUpdated] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                 [weak self] _ in self?.version += 1
             })
@@ -85,6 +85,7 @@ private struct MainPage: View {
 
             // Contenu : fond discret, coins concentriques (18 = 12 des lignes + 6 de marge).
             VStack(spacing: 2) {
+                focusRow
                 captureRow
                 timerRow
                 postItRow
@@ -122,6 +123,7 @@ private struct MainPage: View {
 
     private var isBusy: Bool {
         manager.isDrawing || manager.spotlightOn || manager.magnifier.isActive || manager.timer.isRunning
+            || FocusController.shared.isInSession || FocusController.shared.isOnBreak
     }
 
     private var status: String {
@@ -130,6 +132,8 @@ private struct MainPage: View {
         if manager.spotlightOn { on.append("projecteur") }
         if manager.magnifier.isActive { on.append("loupe") }
         if manager.timer.isRunning { on.append("minuteur") }
+        if FocusController.shared.isInSession { on.append("concentration") }
+        if FocusController.shared.isOnBreak { on.append("pause") }
         return on.isEmpty ? "Prêt" : "Actif : " + on.joined(separator: ", ")
     }
 
@@ -170,6 +174,38 @@ private struct MainPage: View {
     }
 
     // MARK: Outils
+
+    private var focusRow: some View {
+        let focus = FocusController.shared
+        let tracker = ActivityTracker.shared
+        let stats = DayStats(log: tracker.log, segments: tracker.segments)
+        let title: String, subtitle: String
+        if focus.isInSession {
+            title = "En concentration"
+            subtitle = PresentationTimer.format(Int(focus.sessionRemaining.rounded(.up))) + " restantes · \(focus.sessionMinutes) min"
+        } else if focus.isOnBreak {
+            title = "En pause"
+            subtitle = PresentationTimer.format(Int(focus.breakRemaining.rounded(.up))) + " restantes"
+        } else {
+            title = "Ma journée"
+            subtitle = !settings.trackTime ? "Suivi du temps en pause"
+                : stats.activeTime < 300 ? "Suivi du temps actif"
+                : "Score \(stats.score) · \(DayStats.format(stats.activeTime)) actives"
+        }
+        return ToolRow(model: model, id: "focus", icon: focus.isOnBreak ? "cup.and.saucer.fill" : "scope", color: .indigo,
+                       title: title, subtitle: subtitle, shortcut: "⌃⌥J",
+                       action: { model.closeThen { DashboardController.shared.show() } }) {
+            if focus.isOnBreak {
+                RowAccessory(icon: "play.fill", help: "Terminer la pause") { focus.endBreak(early: true) }
+            } else {
+                RowAccessory(icon: focus.isInSession ? "stop.fill" : "play.fill",
+                             help: focus.isInSession ? "Arrêter la session (⌃⌥F)"
+                                 : "Session de concentration de \(settings.focusMinutes) min (⌃⌥F)") {
+                    focus.toggleSession()
+                }
+            }
+        }
+    }
 
     private var captureRow: some View {
         ToolRow(model: model, id: "capture", icon: "camera.viewfinder", color: .cyan,
@@ -352,6 +388,7 @@ private struct SettingsPage: View {
                 drawingSection
                 effectsSection
                 notesSection
+                focusSection
                 generalSection
             }
             .formStyle(.grouped)
@@ -511,6 +548,52 @@ private struct SettingsPage: View {
     private func reloadNotes() {
         PostItController.shared.loadAll()
         TodoStore.shared.load()
+    }
+
+    private var focusSection: some View {
+        SettingsSection(title: "Temps et concentration", icon: "scope") {
+            Toggle("Suivre le temps passé dans les apps", isOn: bind(\.trackTime))
+            LabeledRow("Session") {
+                Picker("", selection: bind(\.focusMinutes)) {
+                    ForEach([25, 50, 90], id: \.self) { Text("\($0) min").tag($0) }
+                }
+            }
+            LabeledRow("Rappel de pause") {
+                Picker("", selection: bind(\.breakReminderMinutes)) {
+                    Text("Jamais").tag(0)
+                    ForEach([30, 50, 60, 90], id: \.self) { Text("après \($0) min").tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            LabeledRow("Durée de la pause") {
+                Picker("", selection: bind(\.breakMinutes)) {
+                    ForEach([3, 5, 10, 15], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            Toggle("Intercepter les distractions en session", isOn: bind(\.blockDistractions))
+            Toggle("Résumé du jour en Markdown (\(NotesStorage.cloudName))", isOn: bind(\.dailySummary))
+            Text("Les détails restent sur ce Mac. Avec l'autorisation « Enregistrement de l'écran », les sites (YouTube, GitHub…) sont reconnus dans le titre de la fenêtre, qui n'est jamais enregistré.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button("Ouvrir Ma journée") { model.closeThen { DashboardController.shared.show() } }
+                Button("Effacer l'historique…") { model.closeThen { confirmErase() } }
+            }
+            .buttonStyle(.borderless)
+            .font(.system(size: 12))
+        }
+    }
+
+    private func confirmErase() {
+        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+        let alert = NSAlert()
+        alert.messageText = "Effacer l'historique du temps ?"
+        alert.informativeText = "Toutes les journées enregistrées sur ce Mac vont dans la corbeille. Les résumés Markdown déjà écrits ne sont pas touchés."
+        alert.addButton(withTitle: "Effacer")
+        alert.addButton(withTitle: "Annuler")
+        alert.buttons.first?.hasDestructiveAction = true
+        if alert.runModal() == .alertFirstButtonReturn { ActivityTracker.shared.eraseHistory() }
     }
 
     private var generalSection: some View {

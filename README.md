@@ -52,6 +52,19 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   `Touch Present/Post-it/*.md` et `Touch Present/Tâches.md` (`- [ ]` / `- [x]`), lisibles partout,
   par exemple dans Obsidian
 
+### Temps et concentration (inspiré de Rize)
+- **Suivi automatique** du temps passé dans chaque app, classée par catégorie (code, design, documents,
+  réunions, messagerie, divertissement, réseaux sociaux…). Les sites courants (YouTube, GitHub, Figma,
+  Google Docs…) sont reconnus dans le navigateur. Une catégorie se change d'un clic.
+- **Ma journée** (`⌃⌥J`) : score de concentration sur 100, temps actif, temps de concentration,
+  changements de contexte, distractions, chronologie colorée, classement des apps et sites
+- **Sessions de concentration** (`⌃⌥F`) de 25, 50 ou 90 min, avec le compte à rebours dans la barre des menus
+- **Anti-distraction** : pendant une session, ouvrir une app ou un site qui distrait affiche un écran
+  « Revenir au travail », avec 10 s d'attente avant de pouvoir continuer
+- **Rappels de pause** après un temps de travail sans arrêt, et un écran de pause plein écran
+- **Résumé du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md`
+- Le suivi s'arrête tout seul après 3 min d'inactivité, et ne dérange jamais pendant un dessin ou le minuteur
+
 ## Installation
 
 ### Télécharger
@@ -81,7 +94,7 @@ cd touch-present
 | Autorisation | Pour quoi | Où |
 |---|---|---|
 | Surveillance de l'entrée | afficher les touches | Réglages Système › Confidentialité et sécurité |
-| Enregistrement de l'écran | loupe et captures | idem (quittez et rouvrez l'app ensuite) |
+| Enregistrement de l'écran | loupe, captures, reconnaissance des sites | idem (quittez et rouvrez l'app ensuite) |
 
 L'app demande chaque autorisation au moment où elle en a besoin. Les champs de mot de passe ne sont
 jamais affichés : macOS en bloque la lecture.
@@ -107,6 +120,8 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 | `⌃⌥T` | Démarrer / mettre en pause le minuteur |
 | `⌃⌥N` | Nouveau post-it |
 | `⌃⌥O` | Afficher / masquer les tâches |
+| `⌃⌥F` | Démarrer / arrêter une session de concentration |
+| `⌃⌥J` | Ma journée (temps, score, apps) |
 
 **Pendant le dessin** : `P` crayon · `S` surligneur · `A` laser · `T` texte · `H` flouter · `X` gomme ·
 `M` déplacer · `F` flèche · `D` double flèche · `L` ligne · `R` rectangle · `C` cercle · `G` triangle ·
@@ -122,6 +137,9 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 Touch Present ne se connecte à rien : pas de compte, pas de statistiques, pas de réseau.
 Les touches affichées ne sont jamais enregistrées. Post-it et tâches sont de simples fichiers dans
 le dossier de votre choix.
+Le suivi du temps reste sur ce Mac (`~/Library/Application Support/Touch Present/Activité`) ; seul le
+résumé Markdown, si vous le gardez activé, va dans votre dossier cloud. Le titre des fenêtres sert à
+reconnaître un site mais n'est jamais enregistré. Le suivi se met en pause ou s'efface dans les réglages.
 
 ## Code
 
@@ -137,6 +155,7 @@ Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`
 | `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift` | touches et raccourcis |
 | `CursorView.swift`, `Effects.swift`, `Magnifier.swift`, `PresentationTimer.swift` | curseur, projecteur, loupe, minuteur |
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
+| `Activity.swift`, `Focus.swift`, `Dashboard.swift` | suivi du temps, sessions, pauses, Ma journée |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.

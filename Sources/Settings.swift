@@ -59,6 +59,12 @@ final class Settings {
                 "com.apple.keychainaccess", "com.apple.Passwords",
             ],
             "didOnboard": false,
+            "trackTime": true,
+            "focusMinutes": 50,
+            "breakReminderMinutes": 50,
+            "breakMinutes": 5,
+            "blockDistractions": true,
+            "dailySummary": true,
         ])
     }
 
@@ -112,6 +118,31 @@ final class Settings {
     /// Les post-it étaient affichés à la dernière utilisation.
     var postItsVisible: Bool {
         get { bool("postItsVisible") } set { defaults.set(newValue, forKey: "postItsVisible") }
+    }
+
+    // MARK: Temps et concentration (façon Rize)
+
+    /// Suivi automatique du temps passé dans chaque app.
+    var trackTime: Bool { get { bool("trackTime") } set { set(newValue, "trackTime") } }
+    /// Durée d'une session de concentration.
+    var focusMinutes: Int { get { defaults.integer(forKey: "focusMinutes") } set { set(newValue, "focusMinutes") } }
+    /// Rappel de pause après ce temps de travail sans interruption (0 = jamais).
+    var breakReminderMinutes: Int {
+        get { defaults.integer(forKey: "breakReminderMinutes") } set { set(newValue, "breakReminderMinutes") }
+    }
+    /// Durée d'une pause.
+    var breakMinutes: Int { get { defaults.integer(forKey: "breakMinutes") } set { set(newValue, "breakMinutes") } }
+    /// Pendant une session, intercepter les apps et sites qui distraient.
+    var blockDistractions: Bool { get { bool("blockDistractions") } set { set(newValue, "blockDistractions") } }
+    /// Écrire le résumé de la journée en Markdown dans le dossier cloud.
+    var dailySummary: Bool { get { bool("dailySummary") } set { set(newValue, "dailySummary") } }
+
+    /// Catégories choisies par l'utilisateur (identifiant d'app ou « site:Nom » → catégorie).
+    private lazy var overridesCache: [String: String] =
+        defaults.dictionary(forKey: "categoryOverrides") as? [String: String] ?? [:]
+    var categoryOverrides: [String: String] {
+        get { overridesCache }
+        set { overridesCache = newValue; set(newValue, "categoryOverrides") }
     }
 
     var didOnboard: Bool { get { bool("didOnboard") } set { defaults.set(newValue, forKey: "didOnboard") } }
