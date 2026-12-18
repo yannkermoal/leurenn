@@ -17,7 +17,7 @@ BUILD_DIR="build"
 APP="$BUILD_DIR/$APP_NAME.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
 
-echo "→ Compilation de $APP_NAME $VERSION…"
+echo "→ Compilation de ${APP_NAME} ${VERSION}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 \
