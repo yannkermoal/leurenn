@@ -1,0 +1,233 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    private let panelModel = PanelModel()
+    private let keyMonitor = KeyMonitor()
+    private var mouseMonitors: [Any] = []
+    private let settings = Settings.shared
+    private var overlays: OverlayManager { OverlayManager.shared }
+
+    // Codes physiques des touches (identiques en AZERTY et QWERTY)
+    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31 }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
+        setUpPanel()
+        updateIcon()
+
+        overlays.rebuild()
+        NotesStorage.migrateLegacyFolder()
+        PostItController.shared.loadAll()
+        PinnedCapture.warmUpTextRecognition()
+        installMouseMonitors()
+        registerHotKeys()
+
+        keyMonitor.onKey = { OverlayManager.shared.showKey($0) }
+        keyMonitor.onStateChange = { [weak self] in
+            self?.updateIcon()
+            self?.panelModel.refresh()
+        }
+
+        NotificationCenter.default.addObserver(forName: .settingsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.applyKeyMonitorState()
+            OverlayManager.shared.settingsChanged()
+        }
+        NotificationCenter.default.addObserver(forName: .drawingStateChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.updateIcon()
+        }
+
+        if settings.didOnboard {
+            applyKeyMonitorState()
+        } else {
+            showWelcome()
+        }
+    }
+
+    // MARK: Panneau en verre
+
+    private func setUpPanel() {
+        panelModel.keysNeedPermission = { [weak self] in
+            guard let self else { return false }
+            return self.settings.showKeys && !self.keyMonitor.isRunning
+        }
+        panelModel.requestKeyPermission = { [weak self] in
+            self?.popover.performClose(nil)
+            self?.requestKeyPermission()
+            self?.keyMonitor.start()
+        }
+        panelModel.showHelp = { [weak self] in
+            self?.popover.performClose(nil)
+            self?.showHelp()
+        }
+        panelModel.close = { [weak self] in self?.popover.performClose(nil) }
+
+        let hosting = NSHostingController(rootView: ControlPanel(model: panelModel))
+        hosting.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hosting
+        popover.behavior = .transient
+        popover.animates = true
+        popover.delegate = self
+    }
+
+    /// En fermant le panneau, on rend la main à l'app où l'on travaillait.
+    func popoverDidClose(_ notification: Notification) {
+        guard !overlays.isDrawing, NSApp.isActive, NSApp.modalWindow == nil,
+              let app = panelModel.frontApp, app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else { return }
+        app.activate()
+    }
+
+    @objc private func togglePanel() {
+        guard let button = statusItem.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            panelModel.frontApp = NSWorkspace.shared.frontmostApplication
+            panelModel.showSettings = false
+            panelModel.refresh()
+            activate() // sinon le panneau s'affiche comme une fenêtre inactive (grisé)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+
+    // MARK: Démarrage
+
+    private func showWelcome() {
+        settings.didOnboard = true
+        activate()
+        let alert = NSAlert()
+        alert.messageText = "Bienvenue dans Touch Present"
+        alert.informativeText = """
+        Cliquez sur l'icône en haut à droite de l'écran pour ouvrir le panneau de contrôle.
+
+        Raccourcis à retenir :
+        ⌃⌥D  dessiner sur l'écran (Échap pour arrêter)
+        ⌃⌥K  afficher / masquer les touches
+        ⌃⌥S  projecteur      ⌃⌥L  loupe
+
+        Pour afficher les touches, macOS va vous demander l'autorisation « Surveillance de l'entrée ». \
+        Activez Touch Present dans Réglages Système, l'affichage démarrera tout seul.
+        """
+        alert.addButton(withTitle: "Autoriser l'affichage des touches")
+        alert.addButton(withTitle: "Plus tard")
+        if alert.runModal() == .alertFirstButtonReturn {
+            requestKeyPermission()
+        }
+        applyKeyMonitorState()
+    }
+
+    private func applyKeyMonitorState() {
+        if settings.showKeys { keyMonitor.start() } else { keyMonitor.stop() }
+        updateIcon()
+    }
+
+    private func installMouseMonitors() {
+        let types: NSEvent.EventTypeMask = [
+            .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+            .leftMouseDown, .rightMouseDown, .leftMouseUp, .rightMouseUp, .scrollWheel,
+        ]
+        // Moniteur global : événements reçus par les autres apps.
+        // Moniteur local : événements reçus par Touch Present (ses fenêtres transparentes).
+        let handler: (Bool) -> (NSEvent) -> Void = { isGlobal in { event in
+            let m = OverlayManager.shared
+            switch event.type {
+            case .scrollWheel: m.scrolled(event, reachedContent: isGlobal)
+            case .leftMouseDown, .rightMouseDown: m.mouseDown(event)
+            case .leftMouseUp, .rightMouseUp: m.mouseUp()
+            default: m.mouseMoved()
+            }
+        } }
+        let global = handler(true), local = handler(false)
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: types, handler: global) { mouseMonitors.append(g) }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: types, handler: { local($0); return $0 }) {
+            mouseMonitors.append(l)
+        }
+    }
+
+    private func registerHotKeys() {
+        let hk = HotKeyCenter.shared
+        hk.register(keyCode: Key.d) { OverlayManager.shared.toggleDrawing() }
+        hk.register(keyCode: Key.x) { OverlayManager.shared.clearDrawings() }
+        hk.register(keyCode: Key.k) { Settings.shared.showKeys.toggle() }
+        hk.register(keyCode: Key.c) { Settings.shared.highlightCursor.toggle() }
+        hk.register(keyCode: Key.s) { OverlayManager.shared.toggleSpotlight() }
+        hk.register(keyCode: Key.l) { OverlayManager.shared.toggleMagnifier() }
+        hk.register(keyCode: Key.p) { OverlayManager.shared.captureScreen() }
+        hk.register(keyCode: Key.r) { OverlayManager.shared.captureSelection() }
+        hk.register(keyCode: Key.t) { OverlayManager.shared.timer.toggle() }
+        hk.register(keyCode: Key.n) { PostItController.shared.newNote() }
+        hk.register(keyCode: Key.o) { TodoPanelController.shared.toggle() }
+    }
+
+    private func updateIcon() {
+        guard let button = statusItem?.button else { return }
+        let symbol: String
+        if overlays.isDrawing {
+            symbol = "pencil.tip.crop.circle.fill"
+        } else if settings.showKeys && !keyMonitor.isRunning {
+            symbol = "exclamationmark.triangle"
+        } else {
+            symbol = "cursorarrow.rays"
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Touch Present")
+        image?.isTemplate = true
+        button.image = image
+        button.toolTip = "Touch Present"
+    }
+
+    // MARK: Autorisations et aide
+
+    private func requestKeyPermission() {
+        if !CGRequestListenEventAccess(),
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func showHelp() {
+        activate()
+        let alert = NSAlert()
+        alert.messageText = "Raccourcis de Touch Present"
+        alert.informativeText = """
+        Partout
+        ⌃⌥D  dessiner sur l'écran        ⌃⌥X  effacer les dessins
+        ⌃⌥K  touches                          ⌃⌥C  curseur
+        ⌃⌥S  projecteur                       ⌃⌥L  loupe
+        ⌃⌥R  capture d'une zone            ⌃⌥P  capture de l'écran
+        ⌃⌥T  minuteur
+        ⌃⌥N  nouveau post-it                 ⌃⌥O  tâches
+
+        Pendant le dessin
+        P crayon · S surligneur · A laser · T texte
+        H flouter · X gomme · M déplacer
+        Formes : F flèche · D double flèche · L ligne · R rectangle
+        C cercle · G triangle · E étoile · B bulle · N pastille
+        V remplir · W tableau blanc · K tableau noir
+        1 à 5 couleurs · ⇧ forme régulière / trait à 45°
+        Molette ou 2 doigts : faire défiler la page
+        ⌘⇧S capture d'une zone · ⌘S capture de l'écran
+        ⌘Z annuler · ⌫ tout effacer · Échap terminer
+
+        Capture d'une zone (⌃⌥R) : glissez pour choisir la zone (⇧ : carré, Échap : annuler).
+        Elle est copiée et reste épinglée à l'écran :
+          glisser pour la déplacer · double-clic ou E pour l'annoter (↩ : terminer et copier)
+          ⌘C copier · ⌘S enregistrer · clic droit : copier le texte · Échap fermer
+
+        Post-it et tâches : fichiers Markdown sauvegardés automatiquement
+        dans \(NotesStorage.displayPath).
+
+        Les touches ne s'affichent jamais dans les champs de mot de passe ni dans les apps ignorées.
+        """
+        alert.runModal()
+    }
+
+    private func activate() {
+        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+    }
+}

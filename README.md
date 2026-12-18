@@ -1,0 +1,150 @@
+# Touch Present
+
+**L'outil de présentation tout-en-un pour Mac** : dessinez sur l'écran, affichez vos touches,
+capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une interface en verre
+(Liquid Glass), depuis la barre des menus.
+
+> *English: Touch Present is a free, open-source macOS menu bar app for presenters and teachers:
+> draw on screen, show keystrokes, pinned & annotated screenshots, spotlight, magnifier, timer,
+> sticky notes and a to-do list. The interface is in French.*
+
+![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
+![Swift](https://img.shields.io/badge/Swift-6-orange)
+![Gratuit](https://img.shields.io/badge/prix-gratuit-brightgreen)
+
+![Touch Present : panneau, réglages, barre de dessin, post-it, tâches, minuteur et touches](docs/screenshot.png)
+
+## Fonctionnalités
+
+### Dessin sur l'écran
+- Crayon, surligneur, **pointeur laser** (s'efface tout seul), **texte**
+- Formes : flèche, double flèche, ligne, rectangle, cercle, triangle, étoile, bulle, **pastilles numérotées**,
+  avec ou sans remplissage
+- **Flouter** une zone, gomme, déplacer un élément, annuler, tout effacer
+- 3 épaisseurs, 5 couleurs, **tableau blanc ou noir**
+- Les dessins **suivent le défilement** de la page (molette ou deux doigts)
+
+### Capture façon CleanShot
+![Capture épinglée en cours d'annotation](docs/capture.png)
+
+- `⌃⌥R` : sélectionnez une zone (dimensions affichées, `⇧` pour un carré)
+- La capture est **copiée** dans le presse-papiers et **épinglée à l'écran**, à l'endroit capturé
+- **Annotez-la** avec les mêmes outils que le dessin (double-clic ou `E`), puis `↩` : l'image annotée est recopiée
+- **Copier**, **enregistrer** sur le Bureau, **glisser** vers une app (Mail, Slack, Finder…),
+  **copier le texte** de l'image (reconnaissance de texte, français et anglais)
+- Le flou **pixelise** vraiment la zone : mots de passe et données sensibles restent illisibles
+- `⌃⌥P` : capture de tout l'écran, avec vos dessins
+
+### Pendant la présentation
+- **Touches affichées** à l'écran (« ⌘⇧S », « ⌘ + clic », texte tapé…), jamais dans les gestionnaires
+  de mots de passe (liste modifiable)
+- **Curseur surligné** et clics visibles
+- **Projecteur** : l'écran s'assombrit sauf autour du curseur
+- **Loupe** ×2, ×3 ou ×4 qui suit le curseur
+- **Minuteur** : chronomètre ou compte à rebours (orange la dernière minute, rouge au-delà)
+
+### Post-it et tâches
+- **Post-it** flottants en verre teinté (5 couleurs), déplaçables, redimensionnables
+- **Liste de tâches** avec cases à cocher
+- Sauvegarde automatique en **Markdown** dans votre dossier cloud (Google Drive, iCloud Drive ou Dropbox,
+  détecté automatiquement, modifiable dans les réglages) :
+  `Touch Present/Post-it/*.md` et `Touch Present/Tâches.md` (`- [ ]` / `- [x]`), lisibles partout,
+  par exemple dans Obsidian
+
+## Installation
+
+### Télécharger
+1. Téléchargez `TouchPresent-x.y.zip` dans les [Releases](../../releases), décompressez-le
+   et glissez **Touch Present** dans **Applications**.
+2. L'app n'est pas notariée par Apple (c'est un projet gratuit). Au premier lancement, macOS la bloque :
+   ouvrez **Réglages Système › Confidentialité et sécurité** et cliquez sur **Ouvrir quand même**.
+   Ou, dans le Terminal :
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Touch Present.app"
+   ```
+3. L'icône apparaît dans la barre des menus. Cliquez dessus pour ouvrir le panneau.
+
+### Compiler soi-même
+Il suffit des outils en ligne de commande d'Apple (`xcode-select --install`), Xcode n'est pas nécessaire.
+
+```bash
+git clone https://github.com/yannkermoal/touch-present.git
+cd touch-present
+./build.sh install    # compile, copie dans /Applications et lance
+```
+
+`./build.sh` seul compile dans `build/`, et `./build.sh release` crée le zip à joindre à une release GitHub.
+
+## Autorisations
+
+| Autorisation | Pour quoi | Où |
+|---|---|---|
+| Surveillance de l'entrée | afficher les touches | Réglages Système › Confidentialité et sécurité |
+| Enregistrement de l'écran | loupe et captures | idem (quittez et rouvrez l'app ensuite) |
+
+L'app demande chaque autorisation au moment où elle en a besoin. Les champs de mot de passe ne sont
+jamais affichés : macOS en bloque la lecture.
+
+**Garder les autorisations entre deux compilations** : macOS les associe à la signature de l'app.
+Sans certificat, `build.sh` signe « ad hoc » et il faut les réaccorder après chaque recompilation.
+Pour l'éviter, créez une fois un certificat local : **Trousseaux d'accès › Assistant de certification ›
+Créer un certificat…**, nom `TouchPresent Dev`, type **Signature de code**. `build.sh` l'utilise
+automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
+
+## Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| `⌃⌥D` | Dessiner sur l'écran (Échap pour arrêter) |
+| `⌃⌥X` | Effacer les dessins |
+| `⌃⌥R` | Capturer une zone (copiée et épinglée) |
+| `⌃⌥P` | Capturer tout l'écran |
+| `⌃⌥K` | Afficher / masquer les touches |
+| `⌃⌥C` | Surligner le curseur |
+| `⌃⌥S` | Projecteur |
+| `⌃⌥L` | Loupe |
+| `⌃⌥T` | Démarrer / mettre en pause le minuteur |
+| `⌃⌥N` | Nouveau post-it |
+| `⌃⌥O` | Afficher / masquer les tâches |
+
+**Pendant le dessin** : `P` crayon · `S` surligneur · `A` laser · `T` texte · `H` flouter · `X` gomme ·
+`M` déplacer · `F` flèche · `D` double flèche · `L` ligne · `R` rectangle · `C` cercle · `G` triangle ·
+`E` étoile · `B` bulle · `N` pastille · `V` remplir · `W` tableau blanc · `K` tableau noir ·
+`1`–`5` couleurs · `⇧` forme régulière · `⌘Z` annuler · `⌫` tout effacer · `⌘S` / `⌘⇧S` captures ·
+`Échap` terminer.
+
+**Sur une capture épinglée** : glisser pour la déplacer · double-clic ou `E` annoter (`↩` terminer et copier) ·
+`⌘C` copier · `⌘S` enregistrer · clic droit pour copier le texte · `Échap` fermer.
+
+## Confidentialité
+
+Touch Present ne se connecte à rien : pas de compte, pas de statistiques, pas de réseau.
+Les touches affichées ne sont jamais enregistrées. Post-it et tâches sont de simples fichiers dans
+le dossier de votre choix.
+
+## Code
+
+Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`.
+
+| Fichier | Rôle |
+|---|---|
+| `AppDelegate.swift` | icône de la barre des menus, raccourcis globaux, premier lancement |
+| `Panel.swift`, `Glass.swift` | panneau de contrôle et éléments en verre |
+| `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
+| `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |
+| `AreaSelector.swift`, `PinnedCapture.swift`, `Capture.swift` | captures |
+| `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift` | touches et raccourcis |
+| `CursorView.swift`, `Effects.swift`, `Magnifier.swift`, `PresentationTimer.swift` | curseur, projecteur, loupe, minuteur |
+| `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
+| `Tools/MakeIcon.swift` | génère l'icône de l'app |
+
+Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
+
+## Contribuer
+
+Les suggestions et corrections sont les bienvenues : ouvrez une *issue* ou une *pull request*.
+
+## Licence
+
+[MIT](LICENSE) : libre et gratuit, y compris pour un usage commercial.

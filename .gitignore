@@ -1,0 +1,11 @@
+# Compilation
+build/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Google Drive / iCloud
+Icon?
+*.icloud
