@@ -46,6 +46,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 
 ### Post-it et tâches
 - **Post-it** flottants en verre teinté (5 couleurs), déplaçables, redimensionnables
+- **Réduire** un post-it à sa première ligne (bouton ou double-clic) et **aligner** tous les post-it
+  en colonnes en haut à droite de l'écran
 - **Liste de tâches** avec cases à cocher
 - Sauvegarde automatique en **Markdown** dans votre dossier cloud (Google Drive, iCloud Drive ou Dropbox,
   détecté automatiquement, modifiable dans les réglages) :
@@ -62,7 +64,13 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Anti-distraction** : pendant une session, ouvrir une app ou un site qui distrait affiche un écran
   « Revenir au travail », avec 10 s d'attente avant de pouvoir continuer
 - **Rappels de pause** après un temps de travail sans arrêt, et un écran de pause plein écran
-- **Résumé du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md`
+- **Historique détaillé**, comme Rize : chaque bloc de travail avec l'app, le titre de la fenêtre et
+  le site (adresse lue dans Safari, Chrome, Arc, Brave, Edge…), jour par jour, semaine et mois
+- **Projets et facturation** : un projet regroupe des règles (site « github.com/client », app ou mot du
+  titre de fenêtre), un client et un taux horaire. Le temps est compté automatiquement, chaque bloc
+  peut être réattribué à la main, et l'export produit une synthèse Markdown et un relevé CSV
+  (`Touch Present/Facturation/`)
+- **Synthèse du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
 - Le suivi s'arrête tout seul après 3 min d'inactivité, et ne dérange jamais pendant un dessin ou le minuteur
 
 ## Installation
@@ -94,7 +102,8 @@ cd touch-present
 | Autorisation | Pour quoi | Où |
 |---|---|---|
 | Surveillance de l'entrée | afficher les touches | Réglages Système › Confidentialité et sécurité |
-| Enregistrement de l'écran | loupe, captures, reconnaissance des sites | idem (quittez et rouvrez l'app ensuite) |
+| Enregistrement de l'écran | loupe, captures, titre des fenêtres dans l'historique | idem (quittez et rouvrez l'app ensuite) |
+| Automatisation (navigateur) | adresse de l'onglet actif, pour les projets | demandée une fois par navigateur |
 
 L'app demande chaque autorisation au moment où elle en a besoin. Les champs de mot de passe ne sont
 jamais affichés : macOS en bloque la lecture.
@@ -137,9 +146,11 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 Touch Present ne se connecte à rien : pas de compte, pas de statistiques, pas de réseau.
 Les touches affichées ne sont jamais enregistrées. Post-it et tâches sont de simples fichiers dans
 le dossier de votre choix.
-Le suivi du temps reste sur ce Mac (`~/Library/Application Support/Touch Present/Activité`) ; seul le
-résumé Markdown, si vous le gardez activé, va dans votre dossier cloud. Le titre des fenêtres sert à
-reconnaître un site mais n'est jamais enregistré. Le suivi se met en pause ou s'efface dans les réglages.
+L'historique reste sur ce Mac (`~/Library/Application Support/Touch Present/Activité`, avec
+`Projets.json`) ; seules la synthèse du jour et la facturation, si vous les exportez, vont dans votre
+dossier cloud. Les adresses sont gardées sans paramètres (pas de jetons). Les apps ignorées et la
+navigation privée de Chrome ne sont jamais détaillées. L'historique détaillé se coupe, le suivi se met
+en pause et l'historique s'efface dans les réglages.
 
 ## Code
 
@@ -155,7 +166,8 @@ Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`
 | `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift` | touches et raccourcis |
 | `CursorView.swift`, `Effects.swift`, `Magnifier.swift`, `PresentationTimer.swift` | curseur, projecteur, loupe, minuteur |
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
-| `Activity.swift`, `Focus.swift`, `Dashboard.swift` | suivi du temps, sessions, pauses, Ma journée |
+| `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
+| `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.

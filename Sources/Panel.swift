@@ -235,6 +235,12 @@ private struct MainPage: View {
         return ToolRow(model: model, id: "postit", icon: "note.text", color: .yellow,
                        title: "Post-it", subtitle: notes.count == 0 ? "Aucun post-it" : "\(notes.count) post-it · \(NotesStorage.cloudName)",
                        shortcut: "⌃⌥N", action: { model.closeThen { PostItController.shared.newNote() } }) {
+            if notes.visibleCount > 1 {
+                RowAccessory(icon: "rectangle.grid.1x2", help: "Aligner les post-it") { notes.alignAll() }
+                RowAccessory(icon: "rectangle.compress.vertical", help: "Réduire / déplier tous les post-it") {
+                    notes.toggleCollapseAll()
+                }
+            }
             if notes.count > 0 {
                 RowAccessory(icon: notes.areVisible ? "eye.slash" : "eye",
                              help: notes.areVisible ? "Masquer les post-it" : "Afficher les post-it") { notes.toggleAll() }
@@ -571,13 +577,20 @@ private struct SettingsPage: View {
                 }
                 .pickerStyle(.menu)
             }
+            Toggle("Historique détaillé (fenêtres et sites)", isOn: bind(\.recordTitles))
             Toggle("Intercepter les distractions en session", isOn: bind(\.blockDistractions))
             Toggle("Résumé du jour en Markdown (\(NotesStorage.cloudName))", isOn: bind(\.dailySummary))
-            Text("Les détails restent sur ce Mac. Avec l'autorisation « Enregistrement de l'écran », les sites (YouTube, GitHub…) sont reconnus dans le titre de la fenêtre, qui n'est jamais enregistré.")
+            Text("L'historique reste sur ce Mac. Le titre des fenêtres demande l'autorisation « Enregistrement de l'écran » ; l'adresse des sites, l'autorisation « Automatisation » de votre navigateur (demandée une fois). Les apps ignorées et la navigation privée ne sont jamais détaillées.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Button("Ouvrir Ma journée") { model.closeThen { DashboardController.shared.show() } }
+                Button("Projets") {
+                    model.closeThen {
+                        DashboardController.shared.show()
+                        DashboardModel.shared.tab = .projects
+                    }
+                }
                 Button("Effacer l'historique…") { model.closeThen { confirmErase() } }
             }
             .buttonStyle(.borderless)

@@ -65,6 +65,8 @@ final class Settings {
             "breakMinutes": 5,
             "blockDistractions": true,
             "dailySummary": true,
+            "recordTitles": true,
+            "loginItemSet": false,
         ])
     }
 
@@ -136,6 +138,11 @@ final class Settings {
     var blockDistractions: Bool { get { bool("blockDistractions") } set { set(newValue, "blockDistractions") } }
     /// Écrire le résumé de la journée en Markdown dans le dossier cloud.
     var dailySummary: Bool { get { bool("dailySummary") } set { set(newValue, "dailySummary") } }
+
+    /// Historique détaillé : titre des fenêtres et sites visités (pour les projets et la synthèse).
+    var recordTitles: Bool { get { bool("recordTitles") } set { set(newValue, "recordTitles") } }
+    /// L'ouverture au démarrage a déjà été activée une fois (pour un historique complet).
+    var loginItemSet: Bool { get { bool("loginItemSet") } set { defaults.set(newValue, forKey: "loginItemSet") } }
 
     /// Catégories choisies par l'utilisateur (identifiant d'app ou « site:Nom » → catégorie).
     private lazy var overridesCache: [String: String] =

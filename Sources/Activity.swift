@@ -112,43 +112,56 @@ enum ActivityCategory: String, CaseIterable, Codable, Identifiable {
                    "com.facebook.facebook", "com.linkedin", "com.zhiliaoapp.musically", "com.bluesky"]),
     ]
 
-    /// Sites reconnus dans le titre de la fenêtre du navigateur.
-    static let siteRules: [(name: String, keys: [String], category: ActivityCategory)] = [
-        ("YouTube", ["youtube"], .entertainment),
-        ("Netflix", ["netflix"], .entertainment),
-        ("Twitch", ["twitch"], .entertainment),
-        ("Prime Video", ["prime video"], .entertainment),
-        ("Disney+", ["disney+"], .entertainment),
-        ("Spotify", ["spotify"], .entertainment),
-        ("X", [" / x", "twitter"], .social),
-        ("Facebook", ["facebook"], .social),
-        ("Instagram", ["instagram"], .social),
-        ("Reddit", ["reddit"], .social),
-        ("TikTok", ["tiktok"], .social),
-        ("LinkedIn", ["linkedin"], .social),
-        ("Bluesky", ["bluesky"], .social),
-        ("Google Meet", ["meet - ", "google meet"], .meetings),
-        ("Gmail", ["gmail"], .communication),
-        ("Outlook", ["outlook"], .communication),
-        ("Slack", ["slack"], .communication),
-        ("GitHub", ["github"], .code),
-        ("GitLab", ["gitlab"], .code),
-        ("Stack Overflow", ["stack overflow"], .code),
-        ("Vercel", ["vercel"], .code),
-        ("localhost", ["localhost", "127.0.0.1"], .code),
-        ("Figma", ["figma"], .design),
-        ("Canva", ["canva"], .design),
-        ("Google Docs", ["google docs"], .documents),
-        ("Google Sheets", ["google sheets"], .documents),
-        ("Google Slides", ["google slides"], .documents),
-        ("Notion", ["notion"], .documents),
-        ("Claude", ["claude"], .ai),
-        ("ChatGPT", ["chatgpt"], .ai),
-        ("Perplexity", ["perplexity"], .ai),
-        ("Gemini", ["gemini"], .ai),
-        ("Google Agenda", ["google agenda", "google calendar"], .organisation),
-        ("Linear", ["linear"], .organisation),
+    /// Sites reconnus par leur domaine, sinon par le titre de la fenêtre du navigateur.
+    static let siteRules: [(name: String, domains: [String], keys: [String], category: ActivityCategory)] = [
+        ("YouTube", ["youtube.com", "youtu.be"], ["youtube"], .entertainment),
+        ("Netflix", ["netflix.com"], ["netflix"], .entertainment),
+        ("Twitch", ["twitch.tv"], ["twitch"], .entertainment),
+        ("Prime Video", ["primevideo.com"], ["prime video"], .entertainment),
+        ("Disney+", ["disneyplus.com"], ["disney+"], .entertainment),
+        ("Spotify", ["open.spotify.com"], ["spotify"], .entertainment),
+        ("X", ["x.com", "twitter.com"], [" / x", "twitter"], .social),
+        ("Facebook", ["facebook.com"], ["facebook"], .social),
+        ("Instagram", ["instagram.com"], ["instagram"], .social),
+        ("Reddit", ["reddit.com"], ["reddit"], .social),
+        ("TikTok", ["tiktok.com"], ["tiktok"], .social),
+        ("LinkedIn", ["linkedin.com"], ["linkedin"], .social),
+        ("Bluesky", ["bsky.app"], ["bluesky"], .social),
+        ("Google Meet", ["meet.google.com"], ["meet - ", "google meet"], .meetings),
+        ("Gmail", ["mail.google.com"], ["gmail"], .communication),
+        ("Outlook", ["outlook.office.com", "outlook.live.com"], ["outlook"], .communication),
+        ("Slack", ["app.slack.com"], ["slack"], .communication),
+        ("GitHub", ["github.com"], ["github"], .code),
+        ("GitLab", ["gitlab.com"], ["gitlab"], .code),
+        ("Stack Overflow", ["stackoverflow.com"], ["stack overflow"], .code),
+        ("Vercel", ["vercel.com"], ["vercel"], .code),
+        ("localhost", ["localhost", "127.0.0.1"], ["localhost", "127.0.0.1"], .code),
+        ("Figma", ["figma.com"], ["figma"], .design),
+        ("Canva", ["canva.com"], ["canva"], .design),
+        ("Google Docs", ["docs.google.com"], ["google docs", "google sheets", "google slides"], .documents),
+        ("Google Drive", ["drive.google.com"], ["google drive"], .documents),
+        ("Notion", ["notion.so", "notion.site"], ["notion"], .documents),
+        ("Claude", ["claude.ai"], ["claude"], .ai),
+        ("ChatGPT", ["chatgpt.com", "chat.openai.com"], ["chatgpt"], .ai),
+        ("Perplexity", ["perplexity.ai"], ["perplexity"], .ai),
+        ("Gemini", ["gemini.google.com"], ["gemini"], .ai),
+        ("Google Agenda", ["calendar.google.com"], ["google agenda", "google calendar"], .organisation),
+        ("Linear", ["linear.app"], ["linear"], .organisation),
     ]
+
+    /// Nom du site : domaine connu, sinon mot-clé du titre, sinon le domaine lui-même.
+    static func siteName(domain: String?, title: String?) -> String? {
+        if let domain {
+            for rule in siteRules where rule.domains.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) {
+                return rule.name
+            }
+        }
+        if let title = title?.lowercased(), !title.isEmpty,
+           let rule = siteRules.first(where: { $0.keys.contains { title.contains($0) } }) {
+            return rule.name
+        }
+        return domain
+    }
 
     static func guess(bundleID: String) -> ActivityCategory {
         let id = bundleID.lowercased()
@@ -163,12 +176,15 @@ enum ActivityCategory: String, CaseIterable, Codable, Identifiable {
         if let raw = Settings.shared.categoryOverrides[key.id], let chosen = ActivityCategory(rawValue: raw) {
             return chosen
         }
-        if let site = key.site, let rule = siteRules.first(where: { $0.name == site }) { return rule.category }
+        if let site = key.site {
+            if let rule = siteRules.first(where: { $0.name == site }) { return rule.category }
+            return .browsing
+        }
         return guess(bundleID: key.bundleID)
     }
 }
 
-/// Ce qui est suivi : une app, ou un site reconnu dans un navigateur.
+/// Ce qui est suivi : une app, ou un site (nom connu ou domaine) dans un navigateur.
 struct ActivityKey: Hashable {
     let bundleID: String
     let app: String
@@ -187,8 +203,20 @@ struct ActivitySegment: Codable {
     var bundleID: String
     var app: String
     var site: String?
+    /// Titre de la fenêtre (onglet, document…), pour l'historique détaillé et les règles de projet.
+    var title: String?
+    /// Domaine de la page dans un navigateur (« github.com »).
+    var domain: String?
+    /// Adresse de la page sans paramètres (« github.com/dupont/site »), pour les règles de projet.
+    var url: String?
+    /// Projet choisi à la main (identifiant), « - » pour « aucun projet » ; sinon les règles décident.
+    var project: String?
 
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    /// Même app, même site, même fenêtre.
+    func sameContext(_ other: ActivitySegment) -> Bool {
+        key == other.key && title == other.title && url == other.url
+    }
     var key: ActivityKey { ActivityKey(bundleID: bundleID, app: app, site: site) }
 }
 
@@ -331,8 +359,8 @@ final class ActivityTracker {
 
         let bundleID = app.bundleIdentifier ?? "app." + (app.localizedName ?? "inconnue")
         let name = app.localizedName ?? bundleID
-        let site = ActivityCategory.guess(bundleID: bundleID) == .browsing ? Self.site(of: app) : nil
-        let key = ActivityKey(bundleID: bundleID, app: name, site: site)
+        let context = WindowContext.read(app, bundleID: bundleID)
+        let key = ActivityKey(bundleID: bundleID, app: name, site: context.site)
 
         let idle = Self.idleSeconds
         let passive = [.meetings, .entertainment].contains(key.category)
@@ -348,12 +376,14 @@ final class ActivityTracker {
             return
         }
 
-        if var seg = current, seg.key == key, now.timeIntervalSince(seg.end) < 30 {
+        let next = ActivitySegment(start: now, end: now, bundleID: bundleID, app: name, site: context.site,
+                                   title: context.title, domain: context.domain, url: context.url)
+        if var seg = current, seg.sameContext(next), now.timeIntervalSince(seg.end) < 30 {
             seg.end = now
             current = seg
         } else {
             closeCurrent(at: now)
-            current = ActivitySegment(start: now, end: now, bundleID: bundleID, app: name, site: site)
+            current = next
         }
         dirty = true
     }
@@ -363,7 +393,8 @@ final class ActivityTracker {
         current = nil
         seg.end = max(seg.start, min(seg.end.addingTimeInterval(5), date))
         guard seg.duration >= 1 else { return }
-        if var last = log.segments.last, last.key == seg.key, seg.start.timeIntervalSince(last.end) < 30 {
+        if var last = log.segments.last, last.sameContext(seg), last.project == seg.project,
+           seg.start.timeIntervalSince(last.end) < 30 {
             last.end = seg.end
             log.segments[log.segments.count - 1] = last
         } else {
@@ -411,19 +442,23 @@ final class ActivityTracker {
         NotificationCenter.default.post(name: .activityUpdated, object: nil)
     }
 
-    // MARK: Site du navigateur
+    // MARK: Projets choisis à la main
 
-    /// Site reconnu dans le titre de la fenêtre au premier plan.
-    /// Le titre n'est lisible qu'avec l'autorisation « Enregistrement de l'écran » ; il n'est jamais enregistré.
-    private static func site(of app: NSRunningApplication) -> String? {
-        guard CGPreflightScreenCaptureAccess(),
-              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return nil }
-        let pid = app.processIdentifier
-        guard let window = list.first(where: {
-            ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0
-        }), let title = (window[kCGWindowName as String] as? String)?.lowercased(), !title.isEmpty else { return nil }
-        return ActivityCategory.siteRules.first { rule in rule.keys.contains { title.contains($0) } }?.name
+    /// Attribue (ou retire, avec nil) un projet aux segments d'une période, aujourd'hui ou un autre jour.
+    func assign(project: String?, from start: Date, to end: Date, day: String) {
+        func apply(_ segs: inout [ActivitySegment]) {
+            for i in segs.indices where segs[i].start >= start && segs[i].end <= end { segs[i].project = project }
+        }
+        if day == log.day {
+            closeCurrent(at: Date())
+            apply(&log.segments)
+            save()
+        } else {
+            var other = ActivityStore.load(day)
+            apply(&other.segments)
+            ActivityStore.save(other)
+        }
+        NotificationCenter.default.post(name: .activityUpdated, object: nil)
     }
 }
 
@@ -586,6 +621,15 @@ enum ActivityReport {
         lines += stats.byCategory.map { "| \($0.category.title) | \(f($0.time)) |" }
         lines += ["", "## Apps et sites", "", "| App ou site | Catégorie | Temps |", "|---|---|---|"]
         lines += stats.byItem.prefix(20).map { "| \($0.key.title) | \($0.category.title) | \(f($0.time)) |" }
+        let projects = DayStats.byProject(log.segments).filter { $0.time >= 60 }
+        if projects.contains(where: { $0.project != nil }) {
+            lines += ["", "## Projets", "", "| Projet | Client | Temps | Montant |", "|---|---|---|---|"]
+            lines += projects.map { entry in
+                let line = BillingLine(project: entry.project, time: entry.time)
+                return "| \(entry.project?.name ?? "Sans projet") | \(entry.project?.client ?? "") | \(f(entry.time)) | "
+                    + (line.amount > 0 ? Billing.money(line.amount) : "—") + " |"
+            }
+        }
         if !stats.blocks.isEmpty {
             lines += ["", "## Blocs de concentration", ""]
             lines += stats.blocks.map { "- \(h.string(from: $0.start)) → \(h.string(from: $0.end)) · \(f($0.workTime))" }
@@ -598,7 +642,16 @@ enum ActivityReport {
                     + ($0.distractions > 0 ? " · \($0.distractions) distraction(s) évitée(s)" : "")
             }
         }
-        lines += ["", "_Généré par Touch Present. Les données détaillées restent sur ce Mac._", ""]
+        let entries = DayStats.entries(log.segments, minimum: 120)
+        if !entries.isEmpty {
+            lines += ["", "## Chronologie détaillée", "", "| Heure | Durée | App ou site | Détail | Projet |", "|---|---|---|---|---|"]
+            lines += entries.map { e in
+                let detail = (e.domain.map { $0 + " · " } ?? "") + (e.titles.first ?? "")
+                return "| \(h.string(from: e.start))–\(h.string(from: e.end)) | \(f(e.duration)) | \(e.key.title) | "
+                    + detail.replacingOccurrences(of: "|", with: "/") + " | \(e.project?.name ?? "") |"
+            }
+        }
+        lines += ["", "_Généré par Touch Present._", ""]
         return lines.joined(separator: "\n")
     }
 }

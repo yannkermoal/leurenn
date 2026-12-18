@@ -138,11 +138,21 @@ final class FloatingPanel: NSPanel {
 
 /// Zone qui permet de déplacer la fenêtre en la faisant glisser (en-tête des post-it et des tâches).
 struct WindowDragArea: NSViewRepresentable {
+    /// Double-clic sur la zone (réduire un post-it, par exemple).
+    var onDoubleClick: (() -> Void)? = nil
+
     func makeNSView(context: Context) -> NSView { DragView() }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? DragView)?.onDoubleClick = onDoubleClick }
 
     private final class DragView: NSView {
+        var onDoubleClick: (() -> Void)?
         override var mouseDownCanMoveWindow: Bool { true }
-        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2, let onDoubleClick {
+                onDoubleClick()
+            } else {
+                window?.performDrag(with: event)
+            }
+        }
     }
 }

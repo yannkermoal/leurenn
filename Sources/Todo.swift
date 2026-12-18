@@ -183,6 +183,7 @@ struct TodoView: View {
             .foregroundStyle(.tertiary)
         }
         .padding(16)
+        .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
     }
 }

@@ -1,3 +1,4 @@
+import ServiceManagement
 import AppKit
 import SwiftUI
 
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         PostItController.shared.loadAll()
         PinnedCapture.warmUpTextRecognition()
         ActivityTracker.shared.start()
+        enableLoginItemOnce()
         installMouseMonitors()
         registerHotKeys()
 
@@ -50,6 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else {
             showWelcome()
         }
+    }
+
+    /// L'historique n'est complet que si l'app tourne toujours : on l'ouvre au démarrage du Mac
+    /// (une seule fois ; désactivable dans Réglages › Général).
+    private func enableLoginItemOnce() {
+        guard !settings.loginItemSet else { return }
+        settings.loginItemSet = true
+        if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
