@@ -8,11 +8,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let panelModel = PanelModel()
     private let keyMonitor = KeyMonitor()
     private var mouseMonitors: [Any] = []
+    private var meetingClock: Timer?
     private let settings = Settings.shared
     private var overlays: OverlayManager { OverlayManager.shared }
 
     // Codes physiques des touches (identiques en AZERTY et QWERTY)
-    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38 }
+    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46 }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -29,6 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         enableLoginItemOnce()
         installMouseMonitors()
         registerHotKeys()
+        DictationController.shared.installShortcut()
+        MeetingRecorder.shared.startDetection()
+        meetingClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            if MeetingRecorder.shared.isRecording { self?.updateIcon() }
+        }
 
         keyMonitor.onKey = { OverlayManager.shared.showKey($0) }
         keyMonitor.onStateChange = { [weak self] in
@@ -39,11 +45,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NotificationCenter.default.addObserver(forName: .settingsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.applyKeyMonitorState()
             OverlayManager.shared.settingsChanged()
+            DictationController.shared.refreshShortcut()
         }
         NotificationCenter.default.addObserver(forName: .drawingStateChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateIcon()
         }
         NotificationCenter.default.addObserver(forName: .focusChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.updateIcon()
+        }
+        NotificationCenter.default.addObserver(forName: .dictationChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateIcon()
         }
 
@@ -185,13 +195,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hk.register(keyCode: Key.o) { TodoPanelController.shared.toggle() }
         hk.register(keyCode: Key.f) { FocusController.shared.toggleSession() }
         hk.register(keyCode: Key.j) { DashboardController.shared.toggle() }
+        hk.register(keyCode: Key.m) { MeetingRecorder.shared.toggle() }
     }
 
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
         let symbol: String
         let focus = FocusController.shared
-        if let text = focus.menuBarText {
+        let meeting = MeetingRecorder.shared
+        if let text = meeting.menuBarText ?? focus.menuBarText {
             statusItem.length = NSStatusItem.variableLength
             button.attributedTitle = NSAttributedString(string: " " + text, attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
@@ -201,7 +213,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.title = ""
             button.imagePosition = .imageOnly
         }
-        if overlays.isDrawing {
+        if meeting.isRecording {
+            symbol = "record.circle.fill"
+        } else if DictationController.shared.isActive {
+            symbol = "waveform"
+        } else if overlays.isDrawing {
             symbol = "pencil.tip.crop.circle.fill"
         } else if settings.showKeys && !keyMonitor.isRunning {
             symbol = "exclamationmark.triangle"
@@ -240,6 +256,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ⌃⌥T  minuteur
         ⌃⌥N  nouveau post-it                 ⌃⌥O  tâches
         ⌃⌥F  session de concentration     ⌃⌥J  ma journée (temps, score)
+        ⌃⌥M  enregistrer une réunion
+
+        Dictée (\(DictationShortcut.current.title), modifiable dans les réglages)
+        Maintenir et parler, relâcher : le texte est collé là où vous écrivez
+        Appui bref : mains libres, nouvel appui pour coller · Échap : annuler
 
         Pendant le dessin
         P crayon · S surligneur · A laser · T texte

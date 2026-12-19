@@ -23,7 +23,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 \
   -target "$(uname -m)-apple-macos13.0" \
   -framework AppKit -framework Carbon -framework ServiceManagement -framework SwiftUI \
-  -framework ScreenCaptureKit -framework Vision \
+  -framework ScreenCaptureKit -framework Vision -framework Speech -framework AVFoundation -framework CoreAudio \
+  -Xlinker -weak_framework -Xlinker FoundationModels \
   Sources/*.swift -o "$APP/Contents/MacOS/$EXECUTABLE"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"

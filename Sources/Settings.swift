@@ -66,6 +66,14 @@ final class Settings {
             "blockDistractions": true,
             "dailySummary": true,
             "recordTitles": true,
+            "dictationModel": "apple",
+            "dictationLanguage": "fr-FR",
+            "dictationShortcut": "optionSpace",
+            "dictationSounds": true,
+            "restoreClipboard": true,
+            "meetingSummary": true,
+            "keepMeetingAudio": true,
+            "detectMeetings": true,
             "loginItemSet": false,
         ])
     }
@@ -143,6 +151,29 @@ final class Settings {
     var recordTitles: Bool { get { bool("recordTitles") } set { set(newValue, "recordTitles") } }
     /// L'ouverture au démarrage a déjà été activée une fois (pour un historique complet).
     var loginItemSet: Bool { get { bool("loginItemSet") } set { defaults.set(newValue, forKey: "loginItemSet") } }
+
+    // MARK: Dictée et réunions (façon Hex)
+
+    var dictationModel: String { get { defaults.string(forKey: "dictationModel") ?? "apple" } set { set(newValue, "dictationModel") } }
+    /// « fr-FR », « en-US »… ou « auto ».
+    var dictationLanguage: String {
+        get { defaults.string(forKey: "dictationLanguage") ?? "fr-FR" } set { set(newValue, "dictationLanguage") }
+    }
+    var dictationShortcut: String {
+        get { defaults.string(forKey: "dictationShortcut") ?? "optionSpace" } set { set(newValue, "dictationShortcut") }
+    }
+    var dictationSounds: Bool { get { bool("dictationSounds") } set { set(newValue, "dictationSounds") } }
+    /// Remettre le presse-papiers d'avant après avoir collé la dictée.
+    var restoreClipboard: Bool { get { bool("restoreClipboard") } set { set(newValue, "restoreClipboard") } }
+    /// Fichiers de modèles Whisper choisis à la main (modèle → chemin).
+    var modelPaths: [String: String] {
+        get { defaults.dictionary(forKey: "modelPaths") as? [String: String] ?? [:] } set { set(newValue, "modelPaths") }
+    }
+    /// Résumé des réunions avec le modèle d'Apple Intelligence (si disponible).
+    var meetingSummary: Bool { get { bool("meetingSummary") } set { set(newValue, "meetingSummary") } }
+    var keepMeetingAudio: Bool { get { bool("keepMeetingAudio") } set { set(newValue, "keepMeetingAudio") } }
+    /// Proposer d'enregistrer quand une app de réunion est ouverte.
+    var detectMeetings: Bool { get { bool("detectMeetings") } set { set(newValue, "detectMeetings") } }
 
     /// Catégories choisies par l'utilisateur (identifiant d'app ou « site:Nom » → catégorie).
     private lazy var overridesCache: [String: String] =

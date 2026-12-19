@@ -1,0 +1,470 @@
+import AVFoundation
+import AppKit
+import Speech
+
+// MARK: - Modèles de transcription
+
+/// Les moteurs de transcription proposés, tous sur l'appareil (rien ne quitte le Mac).
+enum TranscriptionModel: String, CaseIterable, Identifiable {
+    case apple             // SpeechAnalyzer, macOS 26 et plus
+    case appleClassic      // SFSpeechRecognizer, toutes versions
+    case whisperTiny, whisperBase, whisperSmall, whisperTurbo, whisperLarge
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .apple: return "Apple · Transcription"
+        case .appleClassic: return "Apple · Dictée"
+        case .whisperTiny: return "Whisper Tiny"
+        case .whisperBase: return "Whisper Base"
+        case .whisperSmall: return "Whisper Small"
+        case .whisperTurbo: return "Whisper Large v3 Turbo"
+        case .whisperLarge: return "Whisper Large v3"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .apple: return "Rapide et précis, géré par macOS (macOS 26)"
+        case .appleClassic: return "Compatible avec tous les Mac, plus simple"
+        case .whisperTiny: return "75 Mo · très rapide, moins précis"
+        case .whisperBase: return "142 Mo · rapide"
+        case .whisperSmall: return "466 Mo · bon équilibre"
+        case .whisperTurbo: return "574 Mo · le plus précis à vitesse égale"
+        case .whisperLarge: return "1,1 Go · le plus précis, plus lent"
+        }
+    }
+
+    var isWhisper: Bool { fileName != nil }
+
+    /// Fichier ggml de whisper.cpp.
+    var fileName: String? {
+        switch self {
+        case .whisperTiny: return "ggml-tiny.bin"
+        case .whisperBase: return "ggml-base.bin"
+        case .whisperSmall: return "ggml-small.bin"
+        case .whisperTurbo: return "ggml-large-v3-turbo-q5_0.bin"
+        case .whisperLarge: return "ggml-large-v3-q5_0.bin"
+        default: return nil
+        }
+    }
+
+    /// Téléchargement officiel (dépôt whisper.cpp sur Hugging Face).
+    var downloadURL: URL? {
+        fileName.flatMap { URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/\($0)") }
+    }
+
+    static var modelsFolder: URL {
+        ActivityStore.folder.deletingLastPathComponent().appendingPathComponent("Modèles", isDirectory: true)
+    }
+
+    /// Fichier du modèle : dans le dossier de Touch Present, ou choisi par l'utilisateur.
+    var modelFile: URL? {
+        guard let name = fileName else { return nil }
+        if let custom = Settings.shared.modelPaths[rawValue], FileManager.default.fileExists(atPath: custom) {
+            return URL(fileURLWithPath: custom)
+        }
+        let local = Self.modelsFolder.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: local.path) { return local }
+        return Self.foundElsewhere[name]
+    }
+
+    /// Modèles déjà présents dans le dossier d'une autre app de dictée (ex. BetterDictation, MacWhisper).
+    static let foundElsewhere: [String: URL] = {
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var found: [String: URL] = [:]
+        for app in (try? fm.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)) ?? [] {
+            for sub in ["Models", "models", "Whisper", "whisper-models"] {
+                let dir = app.appendingPathComponent(sub)
+                for file in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+                where file.lastPathComponent.hasPrefix("ggml-") && file.pathExtension == "bin" {
+                    found[file.lastPathComponent] = found[file.lastPathComponent] ?? file
+                }
+            }
+        }
+        return found
+    }()
+
+    enum State: Equatable { case ready, needsDownload, needsWhisper, unsupported }
+
+    var state: State {
+        switch self {
+        case .apple:
+            if #available(macOS 26.0, *) { return SpeechTranscriber.isAvailable ? .ready : .unsupported }
+            return .unsupported
+        case .appleClassic:
+            return .ready
+        default:
+            if WhisperCLI.path == nil { return .needsWhisper }
+            return modelFile == nil ? .needsDownload : .ready
+        }
+    }
+
+    static var current: TranscriptionModel {
+        let chosen = TranscriptionModel(rawValue: Settings.shared.dictationModel) ?? .apple
+        if chosen.state == .ready { return chosen }
+        return [.apple, .whisperTurbo, .whisperSmall, .appleClassic].first { $0.state == .ready } ?? .appleClassic
+    }
+}
+
+/// whisper.cpp installé avec Homebrew (`brew install whisper-cpp`).
+enum WhisperCLI {
+    static var path: String? {
+        ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli", "/opt/homebrew/bin/whisper-cpp"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+}
+
+/// Un morceau de transcription avec son horodatage (en secondes depuis le début).
+struct TranscriptPiece {
+    var start: Double
+    var end: Double
+    var text: String
+}
+
+// MARK: - Transcription d'un fichier audio
+
+enum Transcriber {
+    enum Failure: LocalizedError {
+        case unavailable(String)
+        case empty
+        var errorDescription: String? {
+            switch self {
+            case .unavailable(let why): return why
+            case .empty: return "Aucune parole reconnue."
+            }
+        }
+    }
+
+    /// Langue choisie (« fr-FR »), ou celle du Mac.
+    static var locale: Locale {
+        let id = Settings.shared.dictationLanguage
+        return id == "auto" ? Locale.current : Locale(identifier: id)
+    }
+
+    /// Transcrit un fichier audio (WAV 16 kHz mono) avec le modèle choisi.
+    static func transcribe(_ url: URL, model: TranscriptionModel = .current, timestamps: Bool = false) async throws -> [TranscriptPiece] {
+        let pieces: [TranscriptPiece]
+        switch model {
+        case .apple:
+            if #available(macOS 26.0, *) {
+                pieces = try await appleAnalyzer(url, timestamps: timestamps)
+            } else {
+                pieces = try await appleClassic(url)
+            }
+        case .appleClassic:
+            pieces = try await appleClassic(url)
+        default:
+            pieces = try await whisper(url, model: model, timestamps: timestamps)
+        }
+        let cleaned = pieces.map { TranscriptPiece(start: $0.start, end: $0.end, text: clean($0.text)) }
+            .filter { !$0.text.isEmpty }
+        return cleaned
+    }
+
+    /// Retire les marqueurs que Whisper ajoute parfois sur les silences.
+    static func clean(_ text: String) -> String {
+        var t = text
+        for noise in ["[BLANK_AUDIO]", "[Musique]", "[MUSIQUE]", "(musique)", "[Music]", "[ Silence ]", "[silence]",
+                      "Sous-titres réalisés para la communauté d'Amara.org", "Sous-titrage ST' 501"] {
+            t = t.replacingOccurrences(of: noise, with: "")
+        }
+        return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: Apple SpeechAnalyzer (macOS 26)
+
+    @available(macOS 26.0, *)
+    private static func appleAnalyzer(_ url: URL, timestamps: Bool) async throws -> [TranscriptPiece] {
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Self.locale) else {
+            throw Failure.unavailable("La langue \(Self.locale.identifier) n'est pas prise en charge par Apple.")
+        }
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [],
+                                            attributeOptions: timestamps ? [.audioTimeRange] : [])
+        // Le modèle de la langue est téléchargé par macOS la première fois.
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let collector = Task { () -> [TranscriptPiece] in
+            var pieces: [TranscriptPiece] = []
+            for try await result in transcriber.results {
+                let range = result.range
+                let start = range.start.seconds.isFinite ? range.start.seconds : 0
+                let end = range.end.seconds.isFinite ? range.end.seconds : start
+                pieces.append(TranscriptPiece(start: start, end: end, text: String(result.text.characters)))
+            }
+            return pieces
+        }
+        let file = try AVAudioFile(forReading: url)
+        if let last = try await analyzer.analyzeSequence(from: file) {
+            try await analyzer.finalizeAndFinish(through: last)
+        } else {
+            await analyzer.cancelAndFinishNow()
+        }
+        return try await collector.value
+    }
+
+    // MARK: Apple SFSpeechRecognizer (toutes versions)
+
+    private static func appleClassic(_ url: URL) async throws -> [TranscriptPiece] {
+        let status = await withCheckedContinuation { cont in
+            SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
+        }
+        guard status == .authorized else {
+            throw Failure.unavailable("Autorisez la reconnaissance vocale dans Réglages Système › Confidentialité.")
+        }
+        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
+            throw Failure.unavailable("La dictée Apple n'est pas disponible pour \(Self.locale.identifier).")
+        }
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        request.addsPunctuation = true
+        return try await withCheckedThrowingContinuation { cont in
+            var done = false
+            recognizer.recognitionTask(with: request) { result, error in
+                guard !done else { return }
+                if let result, result.isFinal {
+                    done = true
+                    let pieces = result.bestTranscription.segments.isEmpty
+                        ? [TranscriptPiece(start: 0, end: 0, text: result.bestTranscription.formattedString)]
+                        : Self.sentences(result.bestTranscription)
+                    cont.resume(returning: pieces)
+                } else if let error {
+                    done = true
+                    cont.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// Regroupe les mots reconnus en phrases horodatées (coupure aux pauses de plus d'une seconde).
+    private static func sentences(_ t: SFTranscription) -> [TranscriptPiece] {
+        var pieces: [TranscriptPiece] = []
+        var current: TranscriptPiece?
+        for seg in t.segments {
+            if var c = current, seg.timestamp - c.end < 1.0 {
+                c.text += " " + seg.substring
+                c.end = seg.timestamp + seg.duration
+                current = c
+            } else {
+                if let c = current { pieces.append(c) }
+                current = TranscriptPiece(start: seg.timestamp, end: seg.timestamp + seg.duration, text: seg.substring)
+            }
+        }
+        if let c = current { pieces.append(c) }
+        // Ponctuation : le texte formaté complet est plus juste pour une dictée courte.
+        if pieces.count == 1 { pieces[0].text = t.formattedString }
+        return pieces
+    }
+
+    // MARK: Whisper (whisper.cpp)
+
+    private static func whisper(_ url: URL, model: TranscriptionModel, timestamps: Bool) async throws -> [TranscriptPiece] {
+        guard let cli = WhisperCLI.path else {
+            throw Failure.unavailable("Installez whisper.cpp : brew install whisper-cpp")
+        }
+        guard let modelFile = model.modelFile else {
+            throw Failure.unavailable("Téléchargez d'abord le modèle \(model.title) dans les réglages.")
+        }
+        let language = Settings.shared.dictationLanguage == "auto"
+            ? "auto" : String(Self.locale.identifier.prefix(2))
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("tp-\(UUID().uuidString)")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: cli)
+        process.arguments = ["-m", modelFile.path, "-f", url.path, "-l", language, "-np", "-ocsv", "-of", base.path,
+                             "-t", "\(max(4, ProcessInfo.processInfo.activeProcessorCount - 2))"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            process.terminationHandler = { _ in cont.resume() }
+            do { try process.run() } catch { cont.resume(throwing: error) }
+        }
+        let csvURL = base.appendingPathExtension("csv")
+        defer { try? FileManager.default.removeItem(at: csvURL) }
+        guard let csv = try? String(contentsOf: csvURL, encoding: .utf8) else { throw Failure.empty }
+        // start,end,"text" (millisecondes)
+        var pieces: [TranscriptPiece] = []
+        for line in csv.components(separatedBy: .newlines).dropFirst() where !line.isEmpty {
+            let parts = line.split(separator: ",", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3, let s = Double(parts[0]), let e = Double(parts[1]) else { continue }
+            var text = String(parts[2]).trimmingCharacters(in: .whitespaces)
+            if text.hasPrefix("\""), text.hasSuffix("\""), text.count >= 2 { text = String(text.dropFirst().dropLast()) }
+            text = text.replacingOccurrences(of: "\"\"", with: "\"")
+            pieces.append(TranscriptPiece(start: s / 1000, end: e / 1000, text: text))
+        }
+        if !timestamps {
+            return [TranscriptPiece(start: 0, end: pieces.last?.end ?? 0,
+                                    text: pieces.map { $0.text.trimmingCharacters(in: .whitespaces) }.joined(separator: " "))]
+        }
+        return pieces
+    }
+}
+
+// MARK: - Téléchargement des modèles Whisper
+
+/// Télécharge un modèle Whisper à la demande (bouton dans les réglages).
+final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDelegate {
+    static let shared = ModelDownloader()
+
+    @Published private(set) var progress: [String: Double] = [:]
+    @Published private(set) var errors: [String: String] = [:]
+    private var tasks: [Int: TranscriptionModel] = [:]
+    private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
+
+    func download(_ model: TranscriptionModel) {
+        guard let url = model.downloadURL, progress[model.rawValue] == nil else { return }
+        errors[model.rawValue] = nil
+        progress[model.rawValue] = 0
+        let task = session.downloadTask(with: url)
+        tasks[task.taskIdentifier] = model
+        task.resume()
+    }
+
+    func cancel(_ model: TranscriptionModel) {
+        session.getAllTasks { tasks in tasks.forEach { task in
+            if self.tasks[task.taskIdentifier] == model { task.cancel() }
+        } }
+        progress[model.rawValue] = nil
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard let model = tasks[downloadTask.taskIdentifier], totalBytesExpectedToWrite > 0 else { return }
+        progress[model.rawValue] = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard let model = tasks[downloadTask.taskIdentifier], let name = model.fileName else { return }
+        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            errors[model.rawValue] = "Échec du téléchargement (\(status))"
+            return
+        }
+        let folder = TranscriptionModel.modelsFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let dest = folder.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: dest)
+        do { try FileManager.default.moveItem(at: location, to: dest) } catch {
+            errors[model.rawValue] = error.localizedDescription
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let model = tasks.removeValue(forKey: task.taskIdentifier) else { return }
+        progress[model.rawValue] = nil
+        if let error, (error as NSError).code != NSURLErrorCancelled { errors[model.rawValue] = error.localizedDescription }
+        NotificationCenter.default.post(name: .settingsChanged, object: nil)
+    }
+}
+
+// MARK: - Écriture audio
+
+/// Convertit n'importe quel flux audio en WAV 16 kHz mono (format de Whisper et d'Apple) et mesure le niveau.
+final class AudioSink {
+    private var file: AVAudioFile?
+    private var converter: AVAudioConverter?
+    private var sourceFormat: AVAudioFormat?
+    private var smoothed: Float = 0
+    private let lock = NSLock()
+    let url: URL
+    /// Niveau sonore lissé (0…1), appelé sur le fil principal.
+    var onLevel: ((Float) -> Void)?
+
+    static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+
+    init(url: URL) throws {
+        self.url = url
+        file = try AVAudioFile(forWriting: url, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+        ], commonFormat: .pcmFormatFloat32, interleaved: false)
+    }
+
+    func write(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); defer { lock.unlock() }
+        guard let file, buffer.frameLength > 0 else { return }
+        if onLevel != nil, let data = buffer.floatChannelData?[0] {
+            let n = Int(buffer.frameLength)
+            var sum: Float = 0
+            for i in 0..<n { sum += data[i] * data[i] }
+            let rms = sqrt(sum / Float(max(n, 1)))
+            let level = min(1, max(0, (20 * log10(max(rms, 1e-6)) + 50) / 40))
+            smoothed = smoothed * 0.6 + level * 0.4
+            let value = smoothed
+            DispatchQueue.main.async { self.onLevel?(value) }
+        }
+        if converter == nil || sourceFormat != buffer.format {
+            sourceFormat = buffer.format
+            converter = AVAudioConverter(from: buffer.format, to: Self.format)
+            converter?.downmix = true
+        }
+        guard let converter else { return }
+        let ratio = Self.format.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio + 64)
+        guard let out = AVAudioPCMBuffer(pcmFormat: Self.format, frameCapacity: capacity) else { return }
+        var consumed = false
+        var error: NSError?
+        converter.convert(to: out, error: &error) { _, status in
+            if consumed { status.pointee = .noDataNow; return nil }
+            consumed = true
+            status.pointee = .haveData
+            return buffer
+        }
+        if out.frameLength > 0 { try? file.write(from: out) }
+    }
+
+    /// Ferme le fichier.
+    func close() {
+        lock.lock(); defer { lock.unlock() }
+        file = nil
+        converter = nil
+    }
+}
+
+// MARK: - Enregistrement du micro
+
+/// Capte le micro en 16 kHz mono, et mesure le niveau pour l'orbe.
+final class MicRecorder {
+    private let engine = AVAudioEngine()
+    private var sink: AudioSink?
+    private(set) var url: URL?
+    private(set) var startedAt: Date?
+    var onLevel: ((Float) -> Void)?
+
+    static func permission() async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
+        default: return false
+        }
+    }
+
+    func start(to url: URL) throws {
+        let input = engine.inputNode
+        let inFormat = input.outputFormat(forBus: 0)
+        guard inFormat.sampleRate > 0 else { throw Transcriber.Failure.unavailable("Aucun micro disponible.") }
+        let sink = try AudioSink(url: url)
+        sink.onLevel = { [weak self] in self?.onLevel?($0) }
+        self.sink = sink
+        self.url = url
+        input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buffer, _ in sink.write(buffer) }
+        engine.prepare()
+        try engine.start()
+        startedAt = Date()
+    }
+
+    /// Arrête l'enregistrement et renvoie la durée.
+    @discardableResult
+    func stop() -> TimeInterval {
+        guard let startedAt else { return 0 }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        sink?.close()
+        sink = nil
+        self.startedAt = nil
+        return Date().timeIntervalSince(startedAt)
+    }
+}

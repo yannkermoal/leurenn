@@ -327,7 +327,7 @@ final class OverlayPanel: NSPanel {
 
 // MARK: - Vues
 
-private struct FocusToastView: View {
+struct FocusToastView: View {
     let icon: String
     let title: String
     let message: String

@@ -6,7 +6,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 
 > *English: Touch Present is a free, open-source macOS menu bar app for presenters and teachers:
 > draw on screen, show keystrokes, pinned & annotated screenshots, spotlight, magnifier, timer,
-> sticky notes and a to-do list. The interface is in French.*
+> sticky notes, a to-do list, time tracking, on-device voice dictation and meeting transcription. The interface is in French.*
 
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
@@ -73,6 +73,22 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Synthèse du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
 - Le suivi s'arrête tout seul après 3 min d'inactivité, et ne dérange jamais pendant un dessin ou le minuteur
 
+### Dictée et réunions (inspiré de Hex)
+- **Dictée partout** : maintenez `⌥ Espace` et parlez, relâchez : le texte est collé là où vous écrivez.
+  Un appui bref passe en mains libres (un nouvel appui colle), `Échap` annule. Le raccourci se change :
+  `⌃⌥ Espace`, ou une touche seule (`⌥` droite, `⌘` droite, `fn`).
+- **Orbe animée** en bas de l'écran : elle respire avec votre voix, puis tourne pendant la transcription
+- **Plusieurs modèles, tous sur le Mac** : la transcription d'Apple (macOS 26, rapide), la dictée Apple
+  classique, et Whisper Tiny, Base, Small, Large v3 Turbo et Large v3 (via [whisper.cpp](https://github.com/ggml-org/whisper.cpp),
+  `brew install whisper-cpp`), téléchargés d'un clic depuis les réglages. Les modèles Whisper déjà présents
+  pour une autre app de dictée sont réutilisés.
+- **Historique des dictées** (recherche, copie), et le presse-papiers d'avant est remis après le collage
+- **Enregistrement des appels et réunions** (`⌃⌥M`) : votre micro (« Moi ») et le son de l'ordinateur
+  (« Participants ») sont enregistrés, transcrits avec horodatage, puis résumés par Apple Intelligence
+  (synthèse, décisions, actions). Le compte rendu Markdown et l'audio (m4a) vont dans `Touch Present/Réunions/`.
+- **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Touch Present
+  propose d'enregistrer
+
 ## Installation
 
 ### Télécharger
@@ -104,6 +120,11 @@ cd touch-present
 | Surveillance de l'entrée | afficher les touches | Réglages Système › Confidentialité et sécurité |
 | Enregistrement de l'écran | loupe, captures, titre des fenêtres dans l'historique | idem (quittez et rouvrez l'app ensuite) |
 | Automatisation (navigateur) | adresse de l'onglet actif, pour les projets | demandée une fois par navigateur |
+| Micro | dictée et réunions | demandé à la première dictée |
+| Accessibilité | coller la dictée automatiquement (sinon elle est seulement copiée) | Réglages Système › Confidentialité et sécurité |
+| Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
+
+Le son des participants d'une réunion utilise l'autorisation « Enregistrement de l'écran ».
 
 L'app demande chaque autorisation au moment où elle en a besoin. Les champs de mot de passe ne sont
 jamais affichés : macOS en bloque la lecture.
@@ -131,6 +152,8 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 | `⌃⌥O` | Afficher / masquer les tâches |
 | `⌃⌥F` | Démarrer / arrêter une session de concentration |
 | `⌃⌥J` | Ma journée (temps, score, apps) |
+| `⌃⌥M` | Enregistrer / arrêter une réunion |
+| `⌥ Espace` (maintenu) | Dicter, relâcher pour coller (modifiable) |
 
 **Pendant le dessin** : `P` crayon · `S` surligneur · `A` laser · `T` texte · `H` flouter · `X` gomme ·
 `M` déplacer · `F` flèche · `D` double flèche · `L` ligne · `R` rectangle · `C` cercle · `G` triangle ·
@@ -143,7 +166,7 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 
 ## Confidentialité
 
-Touch Present ne se connecte à rien : pas de compte, pas de statistiques, pas de réseau.
+Touch Present ne se connecte à rien : pas de compte, pas de statistiques.
 Les touches affichées ne sont jamais enregistrées. Post-it et tâches sont de simples fichiers dans
 le dossier de votre choix.
 L'historique reste sur ce Mac (`~/Library/Application Support/Touch Present/Activité`, avec
@@ -151,6 +174,9 @@ L'historique reste sur ce Mac (`~/Library/Application Support/Touch Present/Acti
 dossier cloud. Les adresses sont gardées sans paramètres (pas de jetons). Les apps ignorées et la
 navigation privée de Chrome ne sont jamais détaillées. L'historique détaillé se coupe, le suivi se met
 en pause et l'historique s'efface dans les réglages.
+La dictée et les réunions sont transcrites sur le Mac : l'audio d'une dictée est effacé aussitôt transcrit,
+celui d'une réunion n'est gardé que si l'option est cochée. Seul le téléchargement d'un modèle Whisper,
+à votre demande, utilise le réseau (Hugging Face).
 
 ## Code
 
@@ -168,6 +194,7 @@ Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
+| `Transcription.swift`, `Dictation.swift`, `Meeting.swift` | modèles de transcription, dictée et orbe, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.

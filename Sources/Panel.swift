@@ -17,7 +17,7 @@ final class PanelModel: ObservableObject {
     private var observers: [Any] = []
 
     init() {
-        for name in [Notification.Name.settingsChanged, .drawingStateChanged, .focusChanged, .activityUpdated] {
+        for name in [Notification.Name.settingsChanged, .drawingStateChanged, .focusChanged, .activityUpdated, .dictationChanged] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                 [weak self] _ in self?.version += 1
             })
@@ -86,6 +86,8 @@ private struct MainPage: View {
             // Contenu : fond discret, coins concentriques (18 = 12 des lignes + 6 de marge).
             VStack(spacing: 2) {
                 focusRow
+                dictationRow
+                meetingRow
                 captureRow
                 timerRow
                 postItRow
@@ -202,6 +204,41 @@ private struct MainPage: View {
                              help: focus.isInSession ? "Arrêter la session (⌃⌥F)"
                                  : "Session de concentration de \(settings.focusMinutes) min (⌃⌥F)") {
                     focus.toggleSession()
+                }
+            }
+        }
+    }
+
+    private var dictationRow: some View {
+        let dictation = DictationController.shared
+        let shortcut = DictationShortcut.current
+        let subtitle: String
+        switch dictation.phase {
+        case .recording: subtitle = dictation.locked ? "Mains libres · appuyez pour coller" : "Écoute…"
+        case .transcribing: subtitle = "Transcription…"
+        case .idle: subtitle = "Maintenir pour parler · \(TranscriptionModel.current.title)"
+        }
+        return ToolRow(model: model, id: "dictation", icon: "waveform", color: .purple,
+                       title: "Dictée", subtitle: subtitle, shortcut: shortcut.title,
+                       action: { model.closeThen { DictationHistoryController.shared.show() } }) {
+            RowAccessory(icon: dictation.phase == .recording ? "stop.fill" : "mic.fill",
+                         help: dictation.phase == .recording ? "Arrêter et coller" : "Dicter mains libres") {
+                model.closeThen { DictationController.shared.toggleHandsFree() }
+            }
+        }
+    }
+
+    private var meetingRow: some View {
+        let meetings = MeetingRecorder.shared
+        let subtitle = meetings.status ?? (meetings.isRecording ? "Enregistrement en cours"
+            : meetings.notes.isEmpty ? "Enregistrer et transcrire un appel" : (meetings.notes.count == 1 ? "1 compte rendu" : "\(meetings.notes.count) comptes rendus"))
+        return ToolRow(model: model, id: "meeting", icon: meetings.isRecording ? "stop.fill" : "record.circle", color: .red,
+                       title: meetings.isRecording ? "Réunion " + (meetings.menuBarText ?? "") : "Réunion",
+                       subtitle: subtitle, shortcut: "⌃⌥M", monospaced: meetings.isRecording,
+                       action: { meetings.toggle(); model.refresh() }) {
+            RowAccessory(icon: "list.bullet", help: "Comptes rendus") {
+                model.closeThen {
+                    DictationHistoryController.shared.show(tab: 1)
                 }
             }
         }
@@ -394,6 +431,7 @@ private struct SettingsPage: View {
                 drawingSection
                 effectsSection
                 notesSection
+                dictationSection
                 focusSection
                 generalSection
             }
@@ -556,6 +594,61 @@ private struct SettingsPage: View {
         TodoStore.shared.load()
     }
 
+    private var dictationSection: some View {
+        let selected = TranscriptionModel(rawValue: s.dictationModel) ?? .apple
+        return SettingsSection(title: "Dictée et réunions", icon: "waveform") {
+            LabeledRow("Raccourci") {
+                Picker("", selection: bind(\.dictationShortcut)) {
+                    ForEach(DictationShortcut.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.menu)
+            }
+            if DictationController.shared.needsInputMonitoring {
+                Text("Une touche seule demande l'autorisation « Surveillance de l'entrée ».")
+                    .font(.system(size: 11)).foregroundStyle(.orange)
+            }
+            LabeledRow("Modèle") {
+                Picker("", selection: bind(\.dictationModel)) {
+                    ForEach(TranscriptionModel.allCases.filter { $0.state != .unsupported }) { m in
+                        Text(m.title + (m.state == .ready ? "" : " ↓")).tag(m.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            ModelStatusRow(model: selected)
+            LabeledRow("Langue") {
+                Picker("", selection: bind(\.dictationLanguage)) {
+                    Text("Français").tag("fr-FR")
+                    Text("Anglais").tag("en-US")
+                    Text("Espagnol").tag("es-ES")
+                    Text("Allemand").tag("de-DE")
+                    Text("Italien").tag("it-IT")
+                    Text("Portugais").tag("pt-PT")
+                    if selected.isWhisper { Text("Détection automatique").tag("auto") }
+                }
+                .pickerStyle(.menu)
+            }
+            Toggle("Sons au début et à la fin", isOn: bind(\.dictationSounds))
+            Toggle("Remettre le presse-papiers après le collage", isOn: bind(\.restoreClipboard))
+            Toggle("Proposer d'enregistrer les appels (Zoom, Meet, Teams…)", isOn: bind(\.detectMeetings))
+            Toggle("Résumé des réunions par Apple Intelligence", isOn: bind(\.meetingSummary))
+            Toggle("Garder l'audio des réunions", isOn: bind(\.keepMeetingAudio))
+            Text("Maintenez le raccourci et parlez, relâchez pour coller ; un appui bref passe en mains libres, Échap annule. Tout est transcrit sur ce Mac. Le collage automatique demande « Accessibilité » ; le son des participants, « Enregistrement de l'écran ».")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button("Dictées") { model.closeThen { DictationHistoryController.shared.show(tab: 0) } }
+                Button("Comptes rendus") { model.closeThen { DictationHistoryController.shared.show(tab: 1) } }
+                Button("Modèles") {
+                    try? FileManager.default.createDirectory(at: TranscriptionModel.modelsFolder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(TranscriptionModel.modelsFolder)
+                }
+            }
+            .buttonStyle(.borderless)
+            .font(.system(size: 12))
+        }
+    }
+
     private var focusSection: some View {
         SettingsSection(title: "Temps et concentration", icon: "scope") {
             Toggle("Suivre le temps passé dans les apps", isOn: bind(\.trackTime))
@@ -639,6 +732,47 @@ private struct SettingsPage: View {
 }
 
 // MARK: - Éléments visuels
+
+/// État du modèle de transcription choisi : prêt, à télécharger (avec progression), ou whisper.cpp manquant.
+private struct ModelStatusRow: View {
+    let model: TranscriptionModel
+    @ObservedObject private var downloader = ModelDownloader.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            if let progress = downloader.progress[model.rawValue] {
+                HStack {
+                    ProgressView(value: progress).controlSize(.small)
+                    Text("\(Int(progress * 100)) %").font(.system(size: 11).monospacedDigit())
+                    Button("Annuler") { downloader.cancel(model) }.buttonStyle(.borderless).font(.system(size: 11))
+                }
+            } else {
+                switch model.state {
+                case .needsDownload:
+                    Button("Télécharger le modèle") { downloader.download(model) }
+                        .buttonStyle(.borderless).font(.system(size: 12))
+                case .needsWhisper:
+                    Text("Whisper demande whisper.cpp : brew install whisper-cpp")
+                        .font(.system(size: 11)).foregroundStyle(.orange).textSelection(.enabled)
+                case .unsupported:
+                    Text("Non disponible sur ce Mac.").font(.system(size: 11)).foregroundStyle(.orange)
+                case .ready:
+                    if model != TranscriptionModel.current {
+                        Text("Indisponible : \(TranscriptionModel.current.title) est utilisé.")
+                            .font(.system(size: 11)).foregroundStyle(.orange)
+                    } else if let file = model.modelFile, !file.path.hasPrefix(TranscriptionModel.modelsFolder.path) {
+                        Text("Modèle trouvé : \(file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent)")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let error = downloader.errors[model.rawValue] {
+                Text(error).font(.system(size: 11)).foregroundStyle(.red)
+            }
+        }
+    }
+}
 
 private struct SettingsSection<Content: View>: View {
     let title: String
