@@ -48,6 +48,11 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Post-it** flottants en verre teinté (5 couleurs), déplaçables, redimensionnables
 - **Réduire** un post-it à sa première ligne (bouton ou double-clic) et **aligner** tous les post-it
   en colonnes en haut à droite de l'écran
+- **Post-it aimantés** : approchez-en un d'un autre (dessous, dessus, à côté) ou d'un bord de l'écran, il se colle.
+  Collé dessous, il prend la largeur de la pile et pousse la suite vers le bas. Une pile se déplace d'un bloc ;
+  réduire ou déplier un post-it fait remonter ou descendre ceux du dessous. ⌥ en glissant : détacher un post-it
+  seul (la pile se referme) ; ⌘ : déplacer sans aimant.
+- **Épingle** : un post-it épinglé reste au premier plan, au-dessus des apps ; les autres passent derrière.
 - **Liste de tâches** avec cases à cocher
 - Sauvegarde automatique en **Markdown** dans votre dossier cloud (Google Drive, iCloud Drive ou Dropbox,
   détecté automatiquement, modifiable dans les réglages) :

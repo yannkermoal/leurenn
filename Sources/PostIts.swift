@@ -17,6 +17,8 @@ final class PostIt: ObservableObject, Identifiable {
     @Published var colorIndex: Int { didSet { scheduleSave() } }
     /// Réduit à sa première ligne.
     @Published var collapsed = false { didSet { scheduleSave() } }
+    /// Toujours au premier plan, au-dessus des apps et des autres post-it.
+    @Published var pinned = false { didSet { scheduleSave() } }
     /// Taille et position du post-it déplié.
     var frame: NSRect { didSet { scheduleSave() } }
     private var saveWork: DispatchWorkItem?
@@ -50,6 +52,7 @@ final class PostIt: ObservableObject, Identifiable {
         }
         let note = PostIt(url: url, text: body, colorIndex: colorIndex, frame: frame)
         note.collapsed = meta["réduit"] == "oui"
+        note.pinned = meta["premier plan"] == "oui"
         note.saveWork?.cancel()
         return note
     }
@@ -69,6 +72,7 @@ final class PostIt: ObservableObject, Identifiable {
         couleur: \(Self.colors[colorIndex].key)
         position: \(Int(f.minX)), \(Int(f.minY)), \(Int(f.width)), \(Int(f.height))
         réduit: \(collapsed ? "oui" : "non")
+        premier plan: \(pinned ? "oui" : "non")
         ---
 
         \(text)
@@ -105,7 +109,13 @@ final class PostItController: NSObject, NSWindowDelegate {
     func newNote() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let url = NotesStorage.postItFolder.appendingPathComponent("Post-it \(formatter.string(from: Date())).md")
+        let base = "Post-it \(formatter.string(from: Date()))"
+        var url = NotesStorage.postItFolder.appendingPathComponent("\(base).md")
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) || notes.contains(where: { $0.url == url }) {
+            url = NotesStorage.postItFolder.appendingPathComponent("\(base) \(n).md")
+            n += 1
+        }
         let mouse = NSEvent.mouseLocation
         let size = NSSize(width: 260, height: 230)
         let frame = NSRect(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2, width: size.width, height: size.height)
@@ -131,21 +141,41 @@ final class PostItController: NSObject, NSWindowDelegate {
         apply(note, to: window, animate: animate)
     }
 
+    /// Le haut reste en place ; les post-it collés en dessous remontent ou descendent avec le bas.
     private func apply(_ note: PostIt, to window: NSWindow, animate: Bool) {
-        let top = window.frame.maxY
+        let frames = currentFrames()
+        let old = frames[note.url] ?? window.frame
         let height = note.collapsed ? Self.collapsedHeight : note.frame.height
         window.minSize = NSSize(width: 180, height: note.collapsed ? Self.collapsedHeight : 140)
         window.maxSize = note.collapsed ? NSSize(width: 2000, height: Self.collapsedHeight)
                                         : NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        window.setFrame(NSRect(x: window.frame.minX, y: top - height, width: window.frame.width, height: height),
-                        display: true, animate: animate)
+        let new = NSRect(x: old.minX, y: old.maxY - height, width: old.width, height: height)
+        var changes = [note.url: new]
+        for url in Magnet.hangingBelow(note.url, in: frames) {
+            changes[url] = frames[url]!.offsetBy(dx: 0, dy: new.minY - old.minY)
+        }
+        move(changes, animate: animate)
     }
 
-    /// Réduit tous les post-it affichés, ou les déplie tous s'ils sont déjà réduits.
+    /// Réduit tous les post-it affichés, ou les déplie tous s'ils sont déjà réduits (de haut en bas,
+    /// pour que les piles restent collées).
     func toggleCollapseAll() {
-        let shown = notes.filter { windows[$0.url]?.isVisible == true }
+        let frames = currentFrames()
+        let shown = notes.filter { frames[$0.url] != nil }.sorted { frames[$0.url]!.maxY > frames[$1.url]!.maxY }
         let collapse = shown.contains { !$0.collapsed }
         shown.forEach { setCollapsed($0, collapse) }
+    }
+
+    /// Épingle un post-it au premier plan, ou le laisse passer derrière les autres apps.
+    func setPinned(_ note: PostIt, _ pinned: Bool) {
+        note.pinned = pinned
+        guard let window = windows[note.url] else { return }
+        window.level = Self.level(pinned)
+        window.orderFrontRegardless()
+    }
+
+    static func level(_ pinned: Bool) -> NSWindow.Level {
+        pinned ? NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1) : .normal
     }
 
     /// Aligne les post-it affichés en colonnes, en haut à droite de l'écran (dans leur ordre actuel).
@@ -159,7 +189,7 @@ final class PostItController: NSObject, NSWindowDelegate {
             abs($0.1.frame.minX - $1.1.frame.minX) > 40 ? $0.1.frame.minX > $1.1.frame.minX
                                                          : $0.1.frame.maxY > $1.1.frame.maxY
         }
-        let margin: CGFloat = 16, gap: CGFloat = 10
+        let margin: CGFloat = 16, gap = Magnet.gap
         let width = min(300, max(220, ordered.map { $0.1.frame.width }.max() ?? 260))
         var x = screen.maxX - margin - width
         var y = screen.maxY - margin
@@ -171,6 +201,7 @@ final class PostItController: NSObject, NSWindowDelegate {
             }
             let frame = NSRect(x: x, y: y - height, width: width, height: height)
             window.setFrame(frame, display: true, animate: true)
+            window.orderFrontRegardless()
             note.frame = NSRect(x: x, y: y - note.frame.height, width: width,
                                 height: note.collapsed ? note.frame.height : height)
             y -= height + gap
@@ -191,12 +222,14 @@ final class PostItController: NSObject, NSWindowDelegate {
     }
 
     func hide(_ note: PostIt) {
+        closeGap(leftBy: note.url)
         windows[note.url]?.orderOut(nil)
         notifyChange()
     }
 
     /// Le fichier part dans la Corbeille (récupérable).
     func delete(_ note: PostIt) {
+        closeGap(leftBy: note.url)
         windows[note.url]?.orderOut(nil)
         windows[note.url] = nil
         notes.removeAll { $0 === note }
@@ -215,11 +248,15 @@ final class PostItController: NSObject, NSWindowDelegate {
         }
         let panel = FloatingPanel(contentRect: frame)
         panel.minSize = NSSize(width: 180, height: 140)
+        panel.level = Self.level(note.pinned)
+        // Le déplacement passe par l'aimant (barre du haut), pas par le fond de la fenêtre.
+        panel.isMovableByWindowBackground = false
         let hosting = NSHostingView(rootView: PostItView(
             note: note,
             onHide: { [weak self, weak note] in if let note { self?.hide(note) } },
             onDelete: { [weak self, weak note] in if let note { self?.delete(note) } },
             onCollapse: { [weak self, weak note] in if let note { self?.setCollapsed(note, !note.collapsed) } },
+            onPin: { [weak self, weak note] in if let note { self?.setPinned(note, !note.pinned) } },
             onAlign: { [weak self] in self?.alignAll() }))
         // La fenêtre décide de la taille (réduit ou déplié), pas le contenu SwiftUI.
         hosting.sizingOptions = []
@@ -238,7 +275,23 @@ final class PostItController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) { remember(notification) }
 
-    func windowDidResize(_ notification: Notification) { remember(notification) }
+    func windowDidResize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window.inLiveResize, let start = liveResize,
+           let url = windows.first(where: { $0.value === window })?.key, let old = start[url] {
+            let new = window.frame
+            for below in Magnet.hangingBelow(url, in: start) {
+                windows[below]?.setFrameOrigin(start[below]!.offsetBy(dx: 0, dy: new.minY - old.minY).origin)
+            }
+            for side in Magnet.besideRight(url, in: start) {
+                windows[side]?.setFrameOrigin(start[side]!.offsetBy(dx: new.maxX - old.maxX, dy: new.maxY - old.maxY).origin)
+            }
+        }
+        remember(notification)
+    }
+
+    private var liveResize: [URL: NSRect]?
+    func windowWillStartLiveResize(_ notification: Notification) { liveResize = currentFrames() }
+    func windowDidEndLiveResize(_ notification: Notification) { liveResize = nil }
 
     /// Réduit, le post-it garde sa hauteur dépliée ; seul le haut et la largeur suivent la fenêtre.
     private func remember(_ notification: Notification) {
@@ -254,6 +307,216 @@ final class PostItController: NSObject, NSWindowDelegate {
     private func notifyChange() {
         NotificationCenter.default.post(name: .drawingStateChanged, object: nil)
     }
+
+    // MARK: Aimant
+
+    /// Cadres des post-it affichés (ou leur destination s'ils sont en train de glisser).
+    private var targets: [URL: NSRect] = [:]
+
+    private func currentFrames() -> [URL: NSRect] {
+        var frames: [URL: NSRect] = [:]
+        for (url, window) in windows where window.isVisible { frames[url] = targets[url] ?? window.frame }
+        return frames
+    }
+
+    private func move(_ changes: [URL: NSRect], animate: Bool) {
+        let changes = changes.filter { windows[$0.key] != nil }
+        guard !changes.isEmpty else { return }
+        guard animate else {
+            changes.forEach { windows[$0.key]?.setFrame($0.value, display: true) }
+            return
+        }
+        changes.forEach { targets[$0.key] = $0.value }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            changes.forEach { windows[$0.key]?.animator().setFrame($0.value, display: true) }
+        }, completionHandler: { [weak self] in
+            for (url, frame) in changes where self?.targets[url] == frame { self?.targets[url] = nil }
+        })
+    }
+
+    /// Un post-it quitte sa pile : ceux qui pendaient en dessous remontent à sa place.
+    private func closeGap(leftBy url: URL) {
+        let frames = currentFrames()
+        guard let old = frames[url] else { return }
+        var changes: [URL: NSRect] = [:]
+        for below in Magnet.hangingBelow(url, in: frames) {
+            changes[below] = frames[below]!.offsetBy(dx: 0, dy: old.height + Magnet.gap)
+        }
+        move(changes, animate: true)
+    }
+
+    private struct Drag {
+        let url: URL
+        let start: NSRect
+        /// Post-it collés qui suivent (en dessous et à droite), avec leur cadre de départ.
+        var followers: [URL: NSRect]
+        let alone: Bool
+        var moved = false
+        var snap: Magnet.Snap?
+    }
+    private var drag: Drag?
+
+    /// Début d'un glissement par la barre du haut. ⌥ : détacher ce post-it seul de sa pile.
+    func beginDrag(_ window: NSWindow, alone: Bool) {
+        guard let url = windows.first(where: { $0.value === window })?.key else { return }
+        let frames = currentFrames()
+        var followers: [URL: NSRect] = [:]
+        if !alone { for f in Magnet.attached(to: url, in: frames) { followers[f] = frames[f] } }
+        drag = Drag(url: url, start: frames[url] ?? window.frame, followers: followers, alone: alone)
+        followers.keys.forEach { windows[$0]?.orderFrontRegardless() }
+        window.orderFrontRegardless()
+    }
+
+    /// Glissement : le post-it (et sa pile) suit la souris et s'aimante près d'un autre post-it
+    /// ou d'un bord de l'écran. ⌘ : déplacer librement.
+    func drag(_ window: NSWindow, by delta: NSPoint, free: Bool) {
+        guard var d = drag, windows[d.url] === window else { return }
+        if !d.moved {
+            guard abs(delta.x) + abs(delta.y) > 3 else { return }
+            d.moved = true
+            if d.alone { closeGap(leftBy: d.url) }
+        }
+        var origin = NSPoint(x: d.start.minX + delta.x, y: d.start.minY + delta.y)
+        var snap: Magnet.Snap?
+        if !free {
+            var others = currentFrames()
+            others[d.url] = nil
+            d.followers.keys.forEach { others[$0] = nil }
+            let screen = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame
+            if let found = Magnet.snap(NSRect(origin: origin, size: d.start.size), to: others, screen: screen) {
+                snap = found
+                origin = found.origin
+            }
+        }
+        if snap != nil, snap != d.snap {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        d.snap = snap
+        drag = d
+        let offset = NSPoint(x: origin.x - d.start.minX, y: origin.y - d.start.minY)
+        window.setFrameOrigin(origin)
+        for (url, frame) in d.followers {
+            windows[url]?.setFrameOrigin(NSPoint(x: frame.minX + offset.x, y: frame.minY + offset.y))
+        }
+    }
+
+    /// Fin du glissement : collé sous un post-it, il prend sa largeur et pousse vers le bas ceux qui y pendaient.
+    func endDrag(_ window: NSWindow) {
+        guard let d = drag, windows[d.url] === window else { return }
+        drag = nil
+        guard d.moved, let snap = d.snap, let target = snap.target else { return }
+        var frames = currentFrames()
+        guard let anchor = frames[target], var mine = frames[d.url] else { return }
+        let group = Set(d.followers.keys).union([d.url])
+        var changes: [URL: NSRect] = [:]
+        if snap.kind == .below || snap.kind == .above {
+            // Largeur de la pile ; les post-it de dessous de ma propre pile suivent.
+            if abs(mine.width - anchor.width) > 1 {
+                let dx = anchor.width - mine.width
+                mine = NSRect(x: mine.minX, y: mine.minY, width: anchor.width, height: mine.height)
+                changes[d.url] = mine
+                for side in Magnet.besideRight(d.url, in: frames) { changes[side] = frames[side]!.offsetBy(dx: dx, dy: 0) }
+                frames.merge(changes) { $1 }
+            }
+        }
+        if snap.kind == .below {
+            // Ceux qui pendaient sous la cible descendent sous ma pile.
+            let bottom = group.compactMap { frames[$0] }.filter { abs($0.minX - mine.minX) <= Magnet.tolerance }
+                .map(\.minY).min() ?? mine.minY
+            let hanging = Magnet.hangingBelow(target, in: frames).filter { !group.contains($0) }
+            if let top = hanging.compactMap({ frames[$0]?.maxY }).max() {
+                let dy = (bottom - Magnet.gap) - top
+                for url in hanging { changes[url] = frames[url]!.offsetBy(dx: 0, dy: dy) }
+            }
+        }
+        move(changes, animate: true)
+    }
+}
+
+/// Géométrie de l'aimant : quels post-it sont collés, et où s'aimanter.
+enum Magnet {
+    static let gap: CGFloat = 8
+    static let tolerance: CGFloat = 3
+    static let reach: CGFloat = 26
+
+    enum Kind { case below, above, right, left, edge }
+
+    struct Snap: Equatable {
+        let origin: NSPoint
+        let kind: Kind
+        let target: URL?
+    }
+
+    private static func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= tolerance }
+
+    /// Post-it collés directement sous `url` (même bord gauche).
+    static func directlyBelow(_ url: URL, in frames: [URL: NSRect]) -> [URL] {
+        guard let a = frames[url] else { return [] }
+        return frames.filter { $0.key != url && near($0.value.maxY, a.minY - gap) && near($0.value.minX, a.minX) }.map(\.key)
+    }
+
+    /// Post-it collés directement à droite de `url` (même haut).
+    static func besideRight(_ url: URL, in frames: [URL: NSRect]) -> [URL] {
+        guard let a = frames[url] else { return [] }
+        return frames.filter { $0.key != url && near($0.value.minX, a.maxX + gap) && near($0.value.maxY, a.maxY) }.map(\.key)
+    }
+
+    /// Tout ce qui est collé à `url`, en dessous et à droite, de proche en proche.
+    static func attached(to url: URL, in frames: [URL: NSRect]) -> Set<URL> {
+        var found: Set<URL> = [], queue = [url]
+        while let next = queue.popLast() {
+            for u in directlyBelow(next, in: frames) + besideRight(next, in: frames) where u != url && !found.contains(u) {
+                found.insert(u)
+                queue.append(u)
+            }
+        }
+        return found
+    }
+
+    /// Ce qui pend sous `url` (et ce qui y est collé) : bouge quand son bas bouge.
+    static func hangingBelow(_ url: URL, in frames: [URL: NSRect]) -> Set<URL> {
+        var result: Set<URL> = []
+        for root in directlyBelow(url, in: frames) {
+            result.insert(root)
+            result.formUnion(attached(to: root, in: frames))
+        }
+        result.remove(url)
+        return result
+    }
+
+    /// Position aimantée la plus proche pour un post-it de cadre `f`, ou nil s'il n'y a rien à portée.
+    static func snap(_ f: NSRect, to others: [URL: NSRect], screen: NSRect?) -> Snap? {
+        var best: (distance: CGFloat, snap: Snap)?
+        func consider(_ origin: NSPoint, _ kind: Kind, _ target: URL?) {
+            let distance = hypot(origin.x - f.minX, origin.y - f.minY)
+            guard distance <= reach, distance < (best?.distance ?? .infinity) else { return }
+            best = (distance, Snap(origin: origin, kind: kind, target: target))
+        }
+        for (url, o) in others {
+            // Dessous : mon haut contre son bas. Une cible qui a déjà quelqu'un au-dessus reste valable :
+            // je m'insère et la suite descend.
+            consider(NSPoint(x: o.minX, y: o.minY - gap - f.height), .below, url)
+            // Dessus, seulement si personne n'y est déjà (sinon c'est « sous » celui du dessus).
+            if !others.contains(where: { near($0.value.minY - gap, o.maxY) && near($0.value.minX, o.minX) }) {
+                consider(NSPoint(x: o.minX, y: o.maxY + gap), .above, url)
+            }
+            consider(NSPoint(x: o.maxX + gap, y: o.maxY - f.height), .right, url)
+            consider(NSPoint(x: o.minX - gap - f.width, y: o.maxY - f.height), .left, url)
+        }
+        if let best { return best.snap }
+        guard let screen else { return nil }
+        let margin: CGFloat = 12
+        var origin = f.origin, snapped = false
+        for x in [screen.minX + margin, screen.maxX - margin - f.width] where abs(f.minX - x) <= reach {
+            origin.x = x; snapped = true
+        }
+        for y in [screen.minY + margin, screen.maxY - margin - f.height] where abs(f.minY - y) <= reach {
+            origin.y = y; snapped = true
+        }
+        return snapped ? Snap(origin: origin, kind: .edge, target: nil) : nil
+    }
 }
 
 // MARK: - Vue d'un post-it
@@ -263,6 +526,7 @@ struct PostItView: View {
     let onHide: () -> Void
     let onDelete: () -> Void
     var onCollapse: () -> Void = {}
+    var onPin: () -> Void = {}
     var onAlign: () -> Void = {}
 
     var body: some View {
@@ -279,6 +543,13 @@ struct PostItView: View {
                     colorDots
                 }
                 Spacer(minLength: 4)
+                Button(action: onPin) {
+                    Image(systemName: note.pinned ? "pin.fill" : "pin")
+                        .foregroundStyle(note.pinned ? Color.black.opacity(0.75) : Color.black.opacity(0.45))
+                }
+                .buttonStyle(.plain)
+                .help(note.pinned ? "Au premier plan : cliquez pour le laisser passer derrière les apps"
+                                  : "Garder au premier plan, au-dessus des apps")
                 Button(action: onAlign) { Image(systemName: "rectangle.grid.1x2") }
                     .buttonStyle(.plain)
                     .help("Aligner les post-it en haut à droite de l'écran")
@@ -300,7 +571,7 @@ struct PostItView: View {
             .padding(.top, note.collapsed ? 0 : 10)
             .padding(.bottom, note.collapsed ? 0 : 6)
             .frame(maxWidth: .infinity, maxHeight: note.collapsed ? .infinity : nil)
-            .background(WindowDragArea(onDoubleClick: onCollapse))
+            .background(PostItDragArea(onDoubleClick: onCollapse))
 
             if !note.collapsed { editor }
         }
@@ -354,5 +625,44 @@ struct PostItView: View {
             .font(.system(size: 14, design: .rounded))
             .padding(.horizontal, 8)
             .padding(.bottom, 10)
+    }
+}
+
+/// Barre du haut d'un post-it : glisser pour déplacer (avec l'aimant), double-clic pour réduire.
+/// ⌥ en glissant : détacher ce post-it de sa pile ; ⌘ : sans aimant.
+struct PostItDragArea: NSViewRepresentable {
+    var onDoubleClick: () -> Void
+
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? DragView)?.onDoubleClick = onDoubleClick }
+
+    private final class DragView: NSView {
+        var onDoubleClick: (() -> Void)?
+        private var start: NSPoint?
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                onDoubleClick?()
+                return
+            }
+            guard let window else { return }
+            start = NSEvent.mouseLocation
+            PostItController.shared.beginDrag(window, alone: event.modifierFlags.contains(.option))
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let start, let window else { return }
+            let p = NSEvent.mouseLocation
+            PostItController.shared.drag(window, by: NSPoint(x: p.x - start.x, y: p.y - start.y),
+                                         free: event.modifierFlags.contains(.command))
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            if start != nil, let window { PostItController.shared.endDrag(window) }
+            start = nil
+        }
     }
 }
