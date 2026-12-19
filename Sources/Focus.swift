@@ -386,11 +386,11 @@ struct FocusButton: ViewModifier {
     }
 }
 
-/// Compte à rebours de 10 s avant de pouvoir continuer vers la distraction (« urge surfing »).
+/// Compte à rebours (10 s par défaut) avant de pouvoir continuer vers la distraction (« urge surfing »).
 final class ShieldModel: ObservableObject {
     let title: String
     let remaining: () -> TimeInterval
-    @Published var wait = 10
+    @Published var wait = Settings.shared.distractionDelay
     private var timer: Timer?
 
     init(title: String, remaining: @escaping () -> TimeInterval) {

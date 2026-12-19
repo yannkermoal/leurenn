@@ -15,6 +15,7 @@ EXECUTABLE="TouchPresent"
 BUNDLE_ID="io.github.touchpresent.app"
 BUILD_DIR="build"
 APP="$BUILD_DIR/$APP_NAME.app"
+TRANSCRIBE="Vendor/transcribe.cpp"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
 
 echo "→ Compilation de ${APP_NAME} ${VERSION}…"
@@ -25,7 +26,14 @@ swiftc -O -swift-version 5 \
   -framework AppKit -framework Carbon -framework ServiceManagement -framework SwiftUI \
   -framework ScreenCaptureKit -framework Vision -framework Speech -framework AVFoundation -framework CoreAudio \
   -Xlinker -weak_framework -Xlinker FoundationModels \
+  -import-objc-header "$TRANSCRIBE/include/transcribe.h" -L "$TRANSCRIBE/lib" -ltranscribe \
+  -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   Sources/*.swift -o "$APP/Contents/MacOS/$EXECUTABLE"
+
+# Moteur transcribe.cpp (Parakeet, Cohere Transcribe…) et ses licences
+mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/Resources/Licences/transcribe.cpp"
+cp "$TRANSCRIBE"/lib/*.dylib "$APP/Contents/Frameworks/"
+cp -R "$TRANSCRIBE/licenses/" "$APP/Contents/Resources/Licences/transcribe.cpp/"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
@@ -48,12 +56,10 @@ for name in "${CANDIDATES[@]+"${CANDIDATES[@]}"}"; do
   IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk -v n="\"$name\"" 'index($0, n) {print $2; exit}')
   [ -n "$IDENTITY" ] && break
 done
-if [ -n "$IDENTITY" ]; then
-  codesign --force --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$APP"
-else
-  echo "   (signature « ad hoc », sans certificat)"
-  codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
-fi
+SIGN="${IDENTITY:--}"
+[ -z "$IDENTITY" ] && echo "   (signature « ad hoc », sans certificat)"
+for lib in "$APP"/Contents/Frameworks/*.dylib; do codesign --force --sign "$SIGN" "$lib"; done
+codesign --force --sign "$SIGN" --identifier "$BUNDLE_ID" "$APP"
 
 echo "✅ $APP"
 

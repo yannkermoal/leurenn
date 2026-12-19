@@ -34,7 +34,17 @@ enum ActivityCategory: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    /// Type de la catégorie : celui choisi dans les réglages, sinon celui par défaut.
     var kind: Kind {
+        switch Settings.shared.categoryKinds[rawValue] {
+        case "work": return .work
+        case "neutral": return .neutral
+        case "distraction": return .distraction
+        default: return defaultKind
+        }
+    }
+
+    var defaultKind: Kind {
         switch self {
         case .code, .design, .documents, .organisation, .ai, .meetings: return .work
         case .communication, .browsing, .other: return .neutral
@@ -297,8 +307,8 @@ final class ActivityTracker {
     private var asleep = false
 
     /// Au-delà, on considère que l'on n'est plus devant le Mac (sauf réunion ou vidéo).
-    let idleLimit: TimeInterval = 180
-    let passiveIdleLimit: TimeInterval = 30 * 60
+    var idleLimit: TimeInterval { TimeInterval(Settings.shared.idleMinutes * 60) }
+    var passiveIdleLimit: TimeInterval { TimeInterval(Settings.shared.passiveIdleMinutes * 60) }
 
     private init() {
         log = ActivityStore.load(ActivityStore.dayID(Date()))
@@ -371,7 +381,10 @@ final class ActivityTracker {
         }
         FocusController.shared.observe(key: key, idle: idle, app: app)
         // Sans suivi, on n'enregistre rien (les sessions de concentration marchent quand même).
-        guard Settings.shared.trackTime else {
+        // Hors des horaires de travail, ou app / site exclu : rien n'est noté.
+        let exclusions = Settings.shared.trackingExclusions
+        guard Settings.shared.trackTime, Settings.shared.isWorkTime(now), !exclusions.contains(bundleID),
+              !(context.domain.map { d in exclusions.contains { d == $0 || d.hasSuffix("." + $0) } } ?? false) else {
             closeCurrent(at: now)
             return
         }
@@ -525,18 +538,20 @@ struct DayStats {
         }
         switches = count
 
-        // Blocs de concentration : au moins 15 min de travail, interruptions de moins de 2 min.
+        // Blocs de concentration : au moins 15 min de travail, interruptions de moins de 2 min (réglables).
+        let minBlock = TimeInterval(Settings.shared.minBlockMinutes * 60)
+        let maxBreak = TimeInterval(Settings.shared.interruptionMinutes * 60)
         var found: [FocusBlock] = []
         var blockStart: Date?, blockEnd = Date.distantPast, blockWork: TimeInterval = 0
         var interruption: TimeInterval = 0
         func flush() {
-            if let s = blockStart, blockWork >= 15 * 60 { found.append(FocusBlock(start: s, end: blockEnd, workTime: blockWork)) }
+            if let s = blockStart, blockWork >= minBlock { found.append(FocusBlock(start: s, end: blockEnd, workTime: blockWork)) }
             blockStart = nil
             blockWork = 0
             interruption = 0
         }
         for seg in segments {
-            if blockStart != nil, seg.start.timeIntervalSince(blockEnd) > 120 { flush() }
+            if blockStart != nil, seg.start.timeIntervalSince(blockEnd) > maxBreak { flush() }
             if seg.key.category.kind == .work {
                 if blockStart == nil { blockStart = seg.start }
                 blockWork += seg.duration
@@ -544,7 +559,7 @@ struct DayStats {
                 interruption = 0
             } else if blockStart != nil {
                 interruption += seg.duration
-                if interruption > 120 { flush() } else { blockEnd = seg.end }
+                if interruption > maxBreak { flush() } else { blockEnd = seg.end }
             }
         }
         flush()

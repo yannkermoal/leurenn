@@ -116,6 +116,20 @@ final class DictationController: ObservableObject {
         if installedShortcut != DictationShortcut.current { installShortcut() }
     }
 
+    /// Au premier lancement : propose de télécharger le modèle choisi (Parakeet Ultra par défaut).
+    func offerModelDownloadOnce() {
+        let model = TranscriptionModel(rawValue: Settings.shared.dictationModel) ?? .parakeetUltra
+        let key = "offeredModel-" + model.rawValue
+        guard model.state == .needsDownload, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            Toast.show(icon: "arrow.down.circle", title: "Modèle de dictée · \(model.title)",
+                       message: "Télécharger \(model.title) (\(model.downloadSize)) pour une dictée rapide et précise sur ce Mac ? En attendant, la transcription d'Apple est utilisée.",
+                       primary: ("Télécharger", { ModelDownloader.shared.download(model) }),
+                       secondary: ("Plus tard", {}), autoHide: 25)
+        }
+    }
+
     func installShortcut() {
         installedShortcut = DictationShortcut.current
         HotKeyCenter.shared.unregister(hotKeyID)
@@ -236,6 +250,8 @@ final class DictationController: ObservableObject {
             return
         }
         targetApp = NSWorkspace.shared.frontmostApplication
+        let model = TranscriptionModel.current
+        if model.isGGUF, let file = model.modelFile { GGUFEngine.shared.preload(file.path) }
         locked = false
         phase = .recording
         level = 0

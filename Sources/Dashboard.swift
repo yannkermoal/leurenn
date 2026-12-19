@@ -363,9 +363,11 @@ private struct DayTab: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     StatTile(icon: "clock", color: .blue, title: "Temps actif", value: DayStats.format(stats.activeTime),
-                             detail: rangeText)
+                             detail: goalText(stats.activeTime, Settings.shared.workGoalHours) ?? rangeText,
+                             progress: goal(stats.activeTime, Settings.shared.workGoalHours))
                     StatTile(icon: "scope", color: brandColor, title: "Concentration", value: DayStats.format(stats.focusTime),
-                             detail: percent(stats.focusTime) + " du temps")
+                             detail: goalText(stats.focusTime, Settings.shared.focusGoalHours) ?? (percent(stats.focusTime) + " du temps"),
+                             progress: goal(stats.focusTime, Settings.shared.focusGoalHours))
                 }
                 HStack(spacing: 10) {
                     StatTile(icon: "arrow.triangle.swap", color: .orange, title: "Changements",
@@ -375,6 +377,17 @@ private struct DayTab: View {
                 }
             }
         }
+    }
+
+    /// Avancement vers l'objectif du jour (réglages › Suivi du temps), nil sans objectif.
+    private func goal(_ t: TimeInterval, _ hours: Double) -> Double? {
+        hours > 0 ? min(1, t / (hours * 3600)) : nil
+    }
+
+    private func goalText(_ t: TimeInterval, _ hours: Double) -> String? {
+        guard hours > 0 else { return nil }
+        let goal = hours.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(hours)) h" : String(format: "%.1f h", hours).replacingOccurrences(of: ".", with: ",")
+        return t >= hours * 3600 ? "Objectif de \(goal) atteint" : "\(Int(t / (hours * 36))) % de \(goal)"
     }
 
     private func percent(_ t: TimeInterval) -> String {
@@ -1184,6 +1197,7 @@ private struct StatTile: View {
     let title: String
     let value: String
     let detail: String
+    var progress: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -1195,6 +1209,16 @@ private struct StatTile: View {
             Text(value).font(.system(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(detail).font(.system(size: 10.5)).foregroundStyle(.tertiary).lineLimit(1)
+            if let progress {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                        Capsule().fill(color.gradient).frame(width: max(4, geo.size.width * progress))
+                    }
+                }
+                .frame(height: 4)
+                .padding(.top, 2)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

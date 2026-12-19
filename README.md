@@ -71,23 +71,40 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   peut être réattribué à la main, et l'export produit une synthèse Markdown et un relevé CSV
   (`Touch Present/Facturation/`)
 - **Synthèse du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
-- Le suivi s'arrête tout seul après 3 min d'inactivité, et ne dérange jamais pendant un dessin ou le minuteur
+- **Réglages comme dans Rize** : horaires de travail (jours, début, fin) en dehors desquels rien n'est noté,
+  objectifs du jour (temps actif, concentration) affichés dans Ma journée, délai d'inactivité (et un délai plus
+  long pendant les visios et vidéos), durée minimale d'un bloc de concentration et interruption tolérée,
+  type de chaque catégorie (travail, neutre, distraction), catégorie de chaque app ou site, apps et sites
+  jamais suivis, attente de l'écran anti-distraction, export CSV de l'historique
+- Le suivi s'arrête tout seul après 3 min d'inactivité (réglable), et ne dérange jamais pendant un dessin ou le minuteur
 
 ### Dictée et réunions (inspiré de Hex)
 - **Dictée partout** : maintenez `⌥ Espace` et parlez, relâchez : le texte est collé là où vous écrivez.
   Un appui bref passe en mains libres (un nouvel appui colle), `Échap` annule. Le raccourci se change :
   `⌃⌥ Espace`, ou une touche seule (`⌥` droite, `⌘` droite, `fn`).
 - **Orbe animée** en bas de l'écran : elle respire avec votre voix, puis tourne pendant la transcription
-- **Plusieurs modèles, tous sur le Mac** : la transcription d'Apple (macOS 26, rapide), la dictée Apple
-  classique, et Whisper Tiny, Base, Small, Large v3 Turbo et Large v3 (via [whisper.cpp](https://github.com/ggml-org/whisper.cpp),
-  `brew install whisper-cpp`), téléchargés d'un clic depuis les réglages. Les modèles Whisper déjà présents
-  pour une autre app de dictée sont réutilisés.
+- **Plusieurs modèles, tous sur le Mac**, téléchargés d'un clic depuis les réglages :
+  - **Parakeet Ultra** (par défaut, 740 Mo) : très rapide et précis, 25 langues européennes
+  - **Cohere Transcribe 2** (2,35 Go) : le plus précis, 14 langues, et sa version **Nano** (528 Mo)
+  - **Parakeet v3** (740 Mo), la transcription d'**Apple** (macOS 26) et la dictée Apple classique
+  - **Whisper** Tiny à Large v3, via [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`brew install whisper-cpp`)
+
+  Parakeet et Cohere tournent avec le moteur [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)
+  (MIT), intégré à l'app : une phrase est transcrite en moins de 0,2 s une fois le modèle chargé.
+  Les modèles déjà téléchargés par une autre app de dictée (Hex, BetterDictation…) sont réutilisés.
 - **Historique des dictées** (recherche, copie), et le presse-papiers d'avant est remis après le collage
 - **Enregistrement des appels et réunions** (`⌃⌥M`) : votre micro (« Moi ») et le son de l'ordinateur
   (« Participants ») sont enregistrés, transcrits avec horodatage, puis résumés par Apple Intelligence
   (synthèse, décisions, actions). Le compte rendu Markdown et l'audio (m4a) vont dans `Touch Present/Réunions/`.
 - **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Touch Present
   propose d'enregistrer
+
+### Réglages et mises à jour
+- **Fenêtre de réglages** façon Réglages Système, avec une barre latérale en verre : Général, Mises à jour,
+  Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
+  Catégories, Projets, Confidentialité
+- **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, montre
+  la note de version, puis s'installe et se relance d'un clic. Après une mise à jour, les nouveautés s'affichent.
 
 ## Installation
 
@@ -175,12 +192,13 @@ dossier cloud. Les adresses sont gardées sans paramètres (pas de jetons). Les 
 navigation privée de Chrome ne sont jamais détaillées. L'historique détaillé se coupe, le suivi se met
 en pause et l'historique s'efface dans les réglages.
 La dictée et les réunions sont transcrites sur le Mac : l'audio d'une dictée est effacé aussitôt transcrit,
-celui d'une réunion n'est gardé que si l'option est cochée. Seul le téléchargement d'un modèle Whisper,
-à votre demande, utilise le réseau (Hugging Face).
+celui d'une réunion n'est gardé que si l'option est cochée. Le réseau ne sert qu'à télécharger un modèle
+à votre demande (Hugging Face) et à vérifier les mises à jour (GitHub, désactivable).
 
 ## Code
 
-Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`.
+Application AppKit + SwiftUI en Swift, compilée avec `swiftc`. Seule dépendance : le moteur de
+transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 
 | Fichier | Rôle |
 |---|---|
@@ -194,10 +212,19 @@ Application AppKit + SwiftUI en Swift, sans dépendance, compilée avec `swiftc`
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
-| `Transcription.swift`, `Dictation.swift`, `Meeting.swift` | modèles de transcription, dictée et orbe, réunions |
+| `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
+| `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et orbe, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
+
+## Crédits des modèles
+
+Les modèles ne sont pas fournis avec l'app : ils se téléchargent depuis Hugging Face (conversions GGUF
+de [handy-computer](https://huggingface.co/handy-computer)).
+Parakeet Ultra : Moondream, d'après NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0) ·
+Parakeet v3 : NVIDIA (CC BY 4.0) · Cohere Transcribe 2 et Nano : Cohere (Apache 2.0) ·
+Whisper : OpenAI (MIT). Le moteur transcribe.cpp et ggml sont sous licence MIT (`Vendor/transcribe.cpp/licenses`).
 
 ## Contribuer
 

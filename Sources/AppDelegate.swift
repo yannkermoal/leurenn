@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         installMouseMonitors()
         registerHotKeys()
         DictationController.shared.installShortcut()
+        DictationController.shared.offerModelDownloadOnce()
+        Updater.shared.start()
         MeetingRecorder.shared.startDetection()
         meetingClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             if MeetingRecorder.shared.isRecording { self?.updateIcon() }
@@ -76,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if FocusController.shared.isInSession { FocusController.shared.stopSession() }
         ActivityTracker.shared.save()
         ActivityTracker.shared.writeSummary()
+        GGUFEngine.shared.shutdown()
     }
 
     // MARK: Panneau en verre
@@ -242,6 +245,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             NSWorkspace.shared.open(url)
         }
     }
+
+    /// Fenêtre des raccourcis (aussi ouverte depuis les réglages).
+    func showShortcuts() { showHelp() }
 
     private func showHelp() {
         activate()

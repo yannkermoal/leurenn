@@ -6,14 +6,26 @@ import Speech
 
 /// Les moteurs de transcription proposés, tous sur l'appareil (rien ne quitte le Mac).
 enum TranscriptionModel: String, CaseIterable, Identifiable {
+    // GGUF, avec le moteur transcribe.cpp intégré à l'app
+    case parakeetUltra, cohere2, cohere2Nano, parakeetV3
+    // Apple
     case apple             // SpeechAnalyzer, macOS 26 et plus
     case appleClassic      // SFSpeechRecognizer, toutes versions
+    // whisper.cpp (Homebrew)
     case whisperTiny, whisperBase, whisperSmall, whisperTurbo, whisperLarge
 
     var id: String { rawValue }
 
+    static let recommended: [TranscriptionModel] = [.parakeetUltra, .cohere2, .cohere2Nano, .parakeetV3]
+    static let appleModels: [TranscriptionModel] = [.apple, .appleClassic]
+    static let whisperModels: [TranscriptionModel] = [.whisperTiny, .whisperBase, .whisperSmall, .whisperTurbo, .whisperLarge]
+
     var title: String {
         switch self {
+        case .parakeetUltra: return "Parakeet Ultra"
+        case .cohere2: return "Cohere Transcribe 2"
+        case .cohere2Nano: return "Cohere Transcribe 2 Nano"
+        case .parakeetV3: return "Parakeet v3"
         case .apple: return "Apple · Transcription"
         case .appleClassic: return "Apple · Dictée"
         case .whisperTiny: return "Whisper Tiny"
@@ -26,21 +38,47 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .apple: return "Rapide et précis, géré par macOS (macOS 26)"
+        case .parakeetUltra: return "740 Mo · très rapide et précis, 25 langues européennes (Moondream, d'après NVIDIA Parakeet, CC BY 4.0)"
+        case .cohere2: return "2,35 Go · le plus précis, 14 langues, un peu plus lent (Cohere, Apache 2.0)"
+        case .cohere2Nano: return "528 Mo · précis et léger, 14 langues (Cohere, Apache 2.0)"
+        case .parakeetV3: return "740 Mo · le Parakeet d'origine, 25 langues européennes (NVIDIA, CC BY 4.0)"
+        case .apple: return "Rapide, sans téléchargement, géré par macOS (macOS 26)"
         case .appleClassic: return "Compatible avec tous les Mac, plus simple"
         case .whisperTiny: return "75 Mo · très rapide, moins précis"
         case .whisperBase: return "142 Mo · rapide"
         case .whisperSmall: return "466 Mo · bon équilibre"
-        case .whisperTurbo: return "574 Mo · le plus précis à vitesse égale"
-        case .whisperLarge: return "1,1 Go · le plus précis, plus lent"
+        case .whisperTurbo: return "574 Mo · précis"
+        case .whisperLarge: return "1,1 Go · précis, plus lent"
         }
     }
 
-    var isWhisper: Bool { fileName != nil }
+    /// Taille du téléchargement, pour les boutons.
+    var downloadSize: String {
+        switch self {
+        case .parakeetUltra, .parakeetV3: return "740 Mo"
+        case .cohere2: return "2,35 Go"
+        case .cohere2Nano: return "528 Mo"
+        case .whisperTiny: return "75 Mo"
+        case .whisperBase: return "142 Mo"
+        case .whisperSmall: return "466 Mo"
+        case .whisperTurbo: return "574 Mo"
+        case .whisperLarge: return "1,1 Go"
+        default: return ""
+        }
+    }
 
-    /// Fichier ggml de whisper.cpp.
+    var isWhisper: Bool { Self.whisperModels.contains(self) }
+    var isGGUF: Bool { Self.recommended.contains(self) }
+    /// Le modèle sait reconnaître la langue tout seul.
+    var detectsLanguage: Bool { isWhisper || isGGUF }
+
+    /// Fichier du modèle (GGUF pour transcribe.cpp, ggml pour whisper.cpp).
     var fileName: String? {
         switch self {
+        case .parakeetUltra: return "parakeet-ultra-Q8_0.gguf"
+        case .cohere2: return "cohere-transcribe-2.0-Q8_0.gguf"
+        case .cohere2Nano: return "cohere-transcribe-2.0-nano-Q8_0.gguf"
+        case .parakeetV3: return "parakeet-tdt-0.6b-v3-Q8_0.gguf"
         case .whisperTiny: return "ggml-tiny.bin"
         case .whisperBase: return "ggml-base.bin"
         case .whisperSmall: return "ggml-small.bin"
@@ -50,9 +88,19 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Téléchargement officiel (dépôt whisper.cpp sur Hugging Face).
+    /// Téléchargement sur Hugging Face. Les GGUF sont figés sur une version vérifiée avec transcribe.cpp.
     var downloadURL: URL? {
-        fileName.flatMap { URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/\($0)") }
+        guard let name = fileName else { return nil }
+        let pinned: (repo: String, commit: String)?
+        switch self {
+        case .parakeetUltra: pinned = ("handy-computer/parakeet-ultra-gguf", "a1539be1b849ea7463b88343e5277b373d0c4ea9")
+        case .cohere2: pinned = ("handy-computer/cohere-transcribe-2.0-gguf", "c5ee570b152bafdede71a08da15a10526d889209")
+        case .cohere2Nano: pinned = ("handy-computer/cohere-transcribe-2.0-nano-gguf", "e964315c3683c5c767418452ccce0819f455ac11")
+        case .parakeetV3: pinned = ("handy-computer/parakeet-tdt-0.6b-v3-gguf", "85ac09ea12fc4b1112fa76810059364bc6adc9de")
+        default: pinned = nil
+        }
+        if let pinned { return URL(string: "https://huggingface.co/\(pinned.repo)/resolve/\(pinned.commit)/\(name)") }
+        return URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/\(name)")
     }
 
     static var modelsFolder: URL {
@@ -70,16 +118,18 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
         return Self.foundElsewhere[name]
     }
 
-    /// Modèles déjà présents dans le dossier d'une autre app de dictée (ex. BetterDictation, MacWhisper).
+    /// Modèles déjà présents dans le dossier d'une autre app de dictée (Hex, BetterDictation, MacWhisper…) :
+    /// pas besoin de les télécharger une deuxième fois.
     static let foundElsewhere: [String: URL] = {
         let fm = FileManager.default
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let wanted = Set(allCases.compactMap(\.fileName))
         var found: [String: URL] = [:]
         for app in (try? fm.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)) ?? [] {
             for sub in ["Models", "models", "Whisper", "whisper-models"] {
                 let dir = app.appendingPathComponent(sub)
                 for file in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-                where file.lastPathComponent.hasPrefix("ggml-") && file.pathExtension == "bin" {
+                where wanted.contains(file.lastPathComponent) {
                     found[file.lastPathComponent] = found[file.lastPathComponent] ?? file
                 }
             }
@@ -97,15 +147,16 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
         case .appleClassic:
             return .ready
         default:
-            if WhisperCLI.path == nil { return .needsWhisper }
+            if isWhisper, WhisperCLI.path == nil { return .needsWhisper }
             return modelFile == nil ? .needsDownload : .ready
         }
     }
 
+    /// Modèle utilisé : celui choisi s'il est prêt, sinon le meilleur disponible.
     static var current: TranscriptionModel {
-        let chosen = TranscriptionModel(rawValue: Settings.shared.dictationModel) ?? .apple
+        let chosen = TranscriptionModel(rawValue: Settings.shared.dictationModel) ?? .parakeetUltra
         if chosen.state == .ready { return chosen }
-        return [.apple, .whisperTurbo, .whisperSmall, .appleClassic].first { $0.state == .ready } ?? .appleClassic
+        return (recommended + [.apple, .whisperTurbo, .whisperSmall, .appleClassic]).first { $0.state == .ready } ?? .appleClassic
     }
 }
 
@@ -156,6 +207,14 @@ enum Transcriber {
             }
         case .appleClassic:
             pieces = try await appleClassic(url)
+        case _ where model.isGGUF:
+            guard let file = model.modelFile else {
+                throw Failure.unavailable("Téléchargez d'abord le modèle \(model.title) dans les réglages.")
+            }
+            let id = Settings.shared.dictationLanguage
+            pieces = try await GGUFEngine.shared.transcribe(file: url, modelPath: file.path,
+                                                           language: id == "auto" ? nil : String(id.prefix(2)),
+                                                           timestamps: timestamps)
         default:
             pieces = try await whisper(url, model: model, timestamps: timestamps)
         }
@@ -356,6 +415,11 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let model = tasks.removeValue(forKey: task.taskIdentifier) else { return }
         progress[model.rawValue] = nil
         if let error, (error as NSError).code != NSURLErrorCancelled { errors[model.rawValue] = error.localizedDescription }
+        if error == nil, errors[model.rawValue] == nil, model.modelFile != nil {
+            Settings.shared.dictationModel = model.rawValue
+            Toast.show(icon: "checkmark.circle", title: "\(model.title) est prêt",
+                       message: "La dictée et les réunions l'utilisent maintenant.", autoHide: 6)
+        }
         NotificationCenter.default.post(name: .settingsChanged, object: nil)
     }
 }

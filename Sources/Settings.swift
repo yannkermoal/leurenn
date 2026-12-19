@@ -66,7 +66,7 @@ final class Settings {
             "blockDistractions": true,
             "dailySummary": true,
             "recordTitles": true,
-            "dictationModel": "apple",
+            "dictationModel": "parakeetUltra",
             "dictationLanguage": "fr-FR",
             "dictationShortcut": "optionSpace",
             "dictationSounds": true,
@@ -74,6 +74,18 @@ final class Settings {
             "meetingSummary": true,
             "keepMeetingAudio": true,
             "detectMeetings": true,
+            "workHoursOnly": false,
+            "workStart": 9 * 60,
+            "workEnd": 18 * 60,
+            "workDays": [2, 3, 4, 5, 6],
+            "idleMinutes": 3,
+            "passiveIdleMinutes": 30,
+            "workGoalHours": 7.0,
+            "focusGoalHours": 4.0,
+            "minBlockMinutes": 15,
+            "interruptionMinutes": 2,
+            "distractionDelay": 10,
+            "autoCheckUpdates": true,
             "loginItemSet": false,
         ])
     }
@@ -154,7 +166,7 @@ final class Settings {
 
     // MARK: Dictée et réunions (façon Hex)
 
-    var dictationModel: String { get { defaults.string(forKey: "dictationModel") ?? "apple" } set { set(newValue, "dictationModel") } }
+    var dictationModel: String { get { defaults.string(forKey: "dictationModel") ?? "parakeetUltra" } set { set(newValue, "dictationModel") } }
     /// « fr-FR », « en-US »… ou « auto ».
     var dictationLanguage: String {
         get { defaults.string(forKey: "dictationLanguage") ?? "fr-FR" } set { set(newValue, "dictationLanguage") }
@@ -174,6 +186,53 @@ final class Settings {
     var keepMeetingAudio: Bool { get { bool("keepMeetingAudio") } set { set(newValue, "keepMeetingAudio") } }
     /// Proposer d'enregistrer quand une app de réunion est ouverte.
     var detectMeetings: Bool { get { bool("detectMeetings") } set { set(newValue, "detectMeetings") } }
+
+    // MARK: Temps et concentration (réglages façon Rize)
+
+    /// Ne suivre le temps que pendant les horaires de travail.
+    var workHoursOnly: Bool { get { bool("workHoursOnly") } set { set(newValue, "workHoursOnly") } }
+    /// Début et fin de journée, en minutes depuis minuit.
+    var workStart: Int { get { defaults.integer(forKey: "workStart") } set { set(newValue, "workStart") } }
+    var workEnd: Int { get { defaults.integer(forKey: "workEnd") } set { set(newValue, "workEnd") } }
+    /// Jours travaillés (1 = dimanche … 7 = samedi, comme Calendar).
+    var workDays: [Int] { get { defaults.array(forKey: "workDays") as? [Int] ?? [2, 3, 4, 5, 6] } set { set(newValue, "workDays") } }
+    var idleMinutes: Int { get { max(1, defaults.integer(forKey: "idleMinutes")) } set { set(newValue, "idleMinutes") } }
+    /// Inactivité tolérée pendant une réunion ou une vidéo.
+    var passiveIdleMinutes: Int { get { max(5, defaults.integer(forKey: "passiveIdleMinutes")) } set { set(newValue, "passiveIdleMinutes") } }
+    var workGoalHours: Double { get { defaults.double(forKey: "workGoalHours") } set { set(newValue, "workGoalHours") } }
+    var focusGoalHours: Double { get { defaults.double(forKey: "focusGoalHours") } set { set(newValue, "focusGoalHours") } }
+    /// Durée minimale d'un bloc de concentration, et interruption tolérée à l'intérieur.
+    var minBlockMinutes: Int { get { max(5, defaults.integer(forKey: "minBlockMinutes")) } set { set(newValue, "minBlockMinutes") } }
+    var interruptionMinutes: Int { get { max(1, defaults.integer(forKey: "interruptionMinutes")) } set { set(newValue, "interruptionMinutes") } }
+    /// Attente avant de pouvoir passer l'écran anti-distraction (secondes).
+    var distractionDelay: Int { get { max(3, defaults.integer(forKey: "distractionDelay")) } set { set(newValue, "distractionDelay") } }
+    /// Apps (identifiant) et sites (domaine) jamais suivis.
+    var trackingExclusions: [String] {
+        get { defaults.stringArray(forKey: "trackingExclusions") ?? [] } set { set(newValue, "trackingExclusions") }
+    }
+    /// Type choisi pour une catégorie (« work », « neutral », « distraction »).
+    private lazy var kindsCache: [String: String] = defaults.dictionary(forKey: "categoryKinds") as? [String: String] ?? [:]
+    var categoryKinds: [String: String] {
+        get { kindsCache }
+        set { kindsCache = newValue; set(newValue, "categoryKinds") }
+    }
+
+    /// Le moment donné est-il dans les horaires de travail ?
+    func isWorkTime(_ date: Date) -> Bool {
+        guard workHoursOnly else { return true }
+        let cal = Calendar.current
+        guard workDays.contains(cal.component(.weekday, from: date)) else { return false }
+        let minutes = cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date)
+        return workStart <= workEnd ? (minutes >= workStart && minutes < workEnd)
+                                    : (minutes >= workStart || minutes < workEnd)
+    }
+
+    // MARK: Mises à jour
+
+    var autoCheckUpdates: Bool { get { bool("autoCheckUpdates") } set { set(newValue, "autoCheckUpdates") } }
+    var skippedVersion: String { get { defaults.string(forKey: "skippedVersion") ?? "" } set { defaults.set(newValue, forKey: "skippedVersion") } }
+    var lastUpdateCheck: Date? { get { defaults.object(forKey: "lastUpdateCheck") as? Date } set { defaults.set(newValue, forKey: "lastUpdateCheck") } }
+    var lastLaunchedVersion: String? { get { defaults.string(forKey: "lastLaunchedVersion") } set { defaults.set(newValue, forKey: "lastLaunchedVersion") } }
 
     /// Catégories choisies par l'utilisateur (identifiant d'app ou « site:Nom » → catégorie).
     private lazy var overridesCache: [String: String] =
