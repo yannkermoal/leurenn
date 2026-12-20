@@ -73,6 +73,8 @@ struct ShortcutGroup: Identifiable {
                 ("⌃⌥R", "Capturer une zone"),
                 ("⌃⌥P", "Capturer l'écran"),
                 ("⌃⌥T", "Minuteur"),
+                ("⌃⌥E", "Prompteur (invisible au partage d'écran)"),
+                ("⌃⌥G", "Mode Démo : préparer l'écran, puis revenir"),
                 ("⌃⌥N", "Nouveau post-it"),
                 ("⌃⌥O", "Tâches"),
                 ("⌃⌥F", "Session de concentration"),
@@ -94,6 +96,7 @@ struct ShortcutGroup: Identifiable {
                 ("Échap", "Effacer, puis fermer"),
                 (">", "Terminal : exécuter une commande"),
                 ("?", "Chercher dans mes bibliothèques"),
+                ("Capture", "Bouton du lanceur : montrer une zone de l'écran à l'IA (↩ ou ⌘1–4)"),
             ]),
             ShortcutGroup(title: "Bibliothèques", icon: "books.vertical", color: .green, rows: [
                 ("?", "Chercher dans toutes les bibliothèques"),

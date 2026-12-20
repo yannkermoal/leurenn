@@ -224,7 +224,7 @@ struct DockView: View {
                 .buttonStyle(.plain)
                 .help("Afficher tous les post-it")
             }
-            DockToolButton(symbol: "plus", help: "Nouveau post-it (⌃⌥N)", active: false) {
+            DockToolButton(symbol: "plus", color: .yellow, help: "Nouveau post-it (⌃⌥N)", active: false) {
                 PostItController.shared.newNote()
             }
         }
@@ -235,12 +235,12 @@ struct DockView: View {
 
     private var toolsIsland: some View {
         VStack(spacing: 8) {
-            DockToolButton(symbol: "pencil", help: "Dessiner sur l'écran (⌃⌥D)",
+            DockToolButton(symbol: "pencil", color: brandColor, help: "Dessiner sur l'écran (⌃⌥D)",
                            active: OverlayManager.shared.isDrawing) { OverlayManager.shared.toggleDrawing() }
-            DockToolButton(symbol: "viewfinder", help: "Capturer une zone (⌃⌥R)", active: false) {
+            DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: "Capturer une zone (⌃⌥R)", active: false) {
                 OverlayManager.shared.captureSelection()
             }
-            DockToolButton(symbol: "timer", help: "Nouveau minuteur (ils se cumulent)",
+            DockToolButton(symbol: "timer", color: .orange, help: "Nouveau minuteur (ils se cumulent)",
                            active: model.presetsOpen, hint: !model.presetsOpen) {
                 withAnimation(.easeOut(duration: 0.15)) { model.openTimer = nil; model.presetsOpen.toggle() }
             }
@@ -257,9 +257,9 @@ struct DockView: View {
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
-            DockToolButton(symbol: "mic", help: "Dicter en mains libres",
+            DockToolButton(symbol: "waveform", color: .purple, help: "Dicter en mains libres",
                            active: DictationController.shared.isActive) { DictationController.shared.toggleHandsFree() }
-            DockToolButton(symbol: "magnifyingglass", help: "Lanceur (\(LauncherController.shared.shortcutTitle))",
+            DockToolButton(symbol: "magnifyingglass", color: .pink, help: "Lanceur (\(LauncherController.shared.shortcutTitle))",
                            active: false) { LauncherController.shared.toggle() }
         }
         .padding(.vertical, 8)
@@ -439,6 +439,7 @@ private struct DockPostItBubble: View {
 
 private struct DockToolButton: View {
     let symbol: String
+    let color: Color
     let help: String
     let active: Bool
     var hint = true
@@ -446,14 +447,9 @@ private struct DockToolButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(active ? Color.white : Color.white.opacity(0.85))
-                .frame(width: DockController.bubble, height: DockController.bubble)
-                .background(Circle().fill(Color.white.opacity(active ? 0.16 : 0.07)))
+            GlassIcon(symbol: symbol, color: color, size: DockController.bubble, active: active)
                 .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0))
-                .nacreHover(Circle())
-                .shadow(color: active ? Nacre.glow.opacity(0.35) : .clear, radius: 10)
+                .nacreHover(Circle(), fill: false)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

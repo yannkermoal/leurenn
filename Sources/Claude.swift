@@ -26,6 +26,18 @@ enum ClaudeConfig {
     static var providerTitle: String { provider == .claude ? "Claude" : "Modèle local" }
 
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "claudeEnabled") }
+    /// Capture → IA : toujours une API en ligne, jamais le modèle local. Réglage « visionProvider » :
+    /// auto (Claude d'abord, Gemini s'il n'y a pas de clé Claude), claude ou gemini.
+    enum VisionProvider { case claude, gemini }
+    static var visionChoice: String { UserDefaults.standard.string(forKey: "visionProvider") ?? "auto" }
+    static var visionProvider: VisionProvider? {
+        switch visionChoice {
+        case "claude": return KeyVault.has(.claude) ? .claude : nil
+        case "gemini": return KeyVault.has(.google) ? .gemini : nil
+        default: return KeyVault.has(.claude) ? .claude : KeyVault.has(.google) ? .gemini : nil
+        }
+    }
+    static let geminiVisionModel = "gemini-3.8-flash"
     static var model: String { UserDefaults.standard.string(forKey: "claudeModel") ?? defaultModel }
     static var ready: Bool {
         enabled && (provider == .claude ? KeyVault.has(.claude) : !LocalServer.baseURL.isEmpty)
@@ -90,8 +102,12 @@ final class ClaudeAnswer: ObservableObject {
     @Published private(set) var question = ""
     @Published private(set) var modelName = ""
     @Published private(set) var providerTitle = "Claude"
+    /// Capture envoyée avec la question (réponse sur une image, sans passages).
+    @Published private(set) var image: CGImage?
     /// Modèle local : texte brut reçu, où les sources sont notées [n].
     private var local = false
+    /// Réponse de Gemini (capture sans clé Claude).
+    private var gemini = false
     private var raw = ""
     @Published private(set) var note: String?
 
@@ -127,12 +143,117 @@ final class ClaudeAnswer: ObservableObject {
         task = Task { [weak self] in await self?.stream(request) }
     }
 
+    /// Une question sur une capture d'écran, toujours par une API en ligne : Claude, ou Gemini à défaut.
+    func askImage(_ question: String, image: CGImage) {
+        begin(question, passages: [])
+        self.image = image
+        local = false
+        guard let provider = ClaudeConfig.visionProvider else {
+            state = .failed("Aucune clé API pour la capture : ajoutez-la dans Réglages › IA › Capture d'écran.")
+            return
+        }
+        guard let encoded = Self.encode(image) else { state = .failed("La capture n'a pas pu être préparée."); return }
+        let request: URLRequest
+        switch provider {
+        case .claude:
+            providerTitle = "Claude"
+            modelName = ClaudeConfig.name(ClaudeConfig.model)
+            guard let key = KeyVault.read(.claude) else { state = .failed("Clé Claude illisible dans le trousseau."); return }
+            request = Self.visionRequest(question: question, image: encoded, key: key)
+        case .gemini:
+            gemini = true
+            providerTitle = "Gemini"
+            modelName = ClaudeConfig.geminiVisionModel
+            guard let key = KeyVault.read(.google) else { state = .failed("Clé Google AI Studio illisible dans le trousseau."); return }
+            request = Self.geminiVisionRequest(question: question, image: encoded, key: key)
+        }
+        task = Task { [weak self] in await self?.stream(request) }
+    }
+
+    /// Image prête à l'envoi : côté long ramené à 1568 points au plus (au-delà, l'API la réduit de toute
+    /// façon), PNG pour garder le texte net, JPEG si le PNG dépasse 3,5 Mo.
+    static func encode(_ image: CGImage) -> (data: String, mediaType: String)? {
+        let longest = CGFloat(max(image.width, image.height))
+        let scale = min(1, 1568 / longest)
+        var source = image
+        if scale < 1 {
+            let w = Int(CGFloat(image.width) * scale), h = Int(CGFloat(image.height) * scale)
+            guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let resized = context.makeImage() else { return nil }
+            source = resized
+        }
+        let rep = NSBitmapImageRep(cgImage: source)
+        if let png = rep.representation(using: .png, properties: [:]), png.count < 3_500_000 {
+            return (png.base64EncodedString(), "image/png")
+        }
+        guard let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else { return nil }
+        return (jpeg.base64EncodedString(), "image/jpeg")
+    }
+
+    private static let visionInstructions = """
+    Tu aides quelqu'un qui travaille sur son Mac : il te montre une capture d'écran (code, erreur, schéma, \
+    diapositive, page web…) et te pose une question dessus. Réponds en français, directement et brièvement : \
+    l'essentiel en quelques phrases, puis, si cela aide, un court exemple de code dans un bloc ```. Pas de titres. \
+    Si on te demande le texte de la capture, retranscris-le fidèlement. Si un détail est illisible, dis-le \
+    plutôt que de l'inventer.
+    """
+
+    static func visionRequest(question: String, image: (data: String, mediaType: String), key: String) -> URLRequest {
+        let body: [String: Any] = [
+            "model": ClaudeConfig.model,
+            "max_tokens": 8000,
+            "stream": true,
+            "fallbacks": "default",
+            "output_config": ["effort": "low"],
+            "system": visionInstructions,
+            "messages": [["role": "user", "content": [
+                ["type": "image", "source": ["type": "base64", "media_type": image.mediaType, "data": image.data]],
+                ["type": "text", "text": question],
+            ]]],
+        ]
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    static func geminiVisionRequest(question: String, image: (data: String, mediaType: String), key: String) -> URLRequest {
+        let body: [String: Any] = [
+            "system_instruction": ["parts": [["text": visionInstructions]]],
+            "contents": [["role": "user", "parts": [
+                ["inline_data": ["mime_type": image.mediaType, "data": image.data]],
+                ["text": question],
+            ]]],
+            "generationConfig": ["maxOutputTokens": 8000],
+        ]
+        let model = ClaudeConfig.geminiVisionModel
+        var request = URLRequest(url: URL(string:
+            "https://generativelanguage.googleapis.com/v1beta/models/\(model):streamGenerateContent?alt=sse")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
     /// Remet à zéro pour une nouvelle question, sans rien envoyer.
     func begin(_ question: String, passages: [PassageHit]) {
         cancel()
+        image = nil
         self.question = question
         self.passages = passages
         local = ClaudeConfig.provider == .local
+        gemini = false
         raw = ""
         providerTitle = ClaudeConfig.providerTitle
         modelName = local ? LocalServer.chatModel : ClaudeConfig.name(ClaudeConfig.model)
@@ -216,14 +337,15 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     private func stream(_ request: URLRequest) async {
-        let local = self.local
+        let local = self.local, gemini = self.gemini
         do {
             let (bytes, response) = try await URLSession.shared.bytes(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status != 200 {
                 var raw = ""
                 for try await line in bytes.lines { raw += line }
-                let message = local ? LocalServer.Failure.http(status, LocalServer.detail(Data(raw.utf8))).localizedDescription
+                let message = gemini ? GeminiClient.Failure.http(status, Self.geminiDetail(raw)).localizedDescription
+                    : local ? LocalServer.Failure.http(status, LocalServer.detail(Data(raw.utf8))).localizedDescription
                     : Self.errorMessage(status: status, body: raw)
                 await MainActor.run { self.fail(message) }
                 return
@@ -256,10 +378,40 @@ final class ClaudeAnswer: ObservableObject {
     /// Une ligne du flux SSE : seules les lignes « data: » portent un évènement.
     func receive(_ line: String) {
         if local { receiveLocal(line); return }
+        if gemini { receiveGemini(line); return }
         guard line.hasPrefix("data:"),
               let data = line.dropFirst(5).trimmingCharacters(in: .whitespaces).data(using: .utf8),
               let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         handle(event)
+    }
+
+    /// Flux de Gemini (`streamGenerateContent?alt=sse`) : chaque évènement porte un morceau de texte.
+    private func receiveGemini(_ line: String) {
+        guard state != .idle, line.hasPrefix("data:"),
+              let event = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(5).trimmingCharacters(in: .whitespaces).utf8))
+                as? [String: Any] else { return }
+        if let error = event["error"] as? [String: Any] {
+            fail("Gemini : \(error["message"] as? String ?? "erreur").")
+            return
+        }
+        guard let candidate = (event["candidates"] as? [[String: Any]])?.first else { return }
+        let parts = (candidate["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+        let text = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
+        if !text.isEmpty {
+            raw += text
+            segments = [Segment(text: raw.replacingOccurrences(of: "^\\s+", with: "", options: .regularExpression))]
+            state = .streaming
+        }
+        switch candidate["finishReason"] as? String {
+        case "MAX_TOKENS": note = "Réponse coupée : elle dépassait la longueur prévue."
+        case "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST": note = "Gemini a refusé de répondre sur cette capture."
+        default: break
+        }
+    }
+
+    static func geminiDetail(_ body: String) -> String {
+        let json = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
+        return (json?["error"] as? [String: Any])?["message"] as? String ?? ""
     }
 
     /// Flux d'un serveur compatible OpenAI : morceaux de texte, puis « [DONE] ».
@@ -390,6 +542,12 @@ struct ClaudeAnswerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                if let image = answer.image {
+                    Image(decorative: image, scale: 2).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                        .frame(maxHeight: 110, alignment: .leading)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                }
                 switch answer.state {
                 case .failed(let message):
                     if !answer.segments.isEmpty { content }
@@ -398,7 +556,8 @@ struct ClaudeAnswerView: View {
                 case .waiting:
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…")
+                        Text(answer.image != nil ? "\(answer.providerTitle) regarde la capture…"
+                             : "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…")
                             .font(.system(size: 12.5)).foregroundStyle(.secondary)
                     }
                 default:
@@ -545,5 +704,95 @@ enum ClaudeRender {
         }
         flush()
         return result
+    }
+}
+
+// MARK: - IA en ligne, sans flux
+
+/// Une demande ponctuelle à l'IA en ligne choisie pour la capture et le prompteur :
+/// Claude d'abord, Gemini (Google AI Studio) à défaut, ou celle fixée dans Réglages › IA.
+enum OnlineAI {
+    struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static var title: String? {
+        switch ClaudeConfig.visionProvider {
+        case .claude: return "Claude"
+        case .gemini: return "Gemini"
+        case nil: return nil
+        }
+    }
+
+    static func complete(system: String, prompt: String, maxTokens: Int = 4000) async throws -> String {
+        guard let provider = ClaudeConfig.visionProvider else {
+            throw Failure(message: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA.")
+        }
+        let request = provider == .claude ? try claudeRequest(system: system, prompt: prompt, maxTokens: maxTokens)
+            : try geminiRequest(system: system, prompt: prompt, maxTokens: maxTokens)
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession.shared.data(for: request) } catch {
+            throw Failure(message: (error as? URLError)?.code == .notConnectedToInternet
+                          ? "Pas de connexion à Internet." : "L'IA n'a pas répondu (\(error.localizedDescription)).")
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let body = String(decoding: data, as: UTF8.self)
+        guard status == 200 else {
+            throw Failure(message: provider == .claude ? ClaudeAnswer.errorMessage(status: status, body: body)
+                          : GeminiClient.Failure.http(status, ClaudeAnswer.geminiDetail(body)).localizedDescription)
+        }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let text: String
+        if provider == .claude {
+            if json["stop_reason"] as? String == "refusal" { throw Failure(message: "Claude a refusé de répondre à cette demande.") }
+            text = (json["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "text" }
+                .compactMap { $0["text"] as? String }.joined()
+        } else {
+            let candidate = (json["candidates"] as? [[String: Any]])?.first
+            let parts = (candidate?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+            text = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw Failure(message: "L'IA a renvoyé une réponse vide.") }
+        return trimmed
+    }
+
+    private static func claudeRequest(system: String, prompt: String, maxTokens: Int) throws -> URLRequest {
+        guard let key = KeyVault.read(.claude) else { throw Failure(message: "Clé Claude illisible dans le trousseau.") }
+        let body: [String: Any] = [
+            "model": ClaudeConfig.model,
+            "max_tokens": maxTokens,
+            "fallbacks": "default",
+            "output_config": ["effort": "low"],
+            "system": system,
+            "messages": [["role": "user", "content": prompt]],
+        ]
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 180
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    private static func geminiRequest(system: String, prompt: String, maxTokens: Int) throws -> URLRequest {
+        guard let key = KeyVault.read(.google) else { throw Failure(message: "Clé Google AI Studio illisible dans le trousseau.") }
+        let body: [String: Any] = [
+            "system_instruction": ["parts": [["text": system]]],
+            "contents": [["role": "user", "parts": [["text": prompt]]]],
+            "generationConfig": ["maxOutputTokens": maxTokens],
+        ]
+        var request = URLRequest(url: URL(string:
+            "https://generativelanguage.googleapis.com/v1beta/models/\(ClaudeConfig.geminiVisionModel):generateContent")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 180
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
     }
 }

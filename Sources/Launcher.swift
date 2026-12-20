@@ -164,6 +164,19 @@ enum LauncherSources {
             cmd("spotlight", "Projecteur", "flashlight.on.fill", .orange, "⌃⌥S", ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
             cmd("magnifier", "Loupe", "plus.magnifyingglass", .orange, "⌃⌥L", ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
             cmd("timer", "Minuteur de présentation", "timer", .orange, "⌃⌥T", ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
+            cmd("prompter", PrompterController.shared.isVisible ? "Fermer le prompteur" : "Prompteur", "text.alignleft", .orange, "⌃⌥E",
+                ["notes", "teleprompter", "texte", "discours"]) { PrompterController.shared.toggle() },
+            cmd("prompterQuestions", "Prompteur : préparer les questions probables", "sparkles", .orange, nil,
+                ["questions", "réponses", "anticiper", "q&a", "faq", "ia"]) {
+                PrompterController.shared.show()
+                PrompterModel.shared.prepareQuestions()
+            },
+            cmd("demo", DemoMode.shared.isOn ? "Quitter le mode Démo" : "Mode Démo", "play.rectangle.fill", .orange, "⌃⌥G",
+                ["présentation", "partage d'écran", "démo", "presenter"]) { DemoMode.shared.toggle() },
+            cmd("captureAI", "Capture → IA : montrer une zone de l'écran", "camera.viewfinder", .purple, nil,
+                ["capture", "image", "vision", "claude", "expliquer", "ocr"]) {
+                DispatchQueue.main.async { model.captureForAI() }
+            },
             cmd("postit", "Nouveau post-it", "note.text.badge.plus", .yellow, "⌃⌥N", ["note", "post it"]) { PostItController.shared.newNote() },
             cmd("postits", PostItController.shared.areVisible ? "Masquer les post-it" : "Afficher les post-it", "note.text", .yellow, nil,
                 ["post it"]) { PostItController.shared.toggleAll() },
@@ -274,7 +287,7 @@ enum LauncherUsage {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library }
+    enum Mode { case search, clipboard, terminal, library, vision }
 
     @Published var query = "" {
         didSet {
@@ -310,6 +323,12 @@ final class LauncherModel: ObservableObject {
     /// Réponse de Claude affichée à la place des passages.
     @Published private(set) var answering = false
     let answer = ClaudeAnswer()
+    /// Capture à montrer à l'IA (mode « Capture »).
+    @Published private(set) var shot: CGImage?
+    /// Question proposée quand on valide sans rien écrire.
+    static let defaultVisionQuestion = "Explique ce que montre cette capture."
+    static let visionSuggestions = ["Explique ce que montre cette capture.", "Retranscris le texte de la capture.",
+                                    "Trouve l'erreur et propose une correction.", "Résume en trois points."]
     /// Recherche par le sens : en attente du vecteur de la question, ou mêlée aux mots.
     enum Semantic { case off, pending, merged, failed }
     @Published private(set) var semantic: Semantic = .off
@@ -339,6 +358,7 @@ final class LauncherModel: ObservableObject {
     /// À chaque ouverture : index à jour (apps relues au plus une fois par minute).
     func prepare(mode: Mode) {
         stopAnswer()
+        if mode != .vision { shot = nil }
         self.mode = mode
         query = ""
         selection = 0
@@ -393,6 +413,40 @@ final class LauncherModel: ObservableObject {
         stopAnswer()
         libraryFilter = nil
         hits = []
+        leaveClipboard()
+    }
+
+    /// Bouton « Capture » : le lanceur s'efface, on choisit une zone de l'écran, puis le lanceur revient
+    /// avec l'image, prêt à recevoir la question.
+    func captureForAI() {
+        guard ClaudeConfig.visionProvider != nil else {
+            close()
+            SettingsWindowController.shared.show(.ai)
+            Toast.show(icon: "key.fill", title: "Capture → IA",
+                       message: "Ajoutez une clé API (Claude ou Gemini) dans Capture d'écran.", autoHide: 4)
+            return
+        }
+        close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            OverlayManager.shared.captureRegion { image, _ in
+                guard let image else { return }
+                LauncherController.shared.show(mode: .vision)
+                self.shot = image
+            }
+        }
+    }
+
+    /// ↩ en mode Capture : la question (ou celle proposée par défaut) part avec l'image.
+    func askVision(_ text: String? = nil) {
+        guard let shot else { return }
+        let question = (text ?? query).trimmingCharacters(in: .whitespaces)
+        answering = true
+        answer.askImage(question.isEmpty ? Self.defaultVisionQuestion : question, image: shot)
+    }
+
+    func leaveVision() {
+        stopAnswer()
+        shot = nil
         leaveClipboard()
     }
 
@@ -593,6 +647,18 @@ final class LauncherModel: ObservableObject {
     enum Action { case primary, secondary, alternate }
 
     func perform(_ action: Action) {
+        if mode == .vision {
+            if answering {
+                if action == .alternate || action == .primary {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(answer.plainText, forType: .string)
+                    Toast.show(icon: "doc.on.doc", title: "Réponse copiée", message: answer.question, autoHide: 2.5)
+                }
+            } else {
+                askVision()
+            }
+            return
+        }
         if mode == .library, answering {
             switch action {
             case .primary, .secondary:
@@ -836,6 +902,21 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 break
             }
         }
+        if model.mode == .vision {
+            switch Int(event.keyCode) {
+            case 53:
+                if model.answering { model.stopAnswer() } else if !model.query.isEmpty { model.query = "" } else { model.leaveVision() }
+                return true
+            case 51 where model.query.isEmpty && flags.isEmpty && !model.answering:
+                model.leaveVision(); return true
+            case let code where flags == .command && Self.digits[code] != nil && !model.answering:
+                let i = Self.digits[code]!
+                if LauncherModel.visionSuggestions.indices.contains(i) { model.askVision(LauncherModel.visionSuggestions[i]) }
+                return true
+            default:
+                break
+            }
+        }
         if model.mode == .terminal {
             let shell = ShellSession.shared
             switch Int(event.keyCode) {
@@ -892,6 +973,7 @@ struct LauncherView: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     searchBar
+                    captureButton
                     terminalButton
                     clipboardButton
                 }
@@ -902,6 +984,8 @@ struct LauncherView: View {
                         TerminalBrowser(session: ShellSession.shared)
                     } else if model.mode == .library {
                         LibraryBrowser(model: model)
+                    } else if model.mode == .vision {
+                        VisionBrowser(model: model)
                     } else {
                         resultsList
                     }
@@ -937,6 +1021,7 @@ struct LauncherView: View {
                           placeholder: model.mode == .clipboard ? "Rechercher dans le presse-papiers…"
                                      : model.mode == .terminal ? "Commande à exécuter…"
                                      : model.mode == .library ? "Votre question, un mot, une notion…"
+                                     : model.mode == .vision ? "Question sur la capture…"
                                      : "Rechercher des apps, des commandes, calculer… (> pour le terminal)")
             if model.mode == .library {
                 HStack(spacing: 6) {
@@ -953,6 +1038,10 @@ struct LauncherView: View {
                     .lineLimit(1).truncationMode(.head).frame(maxWidth: 180)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.green.opacity(0.28)))
+            } else if model.mode == .vision {
+                Text("Capture").font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.purple.opacity(0.32)))
             } else if model.mode == .clipboard {
                 Text("Presse-papiers").font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -964,6 +1053,19 @@ struct LauncherView: View {
         .padding(.leading, 22).padding(.trailing, 14)
         .frame(height: 60)
         .nacreGlass(Capsule())
+    }
+
+    private var captureButton: some View {
+        Button { model.captureForAI() } label: {
+            Image(systemName: "camera.viewfinder")
+                .font(.system(size: 19, weight: .medium))
+                .frame(width: 60, height: 60)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .nacreGlass(Circle(), active: model.mode == .vision, interactive: true)
+        .nacreHover(Circle(), fill: false)
+        .help("Capturer une zone de l'écran et la montrer à l'IA")
     }
 
     private var terminalButton: some View {
@@ -1041,6 +1143,7 @@ struct LauncherView: View {
             Circle().fill(Nacre.glow).frame(width: 7, height: 7).shadow(color: Nacre.glow, radius: 5)
             Text(model.mode == .clipboard ? "\(model.clips.count) élément\(model.clips.count > 1 ? "s" : "")"
                  : model.mode == .terminal ? "zsh"
+                 : model.mode == .vision ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)" : "Capture prête")
                  : model.mode == .library ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)"
                     : "\(model.hits.count) passage\(model.hits.count > 1 ? "s" : "")"
                       + (model.semantic == .merged ? " · mots et sens" : model.semantic == .pending ? " · sens…" : "")) : "Touch Present")
@@ -1072,6 +1175,10 @@ struct LauncherView: View {
             return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle, "⇥")] : [])
                 + [("Ouvrir à la page", "↩"), ("Copier", "⇧↩"), ("Dans le Finder", "⌘↩")]
         }
+        if model.mode == .vision {
+            if model.answering { return [("Copier la réponse", "↩"), ("Nouvelle question", "⎋")] }
+            return [("Envoyer", "↩"), ("Suggestion", "⌘1–4"), ("Revenir", "⎋")]
+        }
         if model.mode == .terminal {
             return ShellSession.shared.isRunning ? [("Arrêter", "⌃C")]
                 : [("Exécuter", "↩"), ("Dans Terminal", "⌘↩"), ("Historique", "↑"), ("Effacer", "⌘K")]
@@ -1097,13 +1204,7 @@ private struct LauncherIcon: View {
         case .file(let path):
             Image(nsImage: Self.image(path)).resizable().interpolation(.high).frame(width: size, height: size)
         case .symbol(let name, let color):
-            Circle()
-                .fill(color.gradient)
-                .overlay(Circle().inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.35), .clear],
-                                                                        startPoint: .top, endPoint: .center), lineWidth: 1))
-                .frame(width: size - 2, height: size - 2)
-                .overlay(Image(systemName: name).font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white))
-                .frame(width: size, height: size)
+            GlassIcon(symbol: name, color: color, size: size)
         }
     }
 
@@ -1339,6 +1440,51 @@ private struct LauncherField: NSViewRepresentable {
         init(model: LauncherModel) { self.model = model }
         func controlTextDidChange(_ obj: Notification) {
             if let field = obj.object as? NSTextField { model.query = field.stringValue }
+        }
+    }
+}
+
+// MARK: - Capture → IA
+
+/// La capture prise depuis le lanceur, des questions toutes prêtes, puis la réponse.
+private struct VisionBrowser: View {
+    @ObservedObject var model: LauncherModel
+
+    var body: some View {
+        if model.answering {
+            ClaudeAnswerView(answer: model.answer) { _ in }
+        } else if let shot = model.shot {
+            VStack(alignment: .leading, spacing: 14) {
+                Image(decorative: shot, scale: 2)
+                    .resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: 250)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                    .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
+                Text("Écrivez votre question, ou choisissez :")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(LauncherModel.visionSuggestions.enumerated()), id: \.offset) { i, suggestion in
+                        Button { model.askVision(suggestion) } label: {
+                            HStack(spacing: 10) {
+                                KeyCap(text: "⌘\(i + 1)")
+                                Text(suggestion).font(.system(size: 13))
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .nacreHover(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(ClaudeConfig.visionProvider == .gemini
+                     ? "L'image part vers Google AI Studio (Gemini). En offre gratuite, Google peut s'en servir pour améliorer ses produits : évitez d'y envoyer des données confidentielles."
+                     : "L'image part vers l'API d'Anthropic (Claude) ; elle n'est pas enregistrée sur le disque.")
+                    .font(.system(size: 11)).foregroundStyle(.tertiary)
+            }
+            .padding(18)
         }
     }
 }

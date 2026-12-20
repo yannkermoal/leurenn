@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var overlays: OverlayManager { OverlayManager.shared }
 
     // Codes physiques des touches (identiques en AZERTY et QWERTY)
-    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46, b = 11 }
+    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46, b = 11, e = 14, g = 5 }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -213,6 +213,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hk.register(keyCode: Key.j) { DashboardController.shared.toggle() }
         hk.register(keyCode: Key.m) { MeetingRecorder.shared.toggle() }
         hk.register(keyCode: Key.b) { DockController.shared.toggle() }
+        hk.register(keyCode: Key.e) { PrompterController.shared.toggle() }
+        hk.register(keyCode: Key.g) { DemoMode.shared.toggle() }
     }
 
     /// Menu Édition invisible : ⌘C, ⌘V, ⌘X, ⌘A, ⌘Z dans les champs de texte (lanceur, post-it, tâches).

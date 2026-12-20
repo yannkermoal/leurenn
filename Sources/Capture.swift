@@ -85,14 +85,26 @@ extension OverlayManager {
     /// Capture d'une zone, façon CleanShot : on sélectionne, la capture est copiée
     /// et reste épinglée à l'écran, prête à être annotée.
     func captureSelection() {
-        guard screenRecordingAllowed() else { return }
         let previousApp = NSWorkspace.shared.frontmostApplication
+        captureRegion { [weak self] image, rect in
+            guard let image, let rect else { self?.reactivate(previousApp); return }
+            NSSound(named: "Tink")?.play()
+            let pin = PinnedCapture.pin(image, at: rect)
+            pin.copyToClipboard()
+            self?.reactivate(previousApp)
+        }
+    }
+
+    /// Sélection d'une zone puis capture, sans rien garder sur le disque : l'image et la zone choisie,
+    /// ou nil si l'on annule (Échap, clic droit) ou si l'autorisation manque.
+    func captureRegion(_ done: @escaping (CGImage?, CGRect?) -> Void) {
+        guard screenRecordingAllowed() else { done(nil, nil); return }
         setCaptureChromeHidden(true)
         AreaSelector.select { [weak self] rect in
             guard let self else { return }
             guard let rect else {
                 self.setCaptureChromeHidden(false)
-                self.reactivate(previousApp)
+                done(nil, nil)
                 return
             }
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("touchpresent-\(UUID().uuidString).png")
@@ -102,11 +114,8 @@ extension OverlayManager {
                     self.setCaptureChromeHidden(false)
                     defer { try? FileManager.default.removeItem(at: file) }
                     guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
-                    NSSound(named: "Tink")?.play()
-                    let pin = PinnedCapture.pin(image, at: rect)
-                    pin.copyToClipboard()
-                    self.reactivate(previousApp)
+                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { done(nil, nil); return }
+                    done(image, rect)
                 }
             }
         }

@@ -346,10 +346,7 @@ private struct ToolRow<Accessory: View>: View {
         HStack(spacing: 10) {
             Button(action: action) {
                 HStack(spacing: 11) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(color.gradient)
-                        .frame(width: 30, height: 30)
-                        .overlay(Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white))
+                    GlassIcon(symbol: icon, color: color, size: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title).font(monospaced ? .system(size: 13, weight: .semibold).monospacedDigit()
                                                     : .system(size: 13, weight: .semibold))

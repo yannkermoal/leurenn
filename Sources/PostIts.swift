@@ -776,3 +776,18 @@ struct PostItDragArea: NSViewRepresentable {
         }
     }
 }
+
+// MARK: - Mode Démo
+
+extension PostItController {
+    /// Range les post-it visibles sans toucher à leur état enregistré ; rend la liste pour les remettre.
+    func suspendForDemo() -> [URL] {
+        let shown = windows.filter { $0.value.isVisible }.map(\.key)
+        shown.forEach { windows[$0]?.orderOut(nil) }
+        return shown
+    }
+
+    func resumeAfterDemo(_ shown: [URL]) {
+        shown.forEach { windows[$0]?.orderFront(nil) }
+    }
+}

@@ -134,6 +134,16 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5). La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
   Trousseau ; vos fichiers ne sont jamais envoyés en entier.
+- **Prompteur** (⌃⌥E) : vos notes défilent près de la caméra, dans une fenêtre exclue du partage d'écran et
+  des captures. Espace pour la pause, ↑ ↓ pour la vitesse, ⌘E pour modifier le texte.
+  Le bouton ✦ fait préparer par l'IA (Claude, ou Gemini à défaut) les questions probables du public, avec des
+  réponses courtes appuyées sur vos notes et vos bibliothèques ; ⌘↓ pour y aller. Certaines apps de visio
+  récentes capturent l'écran autrement : faites un essai avant de présenter.
+- **Mode Démo** (⌃⌥G) : en un raccourci, icônes du bureau masquées, post-it rangés, touches et curseur
+  affichés, minuteur lancé ; un second appui remet tout comme avant (choix dans Réglages › Effets).
+- **Capture → IA** : le bouton appareil photo du lanceur capture une zone de l'écran (erreur, schéma, diapo)
+  et la montre à Claude par son API (à défaut de clé Claude, à Gemini via Google AI Studio) ; écrivez votre question
+  ou choisissez-en une (expliquer, retranscrire le texte, trouver l'erreur, résumer). L'image n'est pas enregistrée.
 - **Raccourcis par app** : un raccourci ouvre l'app, ou la masque si elle est déjà devant.
 
 ### Dock « Îlots » (⌃⌥B)
@@ -221,6 +231,8 @@ automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
 | `⌃⌥F` | Démarrer / arrêter une session de concentration |
 | `⌃⌥J` | Ma journée (temps, score, apps) |
 | `⌃⌥M` | Enregistrer / arrêter une réunion |
+| `⌃⌥E` | Prompteur (invisible au partage d'écran) |
+| `⌃⌥G` | Mode Démo : préparer l'écran, puis tout remettre |
 | `⌥ Espace` (maintenu) | Dicter, relâcher pour coller (modifiable) |
 
 **Pendant le dessin** : `P` crayon · `S` surligneur · `A` laser · `T` texte · `H` flouter · `X` gomme ·
@@ -261,7 +273,8 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
 | `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5) et terminal du lanceur |
-| `Claude.swift` | réponses avec sources par l'API Claude (flux en direct, citations) |
+| `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
+| `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |
 | `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |
 | `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
 | `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |

@@ -349,3 +349,35 @@ final class IridescentRimView: NSView {
         updateSpin()
     }
 }
+
+
+// MARK: - Icône de verre sombre
+
+/// L'icône de toute l'app (réglages, menu, dock, lanceur) : galet de verre fumé, sombre et translucide.
+/// La couleur de la fonction ne teinte que le symbole, une lueur intérieure très légère et le filet du bord.
+struct GlassIcon: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 30
+    /// Allumée (outil en cours) : la lueur et le filet de couleur montent.
+    var active = false
+
+    var body: some View {
+        let shape = Circle()
+        shape
+            .fill(Color.black.opacity(0.38))
+            .background(shape.fill(.ultraThinMaterial).opacity(0.5))
+            .overlay(shape.fill(RadialGradient(colors: [color.opacity(active ? 0.55 : 0.30), color.opacity(active ? 0.12 : 0.04)],
+                                               center: .init(x: 0.5, y: 0.85), startRadius: 0, endRadius: size * 0.7)))
+            .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.02)],
+                                                                startPoint: .top, endPoint: .bottom), lineWidth: 1))
+            .overlay(shape.inset(by: 0.5).stroke(color.opacity(active ? 0.7 : 0.35), lineWidth: active ? 1 : 0.6))
+            .frame(width: size, height: size)
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.44, weight: .semibold))
+                .foregroundStyle(color)
+                .overlay(Image(systemName: symbol).font(.system(size: size * 0.44, weight: .semibold))
+                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)))
+                .shadow(color: color.opacity(0.6), radius: size * 0.12))
+            .shadow(color: active ? color.opacity(0.45) : .black.opacity(0.35), radius: active ? 8 : 2, y: active ? 0 : 1)
+    }
+}

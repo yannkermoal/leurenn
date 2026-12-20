@@ -287,25 +287,8 @@ private struct PaneIcon: View {
     let pane: SettingsPane
     let size: CGFloat
 
-    /// Galet de verre fumé, sombre et translucide : la couleur de la rubrique ne teinte que le symbole,
-    /// une lueur intérieure très légère et le filet du bord.
     var body: some View {
-        let shape = Circle()
-        shape
-            .fill(Color.black.opacity(0.38))
-            .background(shape.fill(.ultraThinMaterial).opacity(0.5))
-            .overlay(shape.fill(RadialGradient(colors: [pane.color.opacity(0.30), pane.color.opacity(0.04)],
-                                               center: .init(x: 0.5, y: 0.85), startRadius: 0, endRadius: size * 0.7)))
-            .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.02)],
-                                                                startPoint: .top, endPoint: .bottom), lineWidth: 1))
-            .overlay(shape.inset(by: 0.5).stroke(pane.color.opacity(0.35), lineWidth: 0.6))
-            .frame(width: size, height: size)
-            .overlay(Image(systemName: pane.icon).font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(pane.color)
-                .overlay(Image(systemName: pane.icon).font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: pane.color.opacity(0.6), radius: size * 0.12))
-            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        GlassIcon(symbol: pane.icon, color: pane.color, size: size)
     }
 }
 
@@ -776,6 +759,40 @@ private struct SettingsDetail: View {
                 Text("Chronomètre").tag(0)
                 ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { Text("Compte à rebours de \($0) min").tag($0) }
             }
+        }
+        Section {
+            HStack {
+                Text("Vos notes défilent près de la caméra ; la fenêtre n'apparaît pas dans le partage d'écran ni dans les captures.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Ouvrir") { PrompterController.shared.show() }
+            }
+            Picker("Questions préparées par l'IA", selection: Binding(
+                get: { UserDefaults.standard.object(forKey: "prompterQuestionCount") as? Int ?? 6 },
+                set: { UserDefaults.standard.set($0, forKey: "prompterQuestionCount")
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) })) {
+                ForEach([4, 6, 8, 10], id: \.self) { Text("\($0)").tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Toggle("S'appuyer sur mes bibliothèques", isOn: Binding(
+                get: { UserDefaults.standard.object(forKey: "prompterUseLibraries") as? Bool ?? true },
+                set: { UserDefaults.standard.set($0, forKey: "prompterUseLibraries")
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
+        } header: {
+            Text("Prompteur · ⌃⌥E")
+        } footer: {
+            Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte · ✦ : l'IA lit vos notes (et les passages proches de vos bibliothèques) et ajoute à la fin les questions probables du public avec leurs réponses, ⌘↓ pour y aller. Elle passe par Claude, ou Gemini à défaut (Réglages › IA). Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
+        }
+        Section {
+            ForEach(DemoMode.Option.allCases, id: \.rawValue) { option in
+                Toggle(option.title, isOn: Binding(get: { option.enabled },
+                                                    set: { UserDefaults.standard.set($0, forKey: option.rawValue)
+                                                        NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
+            }
+        } header: {
+            Text("Mode Démo · ⌃⌥G")
+        } footer: {
+            Text("Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer.")
         }
     }
 
@@ -1676,6 +1693,7 @@ private struct AISettings: View {
     @StateObject private var embedTest = ProviderTest()
     @AppStorage("claudeEnabled") private var answersEnabled = false
     @AppStorage("answerProvider") private var answerProvider = "claude"
+    @AppStorage("visionProvider") private var visionProvider = "auto"
     @AppStorage("claudeModel") private var claudeModel = ClaudeConfig.defaultModel
     @AppStorage("localChatModel") private var localChatModel = "qwen3:8b"
     @AppStorage("embeddingsEnabled") private var embeddingsEnabled = false
@@ -1725,6 +1743,33 @@ private struct AISettings: View {
         .onAppear {
             if local.status == nil { local.refresh() }
             if embedServer.status == nil { embedServer.refresh() }
+        }
+
+        Section {
+            LabeledContent("Fournisseur") {
+                Picker("", selection: $visionProvider) {
+                    Text("Automatique : Claude, sinon Gemini").tag("auto")
+                    Text("Claude (API d'Anthropic)").tag("claude")
+                    Text("Gemini (Google AI Studio)").tag("gemini")
+                }
+                .labelsHidden().frame(width: 330)
+            }
+            switch visionProvider {
+            case "claude": KeyField(.claude)
+            case "gemini": KeyField(.google)
+            default:
+                LabeledContent("Utilisé") {
+                    Text(KeyVault.has(.claude) ? "Claude" : KeyVault.has(.google) ? "Gemini (pas de clé Claude)"
+                         : "Aucun : ajoutez une clé Claude ou Gemini")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Capture d'écran et prompteur")
+        } footer: {
+            Text(visionProvider == "gemini" || (visionProvider == "auto" && !KeyVault.has(.claude))
+                 ? "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par Gemini (\(ClaudeConfig.geminiVisionModel)). L'offre gratuite d'AI Studio suffit ; Google peut alors utiliser captures et notes pour améliorer ses produits : évitez d'y mettre des données confidentielles."
+                 : "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par l'API d'Anthropic : Claude explique ce qu'il voit, ou anticipe les questions du public à partir de vos notes. Facturé sur votre compte de la Console Claude. Toujours une API en ligne, jamais le modèle local.")
         }
 
         Section {
