@@ -400,6 +400,20 @@ enum Paster {
         }
         board.clearContents()
         board.setString(text, forType: .string)
+        guard sendCommandV() else { return false }
+        if Settings.shared.restoreClipboard, !saved.isEmpty {
+            let count = board.changeCount
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                guard board.changeCount == count else { return }
+                board.clearContents()
+                board.writeObjects(saved)
+            }
+        }
+        return true
+    }
+
+    /// Simule ⌘V dans l'app au premier plan (autorisation « Accessibilité »).
+    static func sendCommandV() -> Bool {
         guard AXIsProcessTrusted() else {
             askAccessibilityOnce()
             return false
@@ -412,14 +426,6 @@ enum Paster {
         up?.flags = .maskCommand
         down?.post(tap: .cghidEventTap)
         up?.post(tap: .cghidEventTap)
-        if Settings.shared.restoreClipboard, !saved.isEmpty {
-            let count = board.changeCount
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                guard board.changeCount == count else { return }
-                board.clearContents()
-                board.writeObjects(saved)
-            }
-        }
         return true
     }
 
@@ -536,6 +542,12 @@ enum Toast {
                      primary: (String, () -> Void)? = nil, secondary: (String, () -> Void)? = nil,
                      autoHide: TimeInterval = 8) {
         hide()
+        // Avec le dock, la notification sort de son îlot du haut au lieu de se poser sur les post-it.
+        if Settings.shared.dockEnabled {
+            DockController.shared.notify(icon: icon, title: title, message: message,
+                                         primary: primary, secondary: secondary, autoHide: autoHide)
+            return
+        }
         let view = FocusToastView(icon: icon, title: title, message: message,
                                   primary: primary.map { p in (p.0, { hide(); p.1() }) },
                                   secondary: secondary.map { s in (s.0, { hide(); s.1() }) },
@@ -556,6 +568,7 @@ enum Toast {
     }
 
     static func hide() {
+        if DockController.shared.model.notice != nil { DockController.shared.dismissNotice() }
         guard let window = panel else { return }
         panel = nil
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.2; window.animator().alphaValue = 0 },
@@ -580,7 +593,7 @@ final class DictationHistoryController {
         if panel == nil {
             let p = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560))
             p.setFrameAutosaveName("TouchPresentDictations")
-            let glass = GlassView(cornerRadius: 26, fill: NSColor.black.withAlphaComponent(0.25))
+            let glass = GlassView(cornerRadius: 26, fill: Nacre.smokeFill)
             let hosting = NSHostingView(rootView: DictationHistoryView(controller: .shared, meetings: .shared, model: model,
                                                                        close: { [weak self] in self?.panel?.orderOut(nil) })
                 .environment(\.colorScheme, .dark))

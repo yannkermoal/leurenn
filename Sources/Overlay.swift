@@ -83,6 +83,9 @@ final class OverlayManager {
 
     private(set) var overlays: [OverlayWindow] = []
     private(set) var isDrawing = false
+    /// Échap pendant le dessin, pris au niveau du système : il quitte le mode dessin même quand
+    /// le calque n'a pas le clavier (dessin lancé depuis le dock, la barre d'outils, une autre app).
+    private var escapeID: UInt32?
     private var previousApp: NSRunningApplication?
     private var history: [CanvasView] = []
     private var mousePressed = false
@@ -237,7 +240,8 @@ final class OverlayManager {
     // MARK: Minuteur
 
     private func updateTimer() {
-        let display = timer.display()
+        // Avec le dock, le minuteur vit dans sa goutte du haut : pas de seconde pastille à l'écran.
+        let display = Settings.shared.dockEnabled ? nil : timer.display()
         for (i, o) in overlays.enumerated() {
             if i == 0, let display {
                 o.overlayView.timer.show(display.text, color: display.color)
@@ -337,12 +341,17 @@ final class OverlayManager {
             target.makeKey()
             target.makeFirstResponder(target.overlayView.canvas)
         }
+        escapeID = HotKeyCenter.shared.register(keyCode: 53, modifiers: 0, onPress: { [weak self] in
+            self?.stopDrawing()
+        })
         mouseMoved()
         notifyState()
     }
 
     func stopDrawing() {
         guard isDrawing else { return }
+        HotKeyCenter.shared.unregister(escapeID)
+        escapeID = nil
         canvases.forEach { $0.commitText() }
         scrollRestore?.cancel()
         isDrawing = false

@@ -29,7 +29,7 @@ final class DrawingToolbar: NSView {
 
     private static let iconConfig = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
     private static let idleTint = NSColor.white.withAlphaComponent(0.85)
-    private static let selectedBackground = NSColor.white.withAlphaComponent(0.22).cgColor
+    private static let selectedBackground = NSColor.white.withAlphaComponent(0.14).cgColor
     /// Hauteur d'un bouton ; la capsule fait 5 pt de plus de chaque côté (coins concentriques).
     private static let buttonSize: CGFloat = 30
     private static let capsuleInset: CGFloat = 5
@@ -111,8 +111,8 @@ final class DrawingToolbar: NSView {
         done.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
         done.widthAnchor.constraint(equalToConstant: mode == .screen ? 76 : 40).isActive = true
         done.toolTip = mode == .screen ? "Quitter le mode dessin (Échap)" : "Terminer l'annotation et copier (↩)"
-        topRow.addArrangedSubview(capsule([done], tint: brandNSColor.withAlphaComponent(0.9),
-                                          fill: brandNSColor.withAlphaComponent(0.55)))
+        topRow.addArrangedSubview(capsule([done], tint: brandNSColor.withAlphaComponent(0.7),
+                                          fill: brandNSColor.withAlphaComponent(0.4), rim: Nacre.full))
 
         // Capsule des formes (sous les outils)
         var shapes: [NSView] = Tool.shapes.map(toolButton)
@@ -126,9 +126,9 @@ final class DrawingToolbar: NSView {
     }
 
     /// Une capsule de verre contenant une rangée de boutons.
-    private func capsule(_ views: [NSView], tint: NSColor? = NSColor.black.withAlphaComponent(0.22),
-                         fill: NSColor? = NSColor.black.withAlphaComponent(0.12)) -> NSView {
-        let glass = GlassView(tint: tint, fill: fill, capsule: true)
+    private func capsule(_ views: [NSView], tint: NSColor? = Nacre.smoke,
+                         fill: NSColor? = Nacre.smokeFill, rim: Double = Nacre.soft) -> NSView {
+        let glass = GlassView(tint: tint, fill: fill, capsule: true, rim: rim)
         let stack = NSStackView(views: views)
         stack.orientation = .horizontal
         stack.alignment = .centerY
@@ -153,19 +153,19 @@ final class DrawingToolbar: NSView {
 
         for b in toolButtons {
             let selected = b.tag == manager.tool.rawValue
-            b.layer?.backgroundColor = selected ? Self.selectedBackground : nil
+            Self.mark(b, selected)
             b.contentTintColor = selected ? .white : Self.idleTint
         }
 
         let shapeSelected = manager.tool.isShape
         shapesButton.image = symbol(manager.lastShape.symbol)
         shapesButton.toolTip = "Formes (\(manager.lastShape.title))"
-        shapesButton.layer?.backgroundColor = shapeSelected ? Self.selectedBackground : nil
+        Self.mark(shapesButton, shapeSelected)
         shapesButton.contentTintColor = shapeSelected ? .white : Self.idleTint
         shapesCapsule.isHidden = !shapeSelected
 
         for b in widthButtons {
-            b.layer?.backgroundColor = b.tag == manager.widthIndex ? Self.selectedBackground : nil
+            Self.mark(b, b.tag == manager.widthIndex)
         }
         for b in colorButtons {
             b.image = Self.swatch(Palette.color(b.tag), selected: b.tag == manager.colorIndex)
@@ -173,10 +173,10 @@ final class DrawingToolbar: NSView {
 
         fillButton.image = symbol(manager.fillShapes ? "square.fill" : "square")
         fillButton.contentTintColor = manager.fillShapes ? .white : Self.idleTint
-        fillButton.layer?.backgroundColor = manager.fillShapes ? Self.selectedBackground : nil
+        Self.mark(fillButton, manager.fillShapes)
 
         let boardOn = manager.board != .none
-        boardButton?.layer?.backgroundColor = boardOn ? Self.selectedBackground : nil
+        if let boardButton { Self.mark(boardButton, boardOn) }
         boardButton?.contentTintColor = manager.board == .white ? .white : (boardOn ? .systemGray : Self.idleTint)
 
         superview?.needsLayout = true
@@ -229,7 +229,23 @@ final class DrawingToolbar: NSView {
         b.layer?.cornerCurve = .continuous
         b.widthAnchor.constraint(equalToConstant: width).isActive = true
         b.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
+        let rim = IridescentRimView(strength: 0, capsule: true)
+        rim.lightsOnHover = true
+        rim.translatesAutoresizingMaskIntoConstraints = false
+        b.addSubview(rim)
+        NSLayoutConstraint.activate([
+            rim.leadingAnchor.constraint(equalTo: b.leadingAnchor),
+            rim.trailingAnchor.constraint(equalTo: b.trailingAnchor),
+            rim.topAnchor.constraint(equalTo: b.topAnchor),
+            rim.bottomAnchor.constraint(equalTo: b.bottomAnchor),
+        ])
         return b
+    }
+
+    /// Élément actif du style Nacre noire : fond clair et liseré irisé allumé.
+    private static func mark(_ button: NSButton, _ selected: Bool) {
+        button.layer?.backgroundColor = selected ? selectedBackground : nil
+        for case let rim as IridescentRimView in button.subviews { rim.strength = selected ? Nacre.full : 0 }
     }
 
     private func separator() -> NSView {

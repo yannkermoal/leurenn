@@ -21,7 +21,7 @@ final class KeyBubble: NSView {
         self.isText = isText
         self.scale = scale
         // Capsule de verre fumé : lisible sur n'importe quel fond, même en vidéo.
-        glass = GlassView(tint: NSColor.black.withAlphaComponent(0.45),
+        glass = GlassView(tint: Nacre.smoke,
                           fill: NSColor.black.withAlphaComponent(0.22), capsule: true)
         super.init(frame: .zero)
         glass.frame = bounds

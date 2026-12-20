@@ -95,7 +95,7 @@ final class TodoPanelController {
         panel.minSize = NSSize(width: 260, height: 220)
         panel.setFrameAutosaveName("TouchPresentTasks")
 
-        let glass = GlassView(cornerRadius: 18, tint: NSColor.black.withAlphaComponent(0.2),
+        let glass = GlassView(cornerRadius: 18, tint: Nacre.smoke,
                               fill: NSColor.black.withAlphaComponent(0.35))
         let hosting = NSHostingView(rootView: TodoView(store: .shared, onClose: { [weak self] in self?.hide() }))
         hosting.translatesAutoresizingMaskIntoConstraints = false

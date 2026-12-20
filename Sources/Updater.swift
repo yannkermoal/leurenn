@@ -201,7 +201,7 @@ final class Updater: ObservableObject {
         closeWindow()
         let view = ReleaseWindowView(updater: self, release: release, isUpdate: isUpdate, close: { [weak self] in self?.closeWindow() })
         let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 540))
-        let glass = GlassView(cornerRadius: 26, fill: NSColor.black.withAlphaComponent(0.25))
+        let glass = GlassView(cornerRadius: 26, fill: Nacre.smokeFill)
         let hosting = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(hosting)

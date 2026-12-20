@@ -301,7 +301,7 @@ final class OverlayPanel: NSPanel {
             pin(hosting, to: backdrop)
             container = backdrop
         } else {
-            let glass = GlassView(cornerRadius: cornerRadius, tint: NSColor.black.withAlphaComponent(0.25),
+            let glass = GlassView(cornerRadius: cornerRadius, tint: Nacre.smoke,
                                   fill: NSColor.black.withAlphaComponent(0.3))
             glass.contentView.addSubview(hosting)
             pin(hosting, to: glass.contentView)
@@ -423,7 +423,7 @@ private struct DistractionShieldView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 76, height: 76)
-                .modifier(GlassCard(cornerRadius: 38, tint: brandColor.opacity(0.8)))
+                .modifier(GlassCard(cornerRadius: 38, tint: brandColor.opacity(0.8), rim: true))
             VStack(spacing: 8) {
                 Text("Vous êtes en session de concentration")
                     .font(.system(size: 26, weight: .bold))
@@ -463,7 +463,7 @@ private struct BreakScreenView: View {
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 72, height: 72)
-                .modifier(GlassCard(cornerRadius: 36, tint: Color.teal.opacity(0.7)))
+                .modifier(GlassCard(cornerRadius: 36, tint: Color.teal.opacity(0.7), rim: true))
             Text("Pause")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.secondary)

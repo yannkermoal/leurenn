@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var overlays: OverlayManager { OverlayManager.shared }
 
     // Codes physiques des touches (identiques en AZERTY et QWERTY)
-    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46 }
+    private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46, b = 11 }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -33,7 +33,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         DictationController.shared.installShortcut()
         DictationController.shared.offerModelDownloadOnce()
         Updater.shared.start()
+        installEditMenu()
+        ClipboardHistory.shared.start()
+        LauncherController.shared.installShortcut()
+        AppHotkeys.shared.reload()
         MeetingRecorder.shared.startDetection()
+        DockController.shared.start()
+        // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            LibraryStore.shared.refreshAll()
+            VectorStore.shared.scheduleSync(after: 10)
+        }
         meetingClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             if MeetingRecorder.shared.isRecording { self?.updateIcon() }
         }
@@ -48,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self?.applyKeyMonitorState()
             OverlayManager.shared.settingsChanged()
             DictationController.shared.refreshShortcut()
+            LauncherController.shared.installShortcut()
+            AppHotkeys.shared.reload()
         }
         NotificationCenter.default.addObserver(forName: .drawingStateChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateIcon()
@@ -76,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if FocusController.shared.isInSession { FocusController.shared.stopSession() }
+        PostItController.shared.saveAll()
         ActivityTracker.shared.save()
         ActivityTracker.shared.writeSummary()
         GGUFEngine.shared.shutdown()
@@ -199,6 +212,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hk.register(keyCode: Key.f) { FocusController.shared.toggleSession() }
         hk.register(keyCode: Key.j) { DashboardController.shared.toggle() }
         hk.register(keyCode: Key.m) { MeetingRecorder.shared.toggle() }
+        hk.register(keyCode: Key.b) { DockController.shared.toggle() }
+    }
+
+    /// Menu Édition invisible : ⌘C, ⌘V, ⌘X, ⌘A, ⌘Z dans les champs de texte (lanceur, post-it, tâches).
+    private func installEditMenu() {
+        let main = NSMenu()
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Édition")
+        edit.addItem(withTitle: "Annuler", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Rétablir", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Couper", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copier", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Coller", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Tout sélectionner", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
     }
 
     private func updateIcon() {
@@ -249,52 +281,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// Fenêtre des raccourcis (aussi ouverte depuis les réglages).
     func showShortcuts() { showHelp() }
 
-    private func showHelp() {
-        activate()
-        let alert = NSAlert()
-        alert.messageText = "Raccourcis de Touch Present"
-        alert.informativeText = """
-        Partout
-        ⌃⌥D  dessiner sur l'écran        ⌃⌥X  effacer les dessins
-        ⌃⌥K  touches                          ⌃⌥C  curseur
-        ⌃⌥S  projecteur                       ⌃⌥L  loupe
-        ⌃⌥R  capture d'une zone            ⌃⌥P  capture de l'écran
-        ⌃⌥T  minuteur
-        ⌃⌥N  nouveau post-it                 ⌃⌥O  tâches
-        ⌃⌥F  session de concentration     ⌃⌥J  ma journée (temps, score)
-        ⌃⌥M  enregistrer une réunion
-
-        Dictée (\(DictationShortcut.current.title), modifiable dans les réglages)
-        Maintenir et parler, relâcher : le texte est collé là où vous écrivez
-        Appui bref : mains libres, nouvel appui pour coller · Échap : annuler
-
-        Pendant le dessin
-        P crayon · S surligneur · A laser · T texte
-        H flouter · X gomme · M déplacer
-        Formes : F flèche · D double flèche · L ligne · R rectangle
-        C cercle · G triangle · E étoile · B bulle · N pastille
-        V remplir · W tableau blanc · K tableau noir
-        1 à 5 couleurs · ⇧ forme régulière / trait à 45°
-        Molette ou 2 doigts : faire défiler la page
-        ⌘⇧S capture d'une zone · ⌘S capture de l'écran
-        ⌘Z annuler · ⌫ tout effacer · Échap terminer
-
-        Capture d'une zone (⌃⌥R) : glissez pour choisir la zone (⇧ : carré, Échap : annuler).
-        Elle est copiée et reste épinglée à l'écran :
-          glisser pour la déplacer · double-clic ou E pour l'annoter (↩ : terminer et copier)
-          ⌘C copier · ⌘S enregistrer · clic droit : copier le texte · Échap fermer
-
-        Ma journée : le temps passé dans chaque app est noté automatiquement (sur ce Mac),
-        avec un score de concentration, des rappels de pause et, pendant une session,
-        un écran qui intercepte les apps et sites qui distraient.
-
-        Post-it et tâches : fichiers Markdown sauvegardés automatiquement
-        dans \(NotesStorage.displayPath).
-
-        Les touches ne s'affichent jamais dans les champs de mot de passe ni dans les apps ignorées.
-        """
-        alert.runModal()
-    }
+    /// Fenêtre des raccourcis, en cartes (style Nacre noire).
+    private func showHelp() { ShortcutsWindowController.shared.show() }
 
     private func activate() {
         if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Rubriques de la fenêtre de réglages, comme dans les Réglages Système.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, updates
+    case general, launcher, libraries, ai, clipboard, updates
     case keys, cursor, drawing, effects
     case notes, dictation, meetings
     case tracking, focus, categories, projects, privacy
@@ -17,6 +17,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "Général"
         case .updates: return "Mises à jour"
+        case .launcher: return "Lanceur"
+        case .libraries: return "Bibliothèques"
+        case .ai: return "IA"
+        case .clipboard: return "Presse-papiers"
         case .keys: return "Touches"
         case .cursor: return "Curseur et clics"
         case .drawing: return "Dessin"
@@ -36,6 +40,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "Démarrage, raccourcis et dossier de vos notes."
         case .updates: return "Touch Present se tient à jour tout seul et vous montre les nouveautés."
+        case .launcher: return "Ouvrez les apps, lancez les commandes et calculez, au clavier, comme avec Raycast."
+        case .ai: return "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif et désactivé par défaut."
+        case .libraries: return "Vos dossiers de cours, de documentation ou de notes, consultables depuis le lanceur. L'index reste sur ce Mac."
+        case .clipboard: return "Retrouvez tout ce que vous avez copié : texte, liens, images et fichiers."
         case .keys: return "Les touches tapées, affichées à l'écran pendant une présentation."
         case .cursor: return "Un halo autour du curseur et les clics bien visibles."
         case .drawing: return "Le comportement des dessins sur l'écran."
@@ -55,6 +63,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "gearshape.fill"
         case .updates: return "arrow.down.circle.fill"
+        case .launcher: return "magnifyingglass"
+        case .libraries: return "books.vertical.fill"
+        case .ai: return "sparkles"
+        case .clipboard: return "doc.on.clipboard.fill"
         case .keys: return "keyboard.fill"
         case .cursor: return "cursorarrow.rays"
         case .drawing: return "pencil.tip"
@@ -74,6 +86,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return .gray
         case .updates: return .blue
+        case .launcher: return .pink
+        case .libraries: return .green
+        case .ai: return .orange
+        case .clipboard: return .orange
         case .keys: return .indigo
         case .cursor: return .cyan
         case .drawing: return brandColor
@@ -90,7 +106,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(title: String, panes: [SettingsPane])] = [
-        ("Touch Present", [.general, .updates]),
+        ("Touch Present", [.general, .launcher, .libraries, .ai, .clipboard, .updates]),
         ("Présentation", [.keys, .cursor, .drawing, .effects]),
         ("Notes et voix", [.notes, .dictation, .meetings]),
         ("Temps et concentration", [.tracking, .focus, .categories, .projects, .privacy]),
@@ -101,6 +117,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
 final class SettingsModel: ObservableObject {
     @Published var pane: SettingsPane? = .general
+    @Published var query = ""
     @Published private(set) var version = 0
     /// Apps et sites des 30 derniers jours (catégories, exclusions), calculés à l'ouverture de la rubrique.
     @Published private(set) var recent: [UsageItem] = []
@@ -131,17 +148,31 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(_ pane: SettingsPane? = nil) {
         if let pane { model.pane = pane }
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Réglages de Touch Present"
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
-            w.toolbar = NSToolbar(identifier: "TouchPresentSettings")
-            w.toolbarStyle = .unified
+            w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
-            w.minSize = NSSize(width: 720, height: 480)
-            w.contentViewController = NSHostingController(rootView: SettingsRootView(model: model))
+            w.minSize = NSSize(width: 760, height: 500)
+            // Style Nacre noire : verre fumé derrière toute la fenêtre.
+            w.appearance = NSAppearance(named: .darkAqua)
+            let backdrop = NSVisualEffectView()
+            backdrop.material = .underWindowBackground
+            backdrop.blendingMode = .behindWindow
+            backdrop.state = .active
+            let hosting = NSHostingView(rootView: SettingsRootView(model: model))
+            hosting.translatesAutoresizingMaskIntoConstraints = false
+            backdrop.addSubview(hosting)
+            NSLayoutConstraint.activate([
+                hosting.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor),
+                hosting.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor),
+                hosting.topAnchor.constraint(equalTo: backdrop.topAnchor),
+                hosting.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor),
+            ])
+            w.contentView = backdrop
             w.setFrameAutosaveName("TouchPresentSettings")
             if !w.setFrameUsingName("TouchPresentSettings") { w.center() }
             w.delegate = self
@@ -156,44 +187,244 @@ struct SettingsRootView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $model.pane) {
-                ForEach(SettingsPane.groups, id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.panes) { pane in
-                            HStack(spacing: 9) {
-                                PaneIcon(pane: pane, size: 22)
-                                Text(pane.title).font(.system(size: 13))
-                            }
-                            .tag(pane)
-                        }
-                    }
+        HStack(spacing: 0) {
+            SettingsSidebar(model: model)
+                .frame(width: 246)
+            Group {
+                if let pane = model.pane {
+                    SettingsDetail(model: model, pane: pane).id(pane)
+                } else {
+                    Text("Choisissez une rubrique").foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
-        } detail: {
-            if let pane = model.pane {
-                SettingsDetail(model: model, pane: pane)
-                    .id(pane)
-            } else {
-                Text("Choisissez une rubrique").foregroundStyle(.secondary)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Nacre.smokeFillColor)
         .tint(brandColor)
+        .environment(\.colorScheme, .dark)
+        .ignoresSafeArea()
     }
 }
 
-/// Icône colorée en carré arrondi, comme dans les Réglages Système.
+/// Barre latérale : recherche, groupes et rubriques en capsules ; la rubrique choisie s'allume.
+private struct SettingsSidebar: View {
+    @ObservedObject var model: SettingsModel
+
+    private var groups: [(title: String, panes: [SettingsPane])] {
+        let q = Fuzzy.fold(model.query.trimmingCharacters(in: .whitespaces))
+        guard !q.isEmpty else { return SettingsPane.groups }
+        return SettingsPane.groups.compactMap { group in
+            let panes = group.panes.filter { Fuzzy.fold($0.title + " " + $0.subtitle).contains(q) }
+            return panes.isEmpty ? nil : (group.title, panes)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Réglages").font(Nacre.display(24)).padding(.leading, 10)
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                TextField("Rechercher", text: $model.query).textFieldStyle(.plain).font(.system(size: 13))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(Capsule().fill(Color.white.opacity(0.07)))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(groups, id: \.title) { group in
+                        Text(group.title.uppercased())
+                            .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 12).padding(.top, 14).padding(.bottom, 4)
+                        ForEach(group.panes) { pane in
+                            Button { model.pane = pane } label: {
+                                HStack(spacing: 10) {
+                                    PaneIcon(pane: pane, size: 26)
+                                    Text(pane.title).font(.system(size: 13.5, weight: model.pane == pane ? .semibold : .regular))
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 6)
+                                .frame(height: 38)
+                                .contentShape(Capsule())
+                                .nacreSelection(model.pane == pane, in: Capsule())
+                                .nacreHover(Capsule(), fill: model.pane != pane)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.bottom, 16)
+            }
+            .scrollIndicators(.never)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 46)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.white.opacity(0.03))
+        .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1) }
+    }
+}
+
+/// Intensité du liseré irisé, avec un aperçu qui suit le curseur en direct.
+/// Écrit directement la préférence : les vues en verre la suivent sans tout recharger.
+private struct IrisSetting: View {
+    @AppStorage(Nacre.intensityKey) private var intensity: Double = 1
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Irisation")
+            Slider(value: $intensity, in: 0...1)
+            Capsule().fill(Nacre.smokeFillColor)
+                .frame(width: 54, height: 24)
+                .overlay(IridescentRim(shape: Capsule(), strength: Nacre.full))
+        }
+    }
+}
+
+/// Icône de rubrique : un galet de verre sombre, le symbole dans la couleur de la rubrique.
 private struct PaneIcon: View {
     let pane: SettingsPane
     let size: CGFloat
 
+    /// Galet de verre fumé, sombre et translucide : la couleur de la rubrique ne teinte que le symbole,
+    /// une lueur intérieure très légère et le filet du bord.
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(pane.color.gradient)
+        let shape = Circle()
+        shape
+            .fill(Color.black.opacity(0.38))
+            .background(shape.fill(.ultraThinMaterial).opacity(0.5))
+            .overlay(shape.fill(RadialGradient(colors: [pane.color.opacity(0.30), pane.color.opacity(0.04)],
+                                               center: .init(x: 0.5, y: 0.85), startRadius: 0, endRadius: size * 0.7)))
+            .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.02)],
+                                                                startPoint: .top, endPoint: .bottom), lineWidth: 1))
+            .overlay(shape.inset(by: 0.5).stroke(pane.color.opacity(0.35), lineWidth: 0.6))
             .frame(width: size, height: size)
-            .overlay(Image(systemName: pane.icon).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white))
+            .overlay(Image(systemName: pane.icon).font(.system(size: size * 0.44, weight: .semibold))
+                .foregroundStyle(pane.color)
+                .overlay(Image(systemName: pane.icon).font(.system(size: size * 0.44, weight: .semibold))
+                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)))
+                .shadow(color: pane.color.opacity(0.6), radius: size * 0.12))
+            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+    }
+}
+
+// MARK: - Cartes et contrôles du style Nacre noire
+
+/// Remplace la section de formulaire système : un titre discret, une carte arrondie dont chaque
+/// élément est une ligne séparée par un filet, et une note en dessous.
+private struct Section<Content: View, Header: View, Footer: View>: View {
+    let content: Content
+    let header: Header
+    let footer: Footer
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+                .font(.system(size: 11, weight: .semibold)).textCase(.uppercase).tracking(0.6)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 18)
+            SettingsCard { content }
+            footer
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 18)
+        }
+    }
+}
+
+extension Section where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { EmptyView() })
+    }
+}
+
+extension Section where Header == Text, Footer == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+extension Section where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+}
+
+extension Section where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+private struct SettingsCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        Group {
+            if #available(macOS 15.0, *) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Group(subviews: content) { rows in
+                        ForEach(rows) { row in
+                            row
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 18).padding(.vertical, 11)
+                                .overlay(alignment: .top) {
+                                    if row.id != rows.first?.id {
+                                        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.leading, 18)
+                                    }
+                                }
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 14) { content }.padding(18)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(shape.fill(Color.white.opacity(0.055)))
+        .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0.03)],
+                                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            .allowsHitTesting(false))
+    }
+}
+
+/// Interrupteur en capsule : violet de l'app et liseré irisé quand il est activé.
+private struct NacreSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 12)
+            Button { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { configuration.isOn.toggle() } } label: {
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule().fill(configuration.isOn ? AnyShapeStyle(brandColor.gradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                    Circle().fill(Color.white).shadow(color: .black.opacity(0.3), radius: 2, y: 1).padding(2.5)
+                }
+                .frame(width: 40, height: 24)
+                .overlay(IridescentRim(shape: Capsule(), strength: configuration.isOn ? 0.7 : 0))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(configuration.isOn ? "activé" : "désactivé")
+        }
+    }
+}
+
+/// Libellé à gauche, valeur ou contrôle calé à droite (sélecteurs, dates, valeurs).
+private struct NacreLabeledStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 12)
+            configuration.content.foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -206,30 +437,52 @@ private struct SettingsDetail: View {
 
     var body: some View {
         let _ = model.version
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    PaneIcon(pane: pane, size: 44)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(pane.title).font(.system(size: 17, weight: .semibold))
-                        Text(pane.subtitle).font(.system(size: 12)).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.vertical, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                hero
+                content
             }
-            content
+            .frame(maxWidth: 680, alignment: .leading)
+            .padding(.horizontal, 30)
+            .padding(.top, 46)
+            .padding(.bottom, 34)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .toggleStyle(.switch)
-        .navigationTitle(pane.title)
+        .scrollIndicators(.automatic)
+        .toggleStyle(NacreSwitchStyle())
+        .labeledContentStyle(NacreLabeledStyle())
+        .buttonStyle(NacreButtonStyle())
         .onAppear { if [.categories, .tracking].contains(pane) { model.loadRecent() } }
+    }
+
+    /// En-tête de la rubrique : grande pastille, titre arrondi, voile de la couleur de la rubrique.
+    private var hero: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        return HStack(spacing: 16) {
+            PaneIcon(pane: pane, size: 54)
+                .overlay(IridescentRim(shape: Circle(), strength: Nacre.full))
+                .shadow(color: pane.color.opacity(0.5), radius: 14)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(pane.title).font(Nacre.display(26))
+                Text(pane.subtitle).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .background(shape.fill(LinearGradient(colors: [pane.color.opacity(0.22), pane.color.opacity(0.04)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .overlay(IridescentRim(shape: shape, strength: Nacre.soft))
     }
 
     @ViewBuilder private var content: some View {
         switch pane {
         case .general: general
         case .updates: updates
+        case .launcher: launcher
+        case .libraries: LibrariesSettings(store: LibraryStore.shared)
+        case .ai: AISettings(vectors: VectorStore.shared)
+        case .clipboard: clipboard
         case .keys: keys
         case .cursor: cursor
         case .drawing: drawing
@@ -258,7 +511,19 @@ private struct SettingsDetail: View {
             Text("Conseillé : l'historique de Ma journée n'est complet que si l'app tourne toujours.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+        Section {
+            IrisSetting()
+            Toggle("Dock Îlots au bord droit de l'écran (⌃⌥B)", isOn: bind(\.dockEnabled))
+        } header: {
+            Text("Apparence")
+        } footer: {
+            Text("Style Nacre noire : verre fumé, pièces arrondies et liseré irisé. L'irisation règle l'éclat des contours ; l'élément actif reste toujours plus lumineux.")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+        }
         Section("Raccourcis") {
+            ShortcutLine(keys: LauncherController.shared.shortcutTitle, text: "Lanceur")
+            ShortcutLine(keys: "⌃⌥V", text: "Historique du presse-papiers")
+            ShortcutLine(keys: "⌃⌥B", text: "Afficher ou masquer le dock")
             ShortcutLine(keys: "⌃⌥D", text: "Dessiner sur l'écran")
             ShortcutLine(keys: "⌃⌥R", text: "Capturer une zone")
             ShortcutLine(keys: DictationShortcut.current.title, text: "Dicter (maintenir)")
@@ -292,7 +557,7 @@ private struct SettingsDetail: View {
                 ReleaseNotesView(markdown: release.notes)
                     .frame(maxHeight: 260)
                 Button("Installer et relancer") { updater.install(release) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(NacreButtonStyle(prominent: true))
                     .disabled(updater.isInstalling)
             }
         }
@@ -301,6 +566,123 @@ private struct SettingsDetail: View {
             Text("La mise à jour est téléchargée depuis les versions publiées sur GitHub, puis installée à la place de l'app. macOS peut redemander certaines autorisations après une mise à jour.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+    }
+
+    // MARK: Lanceur
+
+    @ViewBuilder private var launcher: some View {
+        Section {
+            LabeledContent("Ouvrir le lanceur") {
+                KeyRecorder(value: bind(\.launcherShortcut), allowEmpty: false)
+            }
+            Button("Ouvrir le lanceur maintenant") { LauncherController.shared.show() }
+        } footer: {
+            Text("Tapez le nom d'une app, d'une commande de Touch Present, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête.")
+        }
+        Section {
+            Toggle("Chercher aussi dans les fichiers (Spotlight)", isOn: bind(\.launcherFiles))
+            Toggle("Convertir les devises (taux de la BCE)", isOn: bind(\.launcherCurrency))
+        } header: {
+            Text("Recherche")
+        } footer: {
+            Text("Calculs : « 12*4,5 », « 150 + 10 % », « 3 h 20 en minutes », « 100 °F en °C », « 150 € en $ », « 22 mars + 45 jours », « jours jusqu'au 25 décembre ». ↩ copie le résultat, ⇧↩ le colle. Les taux de change sont téléchargés une fois par jour depuis la Banque centrale européenne.")
+        }
+        Section {
+            ForEach(s.appHotkeys.keys.sorted { AppNames.name($0) < AppNames.name($1) }, id: \.self) { id in
+                HStack(spacing: 8) {
+                    AppIconView(bundleID: id)
+                    Text(AppNames.name(id))
+                    Spacer()
+                    KeyRecorder(value: Binding(
+                        get: { Settings.shared.appHotkeys[id] ?? "" },
+                        set: { value in
+                            var all = Settings.shared.appHotkeys
+                            all[id] = value.isEmpty ? nil : value
+                            Settings.shared.appHotkeys = all
+                        }), allowEmpty: true)
+                    Button {
+                        var all = s.appHotkeys
+                        all[id] = nil
+                        s.appHotkeys = all
+                    } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                RunningAppMenu(title: "Ajouter une app ouverte…", exclude: Array(s.appHotkeys.keys)) { id in
+                    var all = s.appHotkeys
+                    all[id] = ""
+                    s.appHotkeys = all
+                }
+                Button("Choisir une app…") { chooseApp() }
+            }
+        } header: {
+            Text("Raccourcis par app")
+        } footer: {
+            Text("Un raccourci ouvre l'app, ou la masque si elle est déjà devant. Par exemple ⌃⌥⌘S pour Safari.")
+        }
+    }
+
+    @ViewBuilder private var clipboard: some View {
+        let history = ClipboardHistory.shared
+        Section {
+            Toggle("Garder l'historique du presse-papiers", isOn: bind(\.clipboardHistory))
+            Picker("Garder pendant", selection: bind(\.clipboardDays)) {
+                Text("1 jour").tag(1)
+                Text("7 jours").tag(7)
+                Text("1 mois").tag(30)
+                Text("3 mois").tag(90)
+                Text("1 an").tag(365)
+            }
+            Picker("Éléments au maximum", selection: bind(\.clipboardMax)) {
+                ForEach([100, 300, 1000, 3000], id: \.self) { Text("\($0)").tag($0) }
+            }
+            HStack {
+                Button("Ouvrir l'historique (⌃⌥V)") { LauncherController.shared.show(mode: .clipboard) }
+                Spacer()
+                Text("\(history.items.count) élément\(history.items.count > 1 ? "s" : "")").foregroundStyle(.secondary)
+            }
+        } footer: {
+            Text("L'historique reste sur ce Mac. Les mots de passe copiés depuis un gestionnaire de mots de passe ne sont jamais enregistrés. Les éléments épinglés (⌘P) sont gardés pour toujours.")
+        }
+        Section {
+            ForEach(s.clipboardExcluded, id: \.self) { id in
+                HStack(spacing: 8) {
+                    AppIconView(bundleID: id)
+                    Text(AppNames.name(id))
+                    Spacer()
+                    Button { s.clipboardExcluded.removeAll { $0 == id } } label: {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            RunningAppMenu(title: "Ajouter une app…", exclude: s.clipboardExcluded) { s.clipboardExcluded.append($0) }
+        } header: {
+            Text("Jamais enregistré depuis")
+        }
+        Section {
+            Button("Effacer l'historique (sauf les éléments épinglés)…", role: .destructive) {
+                let alert = NSAlert()
+                alert.messageText = "Effacer l'historique du presse-papiers ?"
+                alert.informativeText = "Les éléments épinglés sont gardés. Cette action est définitive."
+                alert.addButton(withTitle: "Effacer")
+                alert.addButton(withTitle: "Annuler")
+                alert.buttons.first?.hasDestructiveAction = true
+                if alert.runModal() == .alertFirstButtonReturn { history.clear() }
+            }
+        }
+    }
+
+    private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.prompt = "Choisir"
+        guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
+        var all = s.appHotkeys
+        if all[id] == nil { all[id] = "" }
+        s.appHotkeys = all
     }
 
     // MARK: Présentation
@@ -745,10 +1127,10 @@ private struct ShortcutLine: View {
     let keys: String
     let text: String
     var body: some View {
-        LabeledContent(text) {
-            Text(keys).font(.system(size: 12, weight: .medium).monospaced())
-                .padding(.horizontal, 7).padding(.vertical, 2)
-                .background(Capsule().fill(Color.primary.opacity(0.08)))
+        HStack {
+            Text(text)
+            Spacer()
+            KeyCap(text: keys, strong: true)
         }
     }
 }
@@ -876,6 +1258,57 @@ private struct RunningAppMenu: View {
     }
 }
 
+/// Enregistreur de raccourci : cliquer, puis taper la combinaison (Échap annule, ⌫ efface).
+struct KeyRecorder: View {
+    @Binding var value: String
+    var allowEmpty = true
+    @StateObject private var state = RecorderState()
+
+    var body: some View {
+        let combo = KeyCombo(string: value)
+        Button {
+            state.recording ? state.stop() : state.start { new in
+                if let new { value = new.string } else if allowEmpty { value = "" }
+            }
+        } label: {
+            Text(state.recording ? "Tapez le raccourci…" : combo?.display ?? "Enregistrer un raccourci")
+                .font(.system(size: 12, weight: .medium).monospaced())
+                .foregroundStyle(state.recording ? brandColor : combo == nil ? Color.secondary : Color.primary)
+                .frame(minWidth: 150)
+        }
+        .onDisappear { state.stop() }
+    }
+}
+
+final class RecorderState: ObservableObject {
+    @Published private(set) var recording = false
+    private var monitor: Any?
+
+    /// Rappelle avec la combinaison, ou nil pour ⌫ (effacer). Échap annule sans rien changer.
+    func start(_ done: @escaping (KeyCombo?) -> Void) {
+        stop()
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            switch event.keyCode {
+            case 53: self.stop()
+            case 51, 117: self.stop(); done(nil)
+            default:
+                guard let combo = KeyCombo.from(event) else { NSSound.beep(); return nil }
+                self.stop()
+                done(combo)
+            }
+            return nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        if recording { recording = false }
+    }
+}
+
 // MARK: - Export de l'historique
 
 enum HistoryExport {
@@ -905,5 +1338,517 @@ enum HistoryExport {
         let url = folder.appendingPathComponent("Historique \(day.string(from: Date())).csv")
         try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
         NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}
+
+// MARK: - Bibliothèques
+
+/// Ajout d'un dossier en trois temps (choisir, nommer, importer), puis la liste des bibliothèques.
+/// Rien n'est indexé avant « Importer ».
+final class LibraryDraft: ObservableObject {
+    @Published var path: String?
+    @Published var name = ""
+    @Published var keyword = ""
+    @Published var types = DocLibrary.defaultTypes
+    @Published var found: Int?
+
+    func choose(_ url: URL) {
+        path = url.path
+        name = url.lastPathComponent
+        keyword = DocLibrary.keyword(from: url.lastPathComponent)
+        recount()
+    }
+
+    func recount() {
+        guard let path else { return }
+        found = nil
+        let types = self.types
+        DispatchQueue.global(qos: .userInitiated).async {
+            let n = LibraryStore.count(path: path, types: types)
+            DispatchQueue.main.async { if self.path == path && self.types == types { self.found = n } }
+        }
+    }
+
+    func reset() { path = nil; name = ""; keyword = ""; types = DocLibrary.defaultTypes; found = nil }
+}
+
+private struct LibrariesSettings: View {
+    @ObservedObject var store: LibraryStore
+    @StateObject private var draft = LibraryDraft()
+
+    var body: some View {
+        if draft.path != nil {
+            Section {
+                LabeledContent("Dossier") {
+                    Text(ShellSession.abbreviate(draft.path ?? "")).font(.system(size: 12, design: .monospaced))
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                LabeledContent("Fichiers trouvés") {
+                    if let found = draft.found { Text("\(found)") } else { ProgressView().controlSize(.small) }
+                }
+                LabeledContent("Nom") {
+                    TextField("", text: $draft.name).textFieldStyle(.roundedBorder).frame(width: 240)
+                }
+                LabeledContent("Mot-clé dans le lanceur") {
+                    TextField("", text: $draft.keyword).textFieldStyle(.roundedBorder).frame(width: 140)
+                        .font(.system(size: 12, design: .monospaced))
+                }
+                HStack(spacing: 8) {
+                    Text("Types de fichiers")
+                    Spacer()
+                    ForEach(DocLibrary.kinds, id: \.id) { kind in
+                        let on = draft.types.contains(kind.id)
+                        Button {
+                            if on { draft.types.removeAll { $0 == kind.id } } else { draft.types.append(kind.id) }
+                            draft.recount()
+                        } label: {
+                            Text(kind.title).font(.system(size: 12, weight: .semibold))
+                                .padding(.horizontal, 10).frame(height: 26)
+                                .background(Capsule().fill(on ? brandColor.opacity(0.55) : Color.white.opacity(0.08)))
+                                .overlay(IridescentRim(shape: Capsule(), strength: on ? 0.5 : 0))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("Annuler") { draft.reset() }
+                    Button("Importer") {
+                        if let path = draft.path {
+                            store.add(path: path, name: draft.name, keyword: draft.keyword, types: draft.types)
+                        }
+                        draft.reset()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(draft.types.isEmpty || draft.found == 0)
+                }
+            } header: {
+                Text("Nouvelle bibliothèque")
+            } footer: {
+                Text("L'indexation tourne en arrière-plan. Vous pouvez chercher dès les premiers fichiers ; les fichiers eux-mêmes ne sont ni copiés ni modifiés.")
+            }
+        }
+
+        Section {
+            if store.libraries.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "folder.badge.plus").font(.system(size: 22, weight: .semibold))
+                        .frame(width: 48, height: 48).background(Circle().fill(Color.white.opacity(0.08)))
+                    Text("Aucune bibliothèque pour l'instant").font(Nacre.display(15))
+                    Text("Glissez un dossier ici ou choisissez-le : cours, documentation, notes.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                    chooseButton
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+            } else {
+                ForEach(store.libraries) { lib in LibraryRow(store: store, library: lib) }
+                HStack { chooseButton; Spacer() }
+            }
+        } header: {
+            Text("Vos bibliothèques")
+        } footer: {
+            Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers.")
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                var isDir: ObjCBool = false
+                guard let url, FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { return }
+                DispatchQueue.main.async { draft.choose(url) }
+            }
+            return true
+        }
+    }
+
+    private var chooseButton: some View {
+        Button("Choisir un dossier…") {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.allowsMultipleSelection = false
+            panel.prompt = "Choisir"
+            panel.message = "Choisissez le dossier à rendre consultable depuis le lanceur."
+            if panel.runModal() == .OK, let url = panel.url { draft.choose(url) }
+        }
+    }
+}
+
+private struct LibraryRow: View {
+    @ObservedObject var store: LibraryStore
+    let library: DocLibrary
+
+    var body: some View {
+        let progress = store.progress[library.id]
+        HStack(spacing: 12) {
+            Image(systemName: "books.vertical.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 34, height: 34).background(Circle().fill(Color.green.opacity(library.enabled ? 0.5 : 0.18)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(library.name).font(.system(size: 13.5, weight: .semibold))
+                Text(ShellSession.abbreviate(library.path)).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                if let progress, progress.total > 0 {
+                    ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))).frame(width: 180)
+                }
+                Text(LibraryStatus.text(library, progress)).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            KeyCap(text: library.keyword, strong: true)
+            Toggle("", isOn: Binding(get: { library.enabled },
+                                     set: { on in store.update(library.id) { $0.enabled = on }; if on { store.index(library.id) } }))
+                .labelsHidden()
+            Menu {
+                Button("Réindexer maintenant") { store.index(library.id) }
+                Button("Afficher dans le Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: library.path)])
+                }
+                Divider()
+                Button("Retirer la bibliothèque", role: .destructive) { store.remove(library.id) }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 24, height: 24)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+}
+
+// MARK: - IA
+
+/// Saisie d'une clé : jamais affichée une fois enregistrée.
+final class KeyDraft: ObservableObject {
+    let provider: AIProvider
+    @Published var key = ""
+    @Published var location: KeyVault.Location?
+    @Published var replacing = false
+    @Published var error: String?
+
+    @Published var masked = ""
+
+    init(_ provider: AIProvider) {
+        self.provider = provider
+        location = KeyVault.location(provider)
+        if location != nil { mask(KeyVault.read(provider)) }
+    }
+
+    private func mask(_ key: String?) {
+        guard let key, key.count > 8 else { masked = "••••"; return }
+        let head = provider == .claude ? String(key.prefix(7)) : ""
+        masked = head + "••••" + key.suffix(4)
+    }
+
+    func save() {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if provider == .claude, !trimmed.hasPrefix("sk-ant-") {
+            error = "Une clé API Claude commence par « sk-ant- »."
+            return
+        }
+        guard trimmed.count >= (provider == .local ? 4 : 20) else { error = "Cette clé paraît incomplète."; return }
+        if let stored = KeyVault.save(trimmed, for: provider) {
+            mask(trimmed); key = ""; location = stored; replacing = false; error = nil
+        } else {
+            error = "Le Trousseau n'a pas accepté la clé."
+        }
+    }
+
+    func remove() { KeyVault.delete(provider); location = nil; replacing = false }
+}
+
+/// La clé du fournisseur choisi, juste sous le sélecteur : enregistrée dans le Trousseau,
+/// puis affichée masquée avec Modifier et Supprimer.
+private struct KeyField: View {
+    @StateObject var draft: KeyDraft
+    var optional = false
+
+    init(_ provider: AIProvider, optional: Bool = false) {
+        _draft = StateObject(wrappedValue: KeyDraft(provider))
+        self.optional = optional
+    }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                if draft.location != nil, !draft.replacing {
+                    Text(draft.masked).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
+                    Button("Modifier") { draft.replacing = true }
+                    Button("Supprimer", role: .destructive) { draft.remove() }
+                } else {
+                    SecureField(draft.provider.placeholder, text: $draft.key).textFieldStyle(.roundedBorder)
+                        .frame(minWidth: 150, idealWidth: 210, maxWidth: 230)
+                        .onSubmit { draft.save() }
+                    Button("Enregistrer") { draft.save() }.disabled(draft.key.isEmpty).fixedSize()
+                        .buttonStyle(NacreButtonStyle(prominent: true))
+                    if draft.replacing { Button("Annuler") { draft.replacing = false; draft.key = "" }.fixedSize() }
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(optional ? "Clé (facultative)" : "Clé API")
+                Group {
+                    if let error = draft.error {
+                        Text(error).foregroundStyle(.orange)
+                    } else if let location = draft.location {
+                        Label(location == .icloud ? "Trousseau iCloud" : "Trousseau de ce Mac",
+                              systemImage: location == .icloud ? "icloud.fill" : "key.fill")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(draft.provider.console).foregroundStyle(.secondary)
+                    }
+                }
+                .font(.system(size: 11))
+            }
+        }
+    }
+}
+
+/// Résultat d'un bouton « Tester ».
+final class ProviderTest: ObservableObject {
+    @Published var running = false
+    @Published var result: (ok: Bool, message: String)?
+
+    func run(_ test: @escaping () async -> (ok: Bool, message: String)) {
+        running = true
+        result = nil
+        Task {
+            let outcome = await test()
+            await MainActor.run { self.result = outcome; self.running = false }
+        }
+    }
+}
+
+private struct TestRow: View {
+    let title: String
+    let hint: String
+    @ObservedObject var test: ProviderTest
+    let action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            if let result = test.result {
+                Label(result.message, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 12)).foregroundStyle(result.ok ? Color.green : Color.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(test.running ? "Test en cours…" : hint)
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if test.running { ProgressView().controlSize(.small) }
+            Button(title, action: action).disabled(test.running)
+        }
+    }
+}
+
+/// Modèles installés sur le serveur local, lus à la demande.
+final class LocalModels: ObservableObject {
+    @Published var names: [String] = []
+    @Published var status: String?
+    @Published var ok = false
+    private let base: () -> String
+    init(base: @escaping () -> String) { self.base = base }
+
+    func refresh() {
+        status = "Connexion…"
+        let base = base()
+        Task {
+            do {
+                let found = try await LocalServer.models(base: base)
+                await MainActor.run {
+                    self.names = found; self.ok = true
+                    self.status = found.isEmpty ? "Serveur joignable, mais aucun modèle installé."
+                        : "Serveur joignable · \(found.count) modèle\(found.count > 1 ? "s" : "")"
+                }
+            } catch {
+                await MainActor.run { self.names = []; self.ok = false; self.status = error.localizedDescription }
+            }
+        }
+    }
+}
+
+private struct AISettings: View {
+    @ObservedObject var vectors: VectorStore
+    @StateObject private var local = LocalModels { LocalServer.baseURL }
+    @StateObject private var embedServer = LocalModels { LocalServer.embeddingURL }
+    @AppStorage("localEmbeddingURL") private var localEmbeddingURL = ""
+    @AppStorage("googleEmbeddingModel") private var googleEmbeddingModel = "gemini-embedding-2"
+    @StateObject private var answerTest = ProviderTest()
+    @StateObject private var embedTest = ProviderTest()
+    @AppStorage("claudeEnabled") private var answersEnabled = false
+    @AppStorage("answerProvider") private var answerProvider = "claude"
+    @AppStorage("claudeModel") private var claudeModel = ClaudeConfig.defaultModel
+    @AppStorage("localChatModel") private var localChatModel = "qwen3:8b"
+    @AppStorage("embeddingsEnabled") private var embeddingsEnabled = false
+    @AppStorage("embeddingProvider") private var embeddingProvider = "local"
+    @AppStorage("embeddingModel") private var embeddingModel = EmbeddingConfig.defaultModel
+    @AppStorage("localEmbeddingModel") private var localEmbeddingModel = "mxbai-embed-large"
+    @AppStorage("localURL") private var localURL = LocalServer.defaultURL
+
+    var body: some View {
+        Section {
+            Toggle("Rédiger une réponse avec ses sources", isOn: $answersEnabled)
+            if answersEnabled {
+                LabeledContent("Fournisseur") {
+                    Picker("", selection: $answerProvider) {
+                        Text("Claude (API d'Anthropic)").tag("claude")
+                        Text("Modèle local").tag("local")
+                    }
+                    .labelsHidden().frame(width: 330)
+                }
+                if answerProvider == "local" {
+                    addressField($localURL, placeholder: LocalServer.defaultURL, server: local)
+                    KeyField(.local, optional: true)
+                } else {
+                    KeyField(.claude)
+                }
+                LabeledContent("Modèle") {
+                    if answerProvider == "claude" {
+                        Picker("", selection: $claudeModel) {
+                            ForEach(ClaudeConfig.models, id: \.id) { m in Text("\(m.name) — \(m.note)").tag(m.id) }
+                        }
+                        .labelsHidden().frame(width: 330)
+                    } else {
+                        modelField($localChatModel, choices: local.names.filter { !LocalServer.looksLikeEmbedder($0) })
+                    }
+                }
+                if answerProvider == "local" { serverProblem(local) }
+                TestRow(title: "Tester", hint: "Vérifie la clé ou le serveur, sans rien rédiger ni facturer.", test: answerTest) { answerTest.run { await ClaudeConfig.test() } }
+                    .onChange(of: answerProvider) { _ in answerTest.result = nil }
+            }
+        } header: {
+            Text("Réponses")
+        } footer: {
+            Text(answerProvider == "claude"
+                 ? "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude."
+                 : "Dans le lanceur, ⇥ fait rédiger la réponse par un modèle local (par exemple qwen3:8b), à partir des \(ClaudeConfig.passageCount) meilleurs passages numérotés. Gratuit et privé ; plus lent et moins précis que Claude sur un Mac portable. Adresse : Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), llama.cpp ou vLLM, sur ce Mac ou une machine de votre réseau.")
+        }
+        .onAppear {
+            if local.status == nil { local.refresh() }
+            if embedServer.status == nil { embedServer.refresh() }
+        }
+
+        Section {
+            Toggle("Chercher aussi par le sens", isOn: $embeddingsEnabled)
+                .onChange(of: embeddingsEnabled) { _ in changed() }
+            if embeddingsEnabled {
+                LabeledContent("Fournisseur") {
+                    Picker("", selection: $embeddingProvider) {
+                        Text("Modèle local").tag("local")
+                        Text("Google AI Studio (Gemini)").tag("google")
+                        Text("Voyage AI (MongoDB)").tag("voyage")
+                    }
+                    .labelsHidden().frame(width: 330)
+                    .onChange(of: embeddingProvider) { _ in changed() }
+                }
+                switch embeddingProvider {
+                case "local":
+                    addressField($localEmbeddingURL, placeholder: LocalServer.defaultURL, server: embedServer)
+                    KeyField(.local, optional: true)
+                case "google": KeyField(.google).id("google")
+                default: KeyField(.voyage).id("voyage")
+                }
+                LabeledContent("Modèle") {
+                    if embeddingProvider == "voyage" {
+                        Picker("", selection: $embeddingModel) {
+                            ForEach(EmbeddingConfig.models, id: \.id) { m in Text("\(m.name) — \(m.note)").tag(m.id) }
+                        }
+                        .labelsHidden().frame(width: 330)
+                        .onChange(of: embeddingModel) { _ in changed() }
+                    } else if embeddingProvider == "google" {
+                        Picker("", selection: $googleEmbeddingModel) {
+                            ForEach(EmbeddingConfig.googleModels, id: \.id) { m in Text("\(m.name) — \(m.note)").tag(m.id) }
+                        }
+                        .labelsHidden().frame(width: 330)
+                        .onChange(of: googleEmbeddingModel) { _ in changed() }
+                    } else {
+                        modelField($localEmbeddingModel, choices: embedServer.names.filter(LocalServer.looksLikeEmbedder))
+                            .onChange(of: localEmbeddingModel) { _ in changed() }
+                    }
+                }
+                if embeddingProvider == "local" { serverProblem(embedServer) }
+                TestRow(title: "Tester", hint: "Vectorise une phrase d'essai avec ce modèle.", test: embedTest) { embedTest.run { await Embedder.test() } }
+                    .onChange(of: embeddingProvider) { _ in embedTest.result = nil }
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(status).font(.system(size: 12.5))
+                        if let p = vectors.progress, p.total > 0 {
+                            ProgressView(value: Double(p.done), total: Double(p.total)).frame(width: 240)
+                        }
+                        if let error = vectors.lastError {
+                            Text(error).font(.system(size: 11.5)).foregroundStyle(.orange)
+                        }
+                    }
+                    Spacer()
+                    if vectors.isRunning {
+                        Button("Arrêter") { vectors.stop() }
+                    } else {
+                        Button("Vectoriser maintenant") { vectors.sync() }.disabled(!EmbeddingConfig.ready)
+                            .buttonStyle(NacreButtonStyle(prominent: true))
+                    }
+                }
+            }
+        } header: {
+            Text("Recherche par le sens")
+        } footer: {
+            Text(embeddingProvider == "google"
+                 ? "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à la Gemini API de Google pour calculer son vecteur, puis seule votre question part. Avec l'offre gratuite d'AI Studio, Google peut utiliser ces textes pour améliorer ses produits et limite le nombre de demandes par minute (la vectorisation patiente puis reprend) : n'y mettez pas de documents confidentiels. L'offre payante n'a pas cette clause."
+                 : embeddingProvider == "voyage"
+                 ? "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à Voyage AI (MongoDB) pour calculer son vecteur, puis seule votre question part, à chaque recherche. Les vecteurs restent sur ce Mac ; facturé sur votre compte Atlas."
+                 : "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses.")
+        }
+
+        Section {
+        } footer: {
+            Text("Les clés API restent dans le Trousseau Apple, jamais dans les préférences ni dans le dépôt. Le Trousseau iCloud (synchronisé entre vos appareils) n'est ouvert par macOS qu'aux apps signées avec un compte développeur Apple ; sinon la clé reste dans le trousseau de ce Mac, sauvegardé par Time Machine. Vous la retrouvez dans l'app Mots de passe, sous « Touch Present ».")
+        }
+    }
+
+    /// Adresse d'un serveur local : la liste des modèles se relit dès qu'on valide.
+    private func addressField(_ value: Binding<String>, placeholder: String, server: LocalModels) -> some View {
+        LabeledContent("Adresse") {
+            TextField(placeholder, text: value).textFieldStyle(.roundedBorder).frame(width: 330)
+                .font(.system(size: 12, design: .monospaced))
+                .onSubmit { server.refresh(); changed() }
+        }
+    }
+
+    /// Seulement quand le serveur ne répond pas : le bouton Tester dit le reste.
+    @ViewBuilder
+    private func serverProblem(_ server: LocalModels) -> some View {
+        if !server.ok, let status = server.status, status != "Connexion…" {
+            Label(status, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 12)).foregroundStyle(.orange)
+        }
+    }
+
+    /// Liste des modèles installés quand le serveur répond, sinon saisie libre.
+    @ViewBuilder
+    private func modelField(_ value: Binding<String>, choices: [String]) -> some View {
+        if choices.isEmpty {
+            TextField("nom du modèle", text: value).textFieldStyle(.roundedBorder).frame(width: 220)
+                .font(.system(size: 12, design: .monospaced))
+        } else {
+            Picker("", selection: value) {
+                ForEach(Array(Set(choices + [value.wrappedValue])).sorted(), id: \.self) { Text($0).tag($0) }
+            }
+            .labelsHidden().frame(width: 330)
+        }
+    }
+
+    private func changed() {
+        NotificationCenter.default.post(name: .aiSettingsChanged, object: nil)
+    }
+
+    private var status: String {
+        if !EmbeddingConfig.ready {
+            switch embeddingProvider {
+            case "voyage": return "Ajoutez d'abord une clé Voyage AI."
+            case "google": return "Ajoutez d'abord une clé Google AI Studio."
+            default: return "Indiquez l'adresse du serveur local."
+            }
+        }
+        if let p = vectors.progress { return "Vectorisation : \(p.done) passages sur \(p.total)…" }
+        if vectors.passageCount == 0 && vectors.vectorCount == 0 { return "Prêt : les passages seront vectorisés au prochain passage." }
+        return "\(vectors.vectorCount) passages vectorisés sur \(vectors.passageCount) · \(EmbeddingConfig.modelName)"
     }
 }

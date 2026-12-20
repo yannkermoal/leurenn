@@ -104,8 +104,54 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Touch Present
   propose d'enregistrer
 
+### Lanceur (façon Raycast)
+- **⌘Espace** (si Spotlight ne l'utilise pas ; sinon ⇧⌘Espace, réglable) : une palette en verre au centre de l'écran. Tapez, ↑↓, ↩.
+- **Recherche floue** des apps (« vsc » pour Visual Studio Code, le nom anglais marche aussi), des commandes
+  de Touch Present, des rubriques des Réglages Système, des dossiers et des fichiers (Spotlight).
+  Ce que vous ouvrez souvent remonte en tête. ⌘↩ : afficher dans le Finder · ⌘1 à ⌘9 : ouvrir directement.
+- **Calculatrice** : « 12*4,5 », « 150 + 10 % », « 20 % de 150 », « 3 h 20 en minutes », « 100 °F en °C »,
+  « 2 Go en Mo », « 150 € en $ » (taux de la BCE), « 22 mars + 45 jours », « jours jusqu'au 25 décembre ».
+  ↩ copie le résultat, ⇧↩ le colle.
+- **Historique du presse-papiers** (⌃⌥V) : texte, liens, images et fichiers, avec aperçu, recherche,
+  épinglage (⌘P) et collage direct (↩). Reste sur ce Mac ; les mots de passe des gestionnaires de mots de
+  passe et les apps exclues ne sont jamais enregistrés.
+- **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
+  et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
+  ⌃C arrête, ⌘↩ ouvre dans l'app Terminal (vim, top, ssh, sudo y vont directement).
+- **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
+  puis tapez « ? » et votre question, ou le mot-clé de la bibliothèque suivi d'une espace. Les passages trouvés
+  s'affichent avec leur extrait ; ↩ ouvre le PDF à la bonne page, mots surlignés. PDF, Markdown, texte, HTML et code.
+  Rien n'est importé sans votre accord ; vos fichiers ne sont ni copiés ni modifiés, seul un index reste sur ce Mac.
+- **Réglages › IA** (tout est facultatif et désactivé par défaut) : un serveur local compatible OpenAI (Ollama,
+  LM Studio, llama.cpp, vLLM, sur ce Mac ou sur une machine du réseau) ou des services en ligne ; vos clés API
+  rangées dans le Trousseau Apple (iCloud si l'app est signée par un compte développeur, sinon le trousseau de ce Mac).
+- **Recherche par le sens** : modèle d'embeddings local (par exemple `bge-m3`, sur ce Mac ou un serveur TEI du réseau),
+  Google AI Studio (Gemini Embedding, offre gratuite possible) ou Voyage AI, avec un bouton Tester ; chaque passage
+  est vectorisé une fois, les vecteurs restent sur ce Mac ; les résultats par mots arrivent tout de suite, puis sont
+  mêlés à ceux par le sens.
+- **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`) ou par Claude. Avec Claude et votre
+  propre clé API, ⇥ dans le lanceur envoie
+  la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5). La réponse arrive en direct,
+  chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
+  Trousseau ; vos fichiers ne sont jamais envoyés en entier.
+- **Raccourcis par app** : un raccourci ouvre l'app, ou la masque si elle est déjà devant.
+
+### Dock « Îlots » (⌃⌥B)
+
+- Un rail en gouttes de verre au bord droit de l'écran : l'**activité en direct** en haut
+  (enregistrement de réunion, minuteur, session de concentration, dictée), les **post-it** au milieu,
+  les **outils** en bas (dessin, capture, dictée, lanceur).
+- Chaque post-it est une pastille de sa couleur, avec le nombre de tâches à faire. Survol : son titre ;
+  clic : il s'ouvre contre le rail, à sa hauteur (un seul à la fois), ou se range ; « + » : un nouveau post-it.
+  Au lancement, seuls les post-it épinglés au premier plan restent ouverts ; les post-it vides partent à la Corbeille.
+- **Minuteurs** dans la goutte du haut : ils se cumulent (5, 10, 15, 25, 45 min ou chronomètre, depuis le bouton
+  des outils). Clic sur un minuteur : pause, +1 min, +5 min, arrêter.
+- Les **notifications** (appel détecté, mise à jour…) sortent de la goutte du haut au lieu de se poser
+  sur vos post-it. Les post-it alignés ou aimantés au bord droit s'arrêtent avant le dock.
+
 ### Réglages et mises à jour
-- **Fenêtre de réglages** façon Réglages Système, avec une barre latérale en verre : Général, Mises à jour,
+- **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et interrupteurs
+  irisés : Général, Lanceur, Presse-papiers, Mises à jour,
   Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
   Catégories, Projets, Confidentialité
 - **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, montre
@@ -198,7 +244,11 @@ navigation privée de Chrome ne sont jamais détaillées. L'historique détaill�
 en pause et l'historique s'efface dans les réglages.
 La dictée et les réunions sont transcrites sur le Mac : l'audio d'une dictée est effacé aussitôt transcrit,
 celui d'une réunion n'est gardé que si l'option est cochée. Le réseau ne sert qu'à télécharger un modèle
-à votre demande (Hugging Face) et à vérifier les mises à jour (GitHub, désactivable).
+à votre demande (Hugging Face), à vérifier les mises à jour (GitHub, désactivable) et à lire les taux de
+change de la BCE pour la calculatrice (désactivable). Les bibliothèques sont indexées sur ce Mac ; les
+services d'IA ne sont appelés que si vous les activez dans Réglages › IA, et ne reçoivent que des passages
+et votre question (un serveur local garde tout chez vous). L'offre gratuite de Google AI Studio permet à
+Google d'utiliser ces textes pour améliorer ses produits.
 
 ## Code
 
@@ -208,7 +258,11 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | Fichier | Rôle |
 |---|---|
 | `AppDelegate.swift` | icône de la barre des menus, raccourcis globaux, premier lancement |
-| `Panel.swift`, `Glass.swift` | panneau de contrôle et éléments en verre |
+| `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
+| `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
+| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5) et terminal du lanceur |
+| `Claude.swift` | réponses avec sources par l'API Claude (flux en direct, citations) |
+| `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |
 | `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
 | `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |
 | `AreaSelector.swift`, `PinnedCapture.swift`, `Capture.swift` | captures |
@@ -217,11 +271,17 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
+| `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
 | `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et orbe, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
+
+Le style **Nacre noire** habille toute l'app : verre fumé sombre, pièces arrondies séparées
+qui se fondent quand elles se touchent, et un liseré irisé discret qui s'allume sur l'élément
+actif (ligne choisie du lanceur, outil de dessin, post-it au premier plan). Son éclat se règle
+dans Réglages › Général › Apparence.
 
 ## Crédits des modèles
 

@@ -86,6 +86,18 @@ final class Settings {
             "interruptionMinutes": 2,
             "distractionDelay": 10,
             "autoCheckUpdates": true,
+            "launcherShortcut": "",
+            "launcherFiles": true,
+            "launcherCurrency": true,
+            "glassIridescence": 1.0,
+            "dockEnabled": true,
+            "clipboardHistory": true,
+            "clipboardDays": 30,
+            "clipboardMax": 300,
+            "clipboardExcluded": [
+                "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
+                "com.apple.keychainaccess", "com.apple.Passwords",
+            ],
             "loginItemSet": false,
         ])
     }
@@ -215,6 +227,27 @@ final class Settings {
     var categoryKinds: [String: String] {
         get { kindsCache }
         set { kindsCache = newValue; set(newValue, "categoryKinds") }
+    }
+
+    // MARK: Lanceur
+
+    /// Raccourci du lanceur (« code:modificateurs:affichage »).
+    var launcherShortcut: String {
+        get { defaults.string(forKey: "launcherShortcut") ?? "" } set { set(newValue, "launcherShortcut") }
+    }
+    var launcherFiles: Bool { get { defaults.bool(forKey: "launcherFiles") } set { set(newValue, "launcherFiles") } }
+    /// Dock « Îlots » au bord droit de l'écran (⌃⌥B).
+    var dockEnabled: Bool { get { defaults.bool(forKey: "dockEnabled") } set { set(newValue, "dockEnabled") } }
+    var launcherCurrency: Bool { get { defaults.bool(forKey: "launcherCurrency") } set { set(newValue, "launcherCurrency") } }
+    var clipboardHistory: Bool { get { defaults.bool(forKey: "clipboardHistory") } set { set(newValue, "clipboardHistory") } }
+    var clipboardDays: Int { get { defaults.integer(forKey: "clipboardDays") } set { set(newValue, "clipboardDays") } }
+    var clipboardMax: Int { get { defaults.integer(forKey: "clipboardMax") } set { set(newValue, "clipboardMax") } }
+    var clipboardExcluded: [String] {
+        get { defaults.stringArray(forKey: "clipboardExcluded") ?? [] } set { set(newValue, "clipboardExcluded") }
+    }
+    /// Raccourci de chaque app : identifiant → « code:modificateurs:affichage ».
+    var appHotkeys: [String: String] {
+        get { defaults.dictionary(forKey: "appHotkeys") as? [String: String] ?? [:] } set { set(newValue, "appHotkeys") }
     }
 
     /// Le moment donné est-il dans les horaires de travail ?

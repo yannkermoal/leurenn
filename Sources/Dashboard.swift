@@ -204,7 +204,7 @@ final class DashboardController {
     }
 
     static func makeContent(model: DashboardModel, onClose: @escaping () -> Void) -> NSView {
-        let glass = GlassView(cornerRadius: 24, tint: NSColor.black.withAlphaComponent(0.2),
+        let glass = GlassView(cornerRadius: 24, tint: Nacre.smoke,
                               fill: NSColor.black.withAlphaComponent(0.42))
         let hosting = NSHostingView(rootView: DashboardView(model: model, focus: .shared, projects: .shared, onClose: onClose))
         hosting.translatesAutoresizingMaskIntoConstraints = false
@@ -1110,8 +1110,8 @@ private struct TabPicker: View {
                             .frame(height: 28)
                             .foregroundStyle(selection == tab ? Color.white : Color.secondary)
                             .contentShape(Capsule())
-                            .modifier(GlassCard(cornerRadius: 14, tint: selection == tab ? brandColor : nil,
-                                                interactive: true))
+                            .modifier(GlassCard(cornerRadius: 14, tint: selection == tab ? brandColor.opacity(0.55) : nil,
+                                                interactive: true, active: selection == tab))
                     }
                     .buttonStyle(.plain)
                 }

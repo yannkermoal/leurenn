@@ -19,11 +19,16 @@ final class PostIt: ObservableObject, Identifiable {
     @Published var collapsed = false { didSet { scheduleSave() } }
     /// Toujours au premier plan, au-dessus des apps et des autres post-it.
     @Published var pinned = false { didSet { scheduleSave() } }
+    /// Masqué individuellement (✕) : reste masqué au prochain lancement, jusqu'à « Afficher les post-it ».
+    var hidden = false { didSet { if hidden != oldValue { scheduleSave() } } }
     /// Taille et position du post-it déplié.
     var frame: NSRect { didSet { scheduleSave() } }
     private var saveWork: DispatchWorkItem?
 
     var color: Color { Self.colors[max(0, min(colorIndex, Self.colors.count - 1))].color }
+
+    /// Aucun texte (espaces et retours à la ligne mis à part).
+    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// Première ligne du texte, sans la mise en forme Markdown.
     var headline: String {
@@ -53,6 +58,7 @@ final class PostIt: ObservableObject, Identifiable {
         let note = PostIt(url: url, text: body, colorIndex: colorIndex, frame: frame)
         note.collapsed = meta["réduit"] == "oui"
         note.pinned = meta["premier plan"] == "oui"
+        note.hidden = meta["masqué"] == "oui"
         note.saveWork?.cancel()
         return note
     }
@@ -64,8 +70,15 @@ final class PostIt: ObservableObject, Identifiable {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
     }
 
+    /// Enregistre tout de suite une modification en attente (avant de quitter ou de relire le dossier).
+    func saveIfNeeded() {
+        guard let work = saveWork, !work.isCancelled else { return }
+        save()
+    }
+
     func save() {
         saveWork?.cancel()
+        saveWork = nil
         let f = frame
         let markdown = """
         ---
@@ -73,6 +86,7 @@ final class PostIt: ObservableObject, Identifiable {
         position: \(Int(f.minX)), \(Int(f.minY)), \(Int(f.width)), \(Int(f.height))
         réduit: \(collapsed ? "oui" : "non")
         premier plan: \(pinned ? "oui" : "non")
+        masqué: \(hidden ? "oui" : "non")
         ---
 
         \(text)
@@ -94,17 +108,30 @@ final class PostItController: NSObject, NSWindowDelegate {
 
     /// Lit les post-it du dossier et les affiche si c'était le cas à la dernière ouverture.
     func loadAll() {
+        // Les modifications pas encore écrites (position, réduit…) ne doivent pas être perdues.
+        saveAll()
         windows.values.forEach { $0.orderOut(nil) }
         windows.removeAll()
         NotesStorage.ensureFolders()
         let files = (try? FileManager.default.contentsOfDirectory(at: NotesStorage.postItFolder,
                                                                  includingPropertiesForKeys: [.creationDateKey])) ?? []
-        notes = files.filter { $0.pathExtension.lowercased() == "md" }
+        let loaded = files.filter { $0.pathExtension.lowercased() == "md" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .compactMap(PostIt.load)
-        if Settings.shared.postItsVisible { notes.forEach(show) }
+        // Les post-it restés vides ne servent à rien : ils partent à la Corbeille (récupérables).
+        for note in loaded where note.isEmpty {
+            try? FileManager.default.trashItem(at: note.url, resultingItemURL: nil)
+        }
+        notes = loaded.filter { !$0.isEmpty }
+        // Avec le dock, les post-it y sont rangés : seuls ceux épinglés au premier plan restent ouverts.
+        if Settings.shared.postItsVisible {
+            notes.filter { !$0.hidden && (!Settings.shared.dockEnabled || $0.pinned) }.forEach(show)
+        }
         notifyChange()
     }
+
+    /// Écrit tout de suite les modifications en attente (à la fermeture de l'app).
+    func saveAll() { notes.forEach { $0.saveIfNeeded() } }
 
     func newNote() {
         let formatter = DateFormatter()
@@ -123,12 +150,72 @@ final class PostItController: NSObject, NSWindowDelegate {
         note.save()
         notes.append(note)
         Settings.shared.postItsVisible = true
-        show(note)
+        if Settings.shared.dockEnabled {
+            openDocked(note, top: (NSScreen.main?.visibleFrame.maxY ?? mouse.y) - 90) // il sort du dock
+        } else {
+            show(note)
+        }
         windows[url]?.focusFirstTextView()
         notifyChange()
     }
 
     func toggleAll() { areVisible ? hideAll() : showAll() }
+
+    func isShown(_ note: PostIt) -> Bool { windows[note.url]?.isVisible ?? false }
+
+    /// Le dock vient d'apparaître : les post-it ouverts (sauf ceux épinglés au premier plan) y sont rangés.
+    func tuckIntoDock() {
+        for note in notes where !note.pinned { windows[note.url]?.orderOut(nil) }
+        notifyChange()
+    }
+
+    /// Un post-it ne reste jamais sous le rail du dock : il glisse vers la gauche, avec ceux collés en dessous.
+    func avoidDock(_ note: PostIt) {
+        let reserved = DockController.shared.reservedWidth
+        guard reserved > 0, let window = windows[note.url], window.isVisible,
+              let main = NSScreen.main, main.frame.intersects(window.frame) else { return }
+        let limit = main.visibleFrame.maxX - reserved
+        let overlap = window.frame.maxX - limit
+        guard overlap > 0 else { return }
+        let frames = currentFrames()
+        var changes = [note.url: window.frame.offsetBy(dx: -overlap, dy: 0)]
+        for url in Magnet.hangingBelow(note.url, in: frames) where frames[url]!.maxX > limit {
+            changes[url] = frames[url]!.offsetBy(dx: -(frames[url]!.maxX - limit), dy: 0)
+        }
+        move(changes, animate: true)
+    }
+
+    /// Clic sur sa pastille dans le dock : il s'ouvre contre le rail, à la hauteur de la pastille
+    /// (comme un tiroir), ou se range s'il est déjà ouvert.
+    func toggleFromDock(_ note: PostIt, top: CGFloat? = nil) {
+        if isShown(note) {
+            hide(note)
+        } else {
+            openDocked(note, top: top ?? NSEvent.mouseLocation.y + 22)
+        }
+    }
+
+    /// Le post-it ouvert depuis le dock : un seul à la fois, les autres (non épinglés) se rangent.
+    private var dockedOpen: URL?
+
+    func openDocked(_ note: PostIt, top: CGFloat) {
+        if let previous = dockedOpen, previous != note.url,
+           let other = notes.first(where: { $0.url == previous }), !other.pinned, isShown(other) {
+            hide(other)
+        }
+        note.hidden = false
+        Settings.shared.postItsVisible = true
+        show(note)
+        guard let window = windows[note.url], let main = NSScreen.main else { return }
+        let visible = main.visibleFrame
+        let right = visible.maxX - DockController.shared.reservedWidth
+        let size = window.frame.size
+        let y = min(max(top - size.height, visible.minY + 8), visible.maxY - size.height)
+        window.setFrame(NSRect(x: right - size.width, y: y, width: size.width, height: size.height), display: true)
+        window.orderFrontRegardless()
+        dockedOpen = note.url
+        notifyChange()
+    }
 
     static let collapsedHeight: CGFloat = 46
 
@@ -184,7 +271,8 @@ final class PostItController: NSObject, NSWindowDelegate {
             guard let w = windows[note.url], w.isVisible else { return nil }
             return (note, w)
         }
-        guard !shown.isEmpty, let screen = NSScreen.main?.visibleFrame else { return }
+        guard !shown.isEmpty, var screen = NSScreen.main?.visibleFrame else { return }
+        screen.size.width -= DockController.shared.reservedWidth // le dock reste dégagé
         let ordered = shown.sorted {
             abs($0.1.frame.minX - $1.1.frame.minX) > 40 ? $0.1.frame.minX > $1.1.frame.minX
                                                          : $0.1.frame.maxY > $1.1.frame.maxY
@@ -210,7 +298,7 @@ final class PostItController: NSObject, NSWindowDelegate {
 
     func showAll() {
         loadAll()
-        notes.forEach(show)
+        notes.forEach { $0.hidden = false; show($0) }
         Settings.shared.postItsVisible = true
         notifyChange()
     }
@@ -222,7 +310,9 @@ final class PostItController: NSObject, NSWindowDelegate {
     }
 
     func hide(_ note: PostIt) {
+        if note.isEmpty { delete(note); return } // rien à garder
         closeGap(leftBy: note.url)
+        note.hidden = true
         windows[note.url]?.orderOut(nil)
         notifyChange()
     }
@@ -262,10 +352,13 @@ final class PostItController: NSObject, NSWindowDelegate {
         hosting.sizingOptions = []
         panel.contentView = hosting
         panel.setFrame(frame, display: false)
+        // Enregistrée avant d'appliquer l'état réduit : sinon le redimensionnement est ignoré
+        // et le post-it réduit rouvre à sa taille dépliée.
+        windows[note.url] = panel
         if note.collapsed { apply(note, to: panel, animate: false) }
         panel.delegate = self
-        windows[note.url] = panel
         panel.orderFrontRegardless()
+        avoidDock(note)
     }
 
     private func note(for window: NSWindow) -> PostIt? {
@@ -384,7 +477,10 @@ final class PostItController: NSObject, NSWindowDelegate {
             var others = currentFrames()
             others[d.url] = nil
             d.followers.keys.forEach { others[$0] = nil }
-            let screen = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame
+            let mouseScreen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+            var screen = mouseScreen?.visibleFrame
+            // Bord droit de l'écran principal : l'aimant s'arrête avant le dock.
+            if mouseScreen == NSScreen.main { screen?.size.width -= DockController.shared.reservedWidth }
             if let found = Magnet.snap(NSRect(origin: origin, size: d.start.size), to: others, screen: screen) {
                 snap = found
                 origin = found.origin
@@ -406,6 +502,9 @@ final class PostItController: NSObject, NSWindowDelegate {
     func endDrag(_ window: NSWindow) {
         guard let d = drag, windows[d.url] === window else { return }
         drag = nil
+        if d.moved, d.snap?.target == nil, let note = notes.first(where: { $0.url == d.url }) {
+            avoidDock(note)
+        }
         guard d.moved, let snap = d.snap, let target = snap.target else { return }
         var frames = currentFrames()
         guard let anchor = frames[target], var mine = frames[d.url] else { return }
@@ -534,10 +633,10 @@ struct PostItView: View {
             HStack(spacing: 7) {
                 if note.collapsed {
                     Circle().fill(note.color).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 0.5))
+                        .shadow(color: note.color, radius: 5)
                     Text(note.headline)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.black.opacity(0.78))
+                        .foregroundStyle(Color.white.opacity(0.78))
                         .lineLimit(1)
                 } else {
                     colorDots
@@ -545,7 +644,7 @@ struct PostItView: View {
                 Spacer(minLength: 4)
                 Button(action: onPin) {
                     Image(systemName: note.pinned ? "pin.fill" : "pin")
-                        .foregroundStyle(note.pinned ? Color.black.opacity(0.75) : Color.black.opacity(0.45))
+                        .foregroundStyle(note.pinned ? Color.white.opacity(0.75) : Color.white.opacity(0.45))
                 }
                 .buttonStyle(.plain)
                 .help(note.pinned ? "Au premier plan : cliquez pour le laisser passer derrière les apps"
@@ -566,8 +665,8 @@ struct PostItView: View {
                     .help("Masquer (le post-it reste sauvegardé)")
             }
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.black.opacity(0.45))
-            .padding(.horizontal, 12)
+            .foregroundStyle(Color.white.opacity(0.55))
+            .padding(.horizontal, note.collapsed ? 16 : 14)
             .padding(.top, note.collapsed ? 0 : 10)
             .padding(.bottom, note.collapsed ? 0 : 6)
             .frame(maxWidth: .infinity, maxHeight: note.collapsed ? .infinity : nil)
@@ -575,23 +674,34 @@ struct PostItView: View {
 
             if !note.collapsed { editor }
         }
-        // Verre teinté de la couleur du post-it ; un voile coloré garde le texte lisible
-        // même quand la fenêtre n'est pas active.
-        .background(
-            RoundedRectangle(cornerRadius: note.collapsed ? 14 : 18, style: .continuous)
-                .fill(LinearGradient(colors: [note.color.opacity(0.62), note.color.opacity(0.42)],
-                                     startPoint: .top, endPoint: .bottom))
-        )
-        .modifier(GlassCard(cornerRadius: note.collapsed ? 14 : 18, tint: note.color.opacity(0.5)))
-        .overlay(RoundedRectangle(cornerRadius: note.collapsed ? 14 : 18, style: .continuous)
-            .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.7), Color.white.opacity(0.15)],
-                                         startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: note.collapsed ? 14 : 18, style: .continuous))
+        // Style Nacre noire : verre fumé teinté de la couleur du post-it. Le voile coloré garde
+        // la couleur reconnaissable même quand la fenêtre n'est pas active. Épinglé au premier
+        // plan, le liseré irisé s'allume.
+        // Une bande de couleur franche en haut garde chaque post-it reconnaissable d'un coup d'œil.
+        .overlay(alignment: .top) {
+            if !note.collapsed {
+                Rectangle().fill(note.color).frame(height: 4)
+                    .shadow(color: note.color.opacity(0.8), radius: 6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .background(shape.fill(LinearGradient(colors: [note.color.opacity(0.52), note.color.opacity(0.30)],
+                                              startPoint: .top, endPoint: .bottom)))
+        .background(shape.fill(Nacre.smokeFillColor))
+        .modifier(GlassCard(cornerRadius: radius, tint: note.color.opacity(0.35), active: note.pinned, rim: true))
+        .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [Color.white.opacity(0.22), .clear],
+                                                            startPoint: .top, endPoint: .center), lineWidth: 1)
+            .allowsHitTesting(false))
+        .clipShape(shape)
         .padding(1)
         // La barre de titre (invisible) du panneau ne doit pas décaler le contenu.
         .ignoresSafeArea()
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, .dark)
     }
+
+    /// Réduit : une capsule ; déplié : un galet très arrondi.
+    private var radius: CGFloat { note.collapsed ? (PostItController.collapsedHeight - 2) / 2 : 26 }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     private var colorDots: some View {
         HStack(spacing: 7) {
@@ -599,7 +709,7 @@ struct PostItView: View {
                     Button { note.colorIndex = i } label: {
                         Circle()
                             .fill(PostIt.colors[i].color)
-                            .overlay(Circle().stroke(Color.black.opacity(note.colorIndex == i ? 0.55 : 0.15),
+                            .overlay(Circle().stroke(Color.white.opacity(note.colorIndex == i ? 0.55 : 0.15),
                                                      lineWidth: note.colorIndex == i ? 1.5 : 0.5))
                             .frame(width: 12, height: 12)
                     }
@@ -613,14 +723,14 @@ struct PostItView: View {
             ZStack(alignment: .topLeading) {
                 if note.text.isEmpty {
                     Text("Écrivez ici… (Markdown)")
-                        .foregroundStyle(Color.black.opacity(0.3))
+                        .foregroundStyle(Color.white.opacity(0.3))
                         .padding(.horizontal, 5)
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $note.text)
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
-                    .foregroundStyle(Color.black.opacity(0.82))
+                    .foregroundStyle(Color.white.opacity(0.92))
             }
             .font(.system(size: 14, design: .rounded))
             .padding(.horizontal, 8)

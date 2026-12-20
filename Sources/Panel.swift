@@ -317,7 +317,8 @@ private struct RoundToggle: View {
                     .frame(width: 50, height: 50)
                     .foregroundStyle(isOn ? Color.white : Color.primary)
                     .contentShape(Circle())
-                    .modifier(GlassCard(cornerRadius: 25, tint: isOn ? brandColor : nil, interactive: true))
+                    .modifier(GlassCard(cornerRadius: 25, tint: isOn ? brandColor.opacity(0.6) : nil, interactive: true,
+                                        active: isOn))
                 Text(title).font(.system(size: 11, weight: .medium))
                     .foregroundStyle(isOn ? Color.primary : Color.secondary)
             }
@@ -368,6 +369,12 @@ private struct ToolRow<Accessory: View>: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(model.hovered == id ? 0.08 : 0)))
+        .overlay {
+            if model.hovered == id {
+                IridescentRim(shape: RoundedRectangle(cornerRadius: 12, style: .continuous), strength: Nacre.full)
+                    .transition(.opacity)
+            }
+        }
         .onHover { inside in
             if inside { model.hovered = id } else if model.hovered == id { model.hovered = nil }
         }

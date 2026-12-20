@@ -9,15 +9,18 @@ final class GlassView: NSView {
     private let fixedRadius: CGFloat
     /// Capsule : coins arrondis à la moitié de la hauteur, quelle que soit la taille.
     private let isCapsule: Bool
+    /// Liseré irisé du style Nacre noire (`strength` 0 pour l'enlever, `Nacre.full` sur l'élément actif).
+    let rim: IridescentRimView
 
     /// - tint: teinte du verre (nil : verre neutre).
     /// - fill: fond plein sous le contenu, pour rester lisible même quand l'app n'est pas active
     ///   (le verre devient alors plus pâle).
     /// - capsule: forme de capsule (rayon = hauteur / 2), comme les contrôles Liquid Glass d'Apple.
-    init(cornerRadius: CGFloat = 0, tint: NSColor? = NSColor.black.withAlphaComponent(0.25), fill: NSColor? = nil,
-         capsule: Bool = false, clear: Bool = false) {
+    init(cornerRadius: CGFloat = 0, tint: NSColor? = Nacre.smoke, fill: NSColor? = nil,
+         capsule: Bool = false, clear: Bool = false, rim strength: Double = Nacre.soft) {
         fixedRadius = cornerRadius
         isCapsule = capsule
+        rim = IridescentRimView(strength: strength, cornerRadius: cornerRadius, capsule: capsule)
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
         if let fill {
@@ -50,6 +53,9 @@ final class GlassView: NSView {
             pin(contentView, to: self)
         }
         pin(background, to: self)
+        rim.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(rim)
+        pin(rim, to: self)
         applyRadius()
     }
 
@@ -130,16 +136,22 @@ struct GlassCard: ViewModifier {
     let cornerRadius: CGFloat
     let tint: Color?
     var interactive = false
+    /// Élément actif : liseré irisé allumé (style Nacre noire).
+    var active = false
+    /// Liseré discret au repos : seulement pour les grandes surfaces (cartes, panneaux),
+    /// pas pour les petits boutons, qui ne s'allument que lorsqu'ils sont actifs.
+    var rim = false
 
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(Glass.regular.tint(tint).interactive(interactive),
-                                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            content.background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(tint.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(.quaternary)))
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Group {
+            if #available(macOS 26.0, *) {
+                content.glassEffect(Glass.regular.tint(tint ?? Nacre.smokeColor).interactive(interactive), in: shape)
+            } else {
+                content.background(shape.fill(tint.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(.quaternary)))
+            }
         }
+        .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : rim ? Nacre.soft : 0))
     }
 }
 
@@ -165,6 +177,11 @@ struct GroupFill: ViewModifier {
     var color: Color = Color.primary.opacity(0.06)
 
     func body(content: Content) -> some View {
-        content.background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(color))
+        // Style Nacre noire : groupes plus arrondis, avec un fin reflet sur le bord haut.
+        let shape = RoundedRectangle(cornerRadius: cornerRadius + 6, style: .continuous)
+        content.background(shape.fill(color))
+            .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.10), .clear],
+                                                                startPoint: .top, endPoint: .center), lineWidth: 1)
+                .allowsHitTesting(false))
     }
 }

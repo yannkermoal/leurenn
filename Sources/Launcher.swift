@@ -1,0 +1,1344 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Éléments
+
+/// Une ligne du lanceur : app, commande, réglage, fichier, calcul…
+struct LauncherItem: Identifiable {
+    enum Icon {
+        case file(String)
+        case symbol(String, Color)
+    }
+
+    let id: String
+    let title: String
+    var subtitle = ""
+    let kind: String
+    let icon: Icon
+    var keywords: [String] = []
+    /// Raccourci affiché à droite.
+    var accessory: String?
+    /// Chemin (apps, fichiers) : ⌘↩ l'affiche dans le Finder.
+    var path: String?
+    var calculation: Calculator.Result?
+    /// Ne ferme pas le lanceur (ex. : ouvrir l'historique du presse-papiers).
+    var keepsOpen = false
+    let run: () -> Void
+}
+
+struct LauncherSection: Identifiable {
+    let title: String
+    let items: [LauncherItem]
+    var id: String { title }
+}
+
+// MARK: - Sources
+
+enum LauncherSources {
+    /// Apps des dossiers Applications, avec leur nom anglais en mot-clé (« Calculator » pour Calculette).
+    static func apps() -> [LauncherItem] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+                       "\(home)/Applications", "/System/Library/CoreServices/Applications"]
+        var seen = Set<String>(), items: [LauncherItem] = []
+        func add(_ path: String) {
+            let url = URL(fileURLWithPath: path)
+            let bundle = Bundle(url: url)
+            let id = bundle?.bundleIdentifier ?? path
+            guard !seen.contains(id), id != Bundle.main.bundleIdentifier else { return }
+            seen.insert(id)
+            let name = fm.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
+            var keywords: [String] = []
+            if let english = bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String, english != name { keywords.append(english) }
+            items.append(LauncherItem(id: "app:" + id, title: name, kind: "Application", icon: .file(path),
+                                      keywords: keywords, path: path) {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            })
+        }
+        for folder in folders {
+            for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".app") {
+                add("\(folder)/\(name)")
+            }
+            // Sous-dossiers d'apps (« Adobe Photoshop 2026/… »)
+            if folder == "/Applications" {
+                for sub in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] where !sub.hasSuffix(".app") && !sub.hasPrefix(".") {
+                    for name in (try? fm.contentsOfDirectory(atPath: "\(folder)/\(sub)")) ?? [] where name.hasSuffix(".app") {
+                        add("\(folder)/\(sub)/\(name)")
+                    }
+                }
+            }
+        }
+        add("/System/Library/CoreServices/Finder.app")
+        return items
+    }
+
+    /// Rubriques des Réglages Système.
+    static let systemSettings: [LauncherItem] = {
+        let panes: [(String, String, String, Color, [String])] = [
+            ("Wi-Fi", "com.apple.wifi-settings-extension", "wifi", .blue, ["internet", "réseau sans fil"]),
+            ("Bluetooth", "com.apple.BluetoothSettings", "dot.radiowaves.left.and.right", .blue, ["casque", "airpods"]),
+            ("Réseau", "com.apple.Network-Settings.extension", "network", .blue, ["vpn", "ethernet", "network"]),
+            ("Notifications", "com.apple.Notifications-Settings.extension", "bell.badge.fill", .red, []),
+            ("Son", "com.apple.Sound-Settings.extension", "speaker.wave.2.fill", .pink, ["volume", "micro", "sortie audio"]),
+            ("Concentration", "com.apple.Focus-Settings.extension", "moon.fill", .indigo, ["ne pas déranger", "focus"]),
+            ("Temps d'écran", "com.apple.Screen-Time-Settings.extension", "hourglass", .indigo, []),
+            ("Général", "com.apple.systempreferences.GeneralSettings", "gearshape.fill", .gray, ["general"]),
+            ("Apparence", "com.apple.Appearance-Settings.extension", "circle.lefthalf.filled", .gray, ["mode sombre", "dark mode", "couleur d'accentuation"]),
+            ("Accessibilité", "com.apple.Accessibility-Settings.extension", "accessibility", .blue, ["zoom", "voiceover"]),
+            ("Centre de contrôle", "com.apple.ControlCenter-Settings.extension", "switch.2", .gray, ["barre des menus"]),
+            ("Siri et Spotlight", "com.apple.Siri-Settings.extension", "magnifyingglass", .purple, ["siri", "apple intelligence"]),
+            ("Confidentialité et sécurité", "com.apple.settings.PrivacySecurity.extension", "hand.raised.fill", .blue, ["autorisations", "privacy", "ouvrir quand même"]),
+            ("Bureau et Dock", "com.apple.Desktop-Settings.extension", "dock.rectangle", .gray, ["dock", "mission control", "coins actifs"]),
+            ("Moniteurs", "com.apple.Displays-Settings.extension", "display", .blue, ["écran", "résolution", "luminosité", "night shift"]),
+            ("Fond d'écran", "com.apple.Wallpaper-Settings.extension", "photo.fill", .cyan, ["wallpaper"]),
+            ("Économiseur d'écran", "com.apple.ScreenSaver-Settings.extension", "sparkles.tv", .cyan, []),
+            ("Batterie", "com.apple.Battery-Settings.extension", "battery.75percent", .green, ["énergie", "économie d'énergie"]),
+            ("Écran verrouillé", "com.apple.Lock-Screen-Settings.extension", "lock.fill", .gray, ["veille"]),
+            ("Touch ID et mot de passe", "com.apple.Touch-ID-Settings.extension", "touchid", .red, ["empreinte"]),
+            ("Utilisateurs et groupes", "com.apple.Users-Groups-Settings.extension", "person.2.fill", .gray, ["compte"]),
+            ("Mots de passe", "com.apple.Passwords-Settings.extension", "key.fill", .gray, []),
+            ("Comptes Internet", "com.apple.Internet-Accounts-Settings.extension", "at", .blue, ["mail", "google"]),
+            ("Clavier", "com.apple.Keyboard-Settings.extension", "keyboard.fill", .gray, ["raccourcis", "dictée", "keyboard"]),
+            ("Souris", "com.apple.Mouse-Settings.extension", "computermouse.fill", .gray, []),
+            ("Trackpad", "com.apple.Trackpad-Settings.extension", "rectangle.and.hand.point.up.left.fill", .gray, ["gestes"]),
+            ("Imprimantes et scanners", "com.apple.Print-Scanner-Settings.extension", "printer.fill", .gray, ["imprimante"]),
+            ("Mise à jour de logiciels", "com.apple.Software-Update-Settings.extension", "arrow.triangle.2.circlepath", .gray, ["macos", "update"]),
+            ("Stockage", "com.apple.settings.Storage", "internaldrive.fill", .gray, ["disque", "espace"]),
+            ("Date et heure", "com.apple.Date-Time-Settings.extension", "clock.fill", .gray, ["fuseau"]),
+            ("Partage", "com.apple.Sharing-Settings.extension", "square.and.arrow.up.fill", .gray, ["airdrop", "partage d'écran"]),
+            ("Ouverture", "com.apple.LoginItems-Settings.extension", "power", .gray, ["éléments de connexion", "démarrage"]),
+            ("Autorisations : Accessibilité", "com.apple.preference.security?Privacy_Accessibility", "hand.raised.fill", .blue, []),
+            ("Autorisations : Enregistrement de l'écran", "com.apple.preference.security?Privacy_ScreenCapture", "hand.raised.fill", .blue, ["capture"]),
+            ("Autorisations : Micro", "com.apple.preference.security?Privacy_Microphone", "hand.raised.fill", .blue, ["microphone"]),
+            ("Autorisations : Surveillance de l'entrée", "com.apple.preference.security?Privacy_ListenEvent", "hand.raised.fill", .blue, ["clavier"]),
+        ]
+        return panes.map { title, pane, symbol, color, keywords in
+            LauncherItem(id: "pref:" + pane, title: title, subtitle: "Réglages Système", kind: "Réglage",
+                         icon: .symbol(symbol, color), keywords: keywords + ["réglages", "préférences"]) {
+                if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
+            }
+        }
+    }()
+
+    /// Dossiers courants.
+    static func folders() -> [LauncherItem] {
+        let fm = FileManager.default
+        var list: [(String, URL)] = [("Notes de Touch Present", NotesStorage.folder)]
+        for (name, dir) in [("Bureau", FileManager.SearchPathDirectory.desktopDirectory), ("Documents", .documentDirectory),
+                            ("Téléchargements", .downloadsDirectory), ("Images", .picturesDirectory), ("Vidéos", .moviesDirectory),
+                            ("Musique", .musicDirectory)] {
+            if let url = fm.urls(for: dir, in: .userDomainMask).first { list.append((name, url)) }
+        }
+        list.append(("Applications", URL(fileURLWithPath: "/Applications")))
+        list.append(("Dossier de départ", fm.homeDirectoryForCurrentUser))
+        list.append(("iCloud Drive", fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")))
+        return list.filter { fm.fileExists(atPath: $0.1.path) }.map { name, url in
+            LauncherItem(id: "folder:" + url.path, title: name, subtitle: url.path.replacingOccurrences(of: fm.homeDirectoryForCurrentUser.path, with: "~"),
+                         kind: "Dossier", icon: .file(url.path), path: url.path) { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    /// Les fonctions de Touch Present.
+    static func commands(_ model: LauncherModel) -> [LauncherItem] {
+        func cmd(_ id: String, _ title: String, _ symbol: String, _ color: Color, _ keys: String? = nil,
+                 _ keywords: [String] = [], keepsOpen: Bool = false, _ run: @escaping () -> Void) -> LauncherItem {
+            LauncherItem(id: "cmd:" + id, title: title, subtitle: "Touch Present", kind: "Commande", icon: .symbol(symbol, color),
+                         keywords: keywords, accessory: keys, keepsOpen: keepsOpen, run: run)
+        }
+        let s = Settings.shared
+        var list = [
+            cmd("clipboard", "Historique du presse-papiers", "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
+                keepsOpen: true) { model.enterClipboard() },
+            cmd("terminal", "Terminal : exécuter une commande", "terminal.fill", .green, ">", ["shell", "zsh", "commande", "bash", "console"],
+                keepsOpen: true) { model.enterTerminal() },
+            cmd("library", "Chercher dans mes bibliothèques", "books.vertical.fill", .green, "?",
+                ["bibliothèque", "cours", "documentation", "doc", "rag", "notes"],
+                keepsOpen: true) { model.enterLibrary(nil) },
+            cmd("draw", "Dessiner sur l'écran", "pencil.tip", brandColor, "⌃⌥D", ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
+            cmd("clear", "Effacer les dessins", "eraser.fill", brandColor, "⌃⌥X") { OverlayManager.shared.clearDrawings() },
+            cmd("captureZone", "Capturer une zone", "camera.viewfinder", .teal, "⌃⌥R", ["capture", "screenshot", "copie d'écran"]) {
+                OverlayManager.shared.captureSelection()
+            },
+            cmd("captureScreen", "Capturer l'écran", "camera.fill", .teal, "⌃⌥P", ["capture", "screenshot"]) { OverlayManager.shared.captureScreen() },
+            cmd("spotlight", "Projecteur", "flashlight.on.fill", .orange, "⌃⌥S", ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
+            cmd("magnifier", "Loupe", "plus.magnifyingglass", .orange, "⌃⌥L", ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
+            cmd("timer", "Minuteur de présentation", "timer", .orange, "⌃⌥T", ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
+            cmd("postit", "Nouveau post-it", "note.text.badge.plus", .yellow, "⌃⌥N", ["note", "post it"]) { PostItController.shared.newNote() },
+            cmd("postits", PostItController.shared.areVisible ? "Masquer les post-it" : "Afficher les post-it", "note.text", .yellow, nil,
+                ["post it"]) { PostItController.shared.toggleAll() },
+            cmd("alignPostits", "Aligner les post-it", "rectangle.grid.1x2.fill", .yellow, nil, ["ranger", "post it"]) {
+                PostItController.shared.alignAll()
+            },
+            cmd("todo", "Liste de tâches", "checklist", .green, "⌃⌥O", ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
+            cmd("focus", "Session de concentration", "scope", .indigo, "⌃⌥F", ["pomodoro", "focus", "concentration"]) {
+                FocusController.shared.toggleSession()
+            },
+            cmd("day", "Ma journée", "chart.bar.fill", .blue, "⌃⌥J", ["temps", "rize", "statistiques"]) { DashboardController.shared.show() },
+            cmd("projects", "Projets et facturation", "briefcase.fill", .green, nil, ["factures", "clients", "heures"]) {
+                DashboardController.shared.show()
+                DashboardModel.shared.tab = .projects
+            },
+            cmd("meeting", MeetingRecorder.shared.isRecording ? "Arrêter l'enregistrement de la réunion" : "Enregistrer une réunion",
+                "record.circle", .red, "⌃⌥M", ["appel", "visio", "zoom", "meet", "transcription"]) { MeetingRecorder.shared.toggle() },
+            cmd("dictations", "Historique des dictées", "waveform", .purple, nil, ["dictée", "transcription"]) {
+                DictationHistoryController.shared.show(tab: 0)
+            },
+            cmd("meetings", "Comptes rendus de réunion", "doc.text.fill", .red, nil, ["réunions", "résumés"]) {
+                DictationHistoryController.shared.show(tab: 1)
+            },
+            cmd("keys", s.showKeys ? "Masquer les touches" : "Afficher les touches", "keyboard.fill", .indigo, "⌃⌥K") {
+                Settings.shared.showKeys.toggle()
+            },
+            cmd("cursor", s.highlightCursor ? "Ne plus surligner le curseur" : "Surligner le curseur", "cursorarrow.rays", .cyan, "⌃⌥C") {
+                Settings.shared.highlightCursor.toggle()
+            },
+            cmd("settings", "Réglages de Touch Present", "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
+                SettingsWindowController.shared.show()
+            },
+            cmd("updates", "Rechercher les mises à jour", "arrow.down.circle.fill", .blue, nil, ["update", "version"]) {
+                Updater.shared.check(manual: true)
+            },
+            cmd("quit", "Quitter Touch Present", "power", .gray, nil, ["fermer"]) { NSApp.terminate(nil) },
+        ]
+        for pane in SettingsPane.allCases {
+            list.append(cmd("settings." + pane.rawValue, "Réglages : \(pane.title)", pane.icon, pane.color, nil, ["préférences"]) {
+                SettingsWindowController.shared.show(pane)
+            })
+        }
+        return list
+    }
+}
+
+// MARK: - Recherche
+
+enum Fuzzy {
+    static func fold(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_FR"))
+            .replacingOccurrences(of: "’", with: "'")
+    }
+
+    /// Note de correspondance (0 à 100), ou nil.
+    static func score(_ q: String, _ text: String) -> Double? {
+        let t = fold(text)
+        if t == q { return 100 }
+        if t.hasPrefix(q) { return 90 - min(10, Double(t.count - q.count) * 0.2) }
+        let words = t.split(whereSeparator: { " -_.()/:'".contains($0) }).map(String.init)
+        let queryWords = q.split(separator: " ").map(String.init)
+        if queryWords.count > 1 {
+            return queryWords.allSatisfy { w in words.contains { $0.hasPrefix(w) } } ? 74 : nil
+        }
+        if words.contains(where: { $0.hasPrefix(q) }) { return 78 }
+        if q.count >= 2, String(words.compactMap(\.first)).hasPrefix(q) { return 72 }
+        // Majuscules internes : « vsc » pour « VSCode », « ps » pour « PhotoShop ».
+        let capitals = String(text.filter(\.isUppercase)).lowercased()
+        if q.count >= 2, capitals.count >= q.count, capitals.hasPrefix(q) { return 68 }
+        if q.count >= 3, t.contains(q) { return 55 }
+        guard q.count >= 2 else { return nil }
+        // Lettres dans l'ordre (« ntprs » → « Nouveau post-it »)
+        var gaps = 0, qi = q.startIndex, run = 0
+        for c in t {
+            guard qi < q.endIndex else { break }
+            if c == q[qi] { qi = q.index(after: qi); run += 1 } else if run > 0 { gaps += 1 }
+        }
+        guard qi == q.endIndex, t.first == q.first || words.contains(where: { $0.first == q.first }) else { return nil }
+        return max(12, 40 - Double(gaps) * 1.5)
+    }
+}
+
+/// Usage : ce qui est ouvert souvent et récemment remonte.
+enum LauncherUsage {
+    private static let key = "launcherUsage"
+
+    static var all: [String: [Double]] { UserDefaults.standard.dictionary(forKey: key) as? [String: [Double]] ?? [:] }
+
+    static func record(_ id: String) {
+        guard !id.hasPrefix("calc"), !id.hasPrefix("web:") else { return }
+        var usage = all
+        let count = (usage[id]?.first ?? 0) + 1
+        usage[id] = [count, Date().timeIntervalSince1970]
+        // Garder les 300 plus utiles
+        if usage.count > 300 {
+            usage = Dictionary(uniqueKeysWithValues: usage.sorted { boost($0.value) > boost($1.value) }.prefix(300).map { ($0.key, $0.value) })
+        }
+        UserDefaults.standard.set(usage, forKey: key)
+    }
+
+    static func boost(_ entry: [Double]?) -> Double {
+        guard let entry, entry.count == 2 else { return 0 }
+        let days = (Date().timeIntervalSince1970 - entry[1]) / 86400
+        return min(18, 6 * log2(1 + entry[0])) * (days < 3 ? 1 : days < 14 ? 0.8 : 0.5)
+    }
+}
+
+// MARK: - Modèle
+
+final class LauncherModel: ObservableObject {
+    enum Mode { case search, clipboard, terminal, library }
+
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            if answering { stopAnswer() }
+            // « > » en tête : passer au terminal, avec ce qui suit comme commande.
+            if mode == .search, query.hasPrefix(">") {
+                mode = .terminal
+                query = String(query.dropFirst()).trimmingCharacters(in: .whitespaces)
+                return
+            }
+            // « ? » : chercher dans toutes les bibliothèques ; « motclé » + espace : dans une seule.
+            if mode == .search, query.hasPrefix("?") {
+                enterLibrary(nil, query: String(query.dropFirst()).trimmingCharacters(in: .whitespaces))
+                return
+            }
+            if mode == .search, query.hasSuffix(" "), !query.dropLast().contains(" "),
+               let lib = LibraryStore.shared.enabled.first(where: { $0.keyword == query.dropLast().lowercased() }) {
+                enterLibrary(lib.id, query: "")
+                return
+            }
+            selection = 0
+            update()
+        }
+    }
+    @Published private(set) var sections: [LauncherSection] = []
+    @Published private(set) var clips: [ClipItem] = []
+    @Published var selection = 0
+    @Published private(set) var mode: Mode = .search
+    /// Bibliothèque choisie par son mot-clé (nil : toutes).
+    @Published private(set) var libraryFilter: UUID?
+    @Published private(set) var hits: [PassageHit] = []
+    /// Réponse de Claude affichée à la place des passages.
+    @Published private(set) var answering = false
+    let answer = ClaudeAnswer()
+    /// Recherche par le sens : en attente du vecteur de la question, ou mêlée aux mots.
+    enum Semantic { case off, pending, merged, failed }
+    @Published private(set) var semantic: Semantic = .off
+    private var semanticTask: Task<Void, Never>?
+
+    weak var field: NSTextField?
+    var close: () -> Void = {}
+
+    private var index: [LauncherItem] = []
+    private var apps: [LauncherItem] = []
+    private var appsLoaded: Date?
+    private var files: [LauncherItem] = []
+    private var fileQuery: NSMetadataQuery?
+    private var fileWork: DispatchWorkItem?
+    private var observers: [Any] = []
+
+    var flat: [LauncherItem] { sections.flatMap(\.items) }
+
+    init() {
+        for name in [Rates.didLoad, Notification.Name.clipboardChanged, Notification.Name.librariesChanged] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.update()
+            })
+        }
+    }
+
+    /// À chaque ouverture : index à jour (apps relues au plus une fois par minute).
+    func prepare(mode: Mode) {
+        stopAnswer()
+        self.mode = mode
+        query = ""
+        selection = 0
+        if appsLoaded.map({ Date().timeIntervalSince($0) > 60 }) ?? true {
+            appsLoaded = Date()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = LauncherSources.apps()
+                DispatchQueue.main.async {
+                    self.apps = found
+                    self.rebuildIndex()
+                }
+            }
+        }
+        rebuildIndex()
+    }
+
+    private func rebuildIndex() {
+        index = LauncherSources.commands(self) + apps + LauncherSources.systemSettings + LauncherSources.folders()
+        update()
+    }
+
+    func enterClipboard() {
+        mode = .clipboard
+        query = ""
+        selection = 0
+        update()
+    }
+
+    func leaveClipboard() {
+        mode = .search
+        query = ""
+        update()
+    }
+
+    func enterTerminal() {
+        mode = .terminal
+        query = ""
+        ShellSession.shared.resetHistoryBrowsing()
+    }
+
+    func leaveTerminal() { leaveClipboard() }
+
+    func enterLibrary(_ library: UUID?, query text: String = "") {
+        mode = .library
+        libraryFilter = library
+        query = text
+        selection = 0
+        update()
+    }
+
+    func leaveLibrary() {
+        stopAnswer()
+        libraryFilter = nil
+        hits = []
+        leaveClipboard()
+    }
+
+    /// ⇥ : Claude rédige une réponse à partir des meilleurs passages, en les citant.
+    func askClaude() {
+        guard mode == .library, !query.trimmingCharacters(in: .whitespaces).isEmpty, !hits.isEmpty else { return }
+        guard ClaudeConfig.ready else {
+            close()
+            SettingsWindowController.shared.show(.ai)
+            return
+        }
+        answering = true
+        answer.ask(query.trimmingCharacters(in: .whitespaces), passages: Array(hits.prefix(ClaudeConfig.passageCount)))
+    }
+
+    /// Les mots répondent tout de suite ; le sens arrive un instant après (vecteur de la question
+    /// demandé à Voyage AI quand la frappe s'arrête), puis les deux classements sont mêlés.
+    private func mergeSemantic(words: [PassageHit]) {
+        semanticTask?.cancel()
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard mode == .library, text.count >= 3, EmbeddingConfig.ready, VectorStore.shared.hasVectors else {
+            semantic = .off
+            return
+        }
+        semantic = .pending
+        let libraries = Set(libraryFilter.map { [$0] } ?? LibraryStore.shared.enabled.map(\.id))
+        semanticTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            do {
+                let vector = try await VectorStore.shared.queryVector(text)
+                guard !Task.isCancelled else { return }
+                let fused = VectorStore.fuse(words: words, semantic: VectorStore.shared.nearest(vector, in: libraries))
+                await MainActor.run {
+                    guard let self, !Task.isCancelled, self.mode == .library, !self.answering,
+                          self.query.trimmingCharacters(in: .whitespaces) == text else { return }
+                    self.hits = fused
+                    self.selection = min(self.selection, max(0, fused.count - 1))
+                    self.semantic = .merged
+                }
+            } catch {
+                await MainActor.run { self?.semantic = .failed }
+            }
+        }
+    }
+
+    func stopAnswer() {
+        guard answering else { return }
+        answer.cancel()
+        answering = false
+    }
+
+    /// Source numéro `number` (0 = la première citée) de la réponse.
+    func openSource(_ number: Int) {
+        let cited = answer.cited
+        guard cited.indices.contains(number) else { return }
+        close()
+        SourceOpener.open(answer.passages[cited[number]], query: query)
+    }
+
+    func update() {
+        if mode == .terminal { return }
+        if mode == .library {
+            hits = LibraryStore.shared.search(query, in: libraryFilter)
+            selection = min(selection, max(0, hits.count - 1))
+            mergeSemantic(words: hits)
+            return
+        }
+        let q = Fuzzy.fold(query.trimmingCharacters(in: .whitespaces))
+        if mode == .clipboard {
+            let all = ClipboardHistory.shared.items
+            let pinned = all.filter(\.pinned), others = all.filter { !$0.pinned }
+            let ordered = pinned + others
+            clips = q.isEmpty ? ordered : ordered.filter { Fuzzy.fold($0.text + " " + $0.title).contains(q) }
+            selection = min(selection, max(0, clips.count - 1))
+            return
+        }
+        var result: [LauncherSection] = []
+        let usage = LauncherUsage.all
+        if q.isEmpty {
+            files = []
+            fileQuery?.stop()
+            let suggested = index.filter { usage[$0.id] != nil }
+                .sorted { LauncherUsage.boost(usage[$0.id]) > LauncherUsage.boost(usage[$1.id]) }.prefix(6)
+            let defaults = ["cmd:clipboard", "cmd:postit", "cmd:captureZone", "cmd:draw", "cmd:day", "cmd:focus"]
+            let fallback = defaults.compactMap { id in index.first { $0.id == id } }
+            let top = suggested.isEmpty ? fallback : Array(suggested)
+            result.append(LauncherSection(title: "Suggestions", items: top))
+            let topIDs = Set(top.map(\.id))
+            result.append(LauncherSection(title: "Commandes", items: index.filter {
+                $0.kind == "Commande" && !$0.id.hasPrefix("cmd:settings.") && !topIDs.contains($0.id)
+            }))
+        } else {
+            if let calc = Calculator.evaluate(query) {
+                result.append(LauncherSection(title: "Calcul", items: [LauncherItem(
+                    id: "calc", title: calc.value, kind: "Calcul", icon: .symbol("function", .orange), calculation: calc) {
+                    guard !calc.copy.isEmpty else { return }
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(calc.copy, forType: .string)
+                    Toast.show(icon: "doc.on.doc", title: "Copié", message: calc.copy, autoHide: 2.5)
+                }]))
+            }
+            let kindBonus: [String: Double] = ["Application": 3, "Commande": 2, "Dossier": 1, "Réglage": 0]
+            let ranked = index.compactMap { item -> (LauncherItem, Double)? in
+                let title = Fuzzy.score(q, item.title)
+                let keyword = item.keywords.compactMap { Fuzzy.score(q, $0).map { $0 * 0.85 } }.max()
+                guard let best = [title, keyword].compactMap({ $0 }).max() else { return nil }
+                return (item, best + LauncherUsage.boost(usage[item.id]) + (kindBonus[item.kind] ?? 0))
+            }
+            .sorted { $0.1 > $1.1 }
+            .prefix(14).map(\.0)
+            if !ranked.isEmpty { result.append(LauncherSection(title: "Résultats", items: ranked)) }
+            if !files.isEmpty { result.append(LauncherSection(title: "Fichiers", items: files)) }
+            let text = query.trimmingCharacters(in: .whitespaces)
+            result.append(LauncherSection(title: "Sur le Web", items: [LauncherItem(
+                id: "web:google", title: "Rechercher « \(text) » sur Google", kind: "Web", icon: .symbol("globe", .blue)) {
+                var c = URLComponents(string: "https://www.google.com/search")!
+                c.queryItems = [URLQueryItem(name: "q", value: text)]
+                if let url = c.url { NSWorkspace.shared.open(url) }
+            }]))
+            scheduleFileSearch(text)
+        }
+        sections = result
+        selection = min(selection, max(0, flat.count - 1))
+    }
+
+    // MARK: Fichiers (Spotlight)
+
+    private func scheduleFileSearch(_ text: String) {
+        fileWork?.cancel()
+        guard Settings.shared.launcherFiles, text.count >= 2, Calculator.evaluate(text) == nil else {
+            if !files.isEmpty { files = [] }
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in self?.searchFiles(text) }
+        fileWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
+    }
+
+    private func searchFiles(_ text: String) {
+        fileQuery?.stop()
+        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "*", with: "\\*")
+        guard let predicate = NSPredicate(fromMetadataQueryString: "kMDItemFSName == \"*\(escaped)*\"cd") else { return }
+        let query = NSMetadataQuery()
+        query.predicate = predicate
+        query.searchScopes = [NSMetadataQueryUserHomeScope]
+        query.sortDescriptors = [NSSortDescriptor(key: "kMDItemLastUsedDate", ascending: false)]
+        var token: Any?
+        token = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) {
+            [weak self] _ in
+            query.stop()
+            if let token { NotificationCenter.default.removeObserver(token) }
+            guard let self, self.query.trimmingCharacters(in: .whitespaces) == text else { return }
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            var found: [LauncherItem] = []
+            for i in 0..<min(query.resultCount, 60) {
+                guard found.count < 8, let item = query.result(at: i) as? NSMetadataItem,
+                      let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
+                      !path.hasSuffix(".app"), !path.contains("/Library/"), !path.contains("/."),
+                      !path.contains(".app/") else { continue }
+                let url = URL(fileURLWithPath: path)
+                var isDir: ObjCBool = false
+                FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+                found.append(LauncherItem(id: "file:" + path, title: url.lastPathComponent,
+                                          subtitle: url.deletingLastPathComponent().path.replacingOccurrences(of: home, with: "~"),
+                                          kind: isDir.boolValue ? "Dossier" : "Fichier", icon: .file(path), path: path) {
+                    NSWorkspace.shared.open(url)
+                })
+            }
+            self.files = found
+            self.update()
+        }
+        fileQuery = query
+        query.start()
+    }
+
+    // MARK: Actions
+
+    func move(_ delta: Int) {
+        if mode == .library {
+            guard !hits.isEmpty, !answering else { return }
+            selection = max(0, min(hits.count - 1, selection + delta))
+            return
+        }
+        if mode == .terminal {
+            if let line = ShellSession.shared.browseHistory(delta) {
+                query = line
+                if let editor = field?.currentEditor() { editor.selectedRange = NSRange(location: (line as NSString).length, length: 0) }
+            }
+            return
+        }
+        let count = mode == .clipboard ? clips.count : flat.count
+        guard count > 0 else { return }
+        selection = max(0, min(count - 1, selection + delta))
+    }
+
+    enum Action { case primary, secondary, alternate }
+
+    func perform(_ action: Action) {
+        if mode == .library, answering {
+            switch action {
+            case .primary, .secondary:
+                openSource(0)
+            case .alternate:
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(answer.plainText, forType: .string)
+                Toast.show(icon: "doc.on.doc", title: "Réponse copiée", message: answer.question, autoHide: 2.5)
+            }
+            return
+        }
+        if mode == .library {
+            guard hits.indices.contains(selection) else { return }
+            let hit = hits[selection]
+            switch action {
+            case .primary:
+                close()
+                SourceOpener.open(hit, query: query)
+            case .secondary:
+                close()
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: hit.path)])
+            case .alternate:
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(LibraryStore.shared.body(of: hit), forType: .string)
+                Toast.show(icon: "doc.on.doc", title: "Passage copié", message: hit.title, autoHide: 2.5)
+            }
+            return
+        }
+        if mode == .terminal {
+            let shell = ShellSession.shared
+            if action == .secondary {
+                close()
+                shell.openInTerminal(query.trimmingCharacters(in: .whitespaces))
+            } else {
+                shell.run(query)
+            }
+            query = ""
+            return
+        }
+        if mode == .clipboard {
+            guard clips.indices.contains(selection) else { return }
+            let clip = clips[selection]
+            close()
+            if action == .secondary {
+                ClipboardHistory.shared.copy(clip)
+                Toast.show(icon: "doc.on.doc", title: "Copié", message: clip.title, autoHide: 2.5)
+            } else {
+                ClipboardHistory.shared.paste(clip)
+            }
+            return
+        }
+        let list = flat
+        guard list.indices.contains(selection) else { return }
+        let item = list[selection]
+        LauncherUsage.record(item.id)
+        if let calc = item.calculation, action == .alternate, !calc.copy.isEmpty {
+            close()
+            _ = Paster.paste(calc.copy)
+            return
+        }
+        if action == .secondary, let path = item.path {
+            close()
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            return
+        }
+        if !item.keepsOpen { close() }
+        DispatchQueue.main.async { item.run() }
+    }
+
+    func togglePin() {
+        guard mode == .clipboard, clips.indices.contains(selection) else { return }
+        ClipboardHistory.shared.togglePin(clips[selection])
+    }
+
+    func deleteSelectedClip() {
+        guard mode == .clipboard, clips.indices.contains(selection) else { return }
+        ClipboardHistory.shared.delete(clips[selection])
+    }
+}
+
+// MARK: - Fenêtre
+
+final class LauncherPanel: NSPanel {
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 780, height: 540),
+                   styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        becomesKeyOnlyIfNeeded = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Le lanceur, façon Raycast : ⌘Espace (réglable), taper, ↑↓, ↩.
+final class LauncherController: NSObject, NSWindowDelegate {
+    static let shared = LauncherController()
+
+    let model = LauncherModel()
+    private var panel: LauncherPanel?
+    private var keyMonitor: Any?
+    private var hotkey: UInt32?
+    private var clipboardHotkey: UInt32?
+    private var installedShortcut = ""
+
+    var isVisible: Bool { panel?.isVisible == true }
+
+    /// Enregistre le raccourci du lanceur et ⌃⌥V (presse-papiers).
+    func installShortcut() {
+        if Settings.shared.launcherShortcut.isEmpty { pickDefaultShortcut() }
+        let value = Settings.shared.launcherShortcut
+        if clipboardHotkey == nil {
+            clipboardHotkey = HotKeyCenter.shared.register(keyCode: 9, modifiers: HotKeyCenter.modifiers,
+                                                           onPress: { [weak self] in self?.toggle(mode: .clipboard) })
+        }
+        guard value != installedShortcut else { return }
+        installedShortcut = value
+        HotKeyCenter.shared.unregister(hotkey)
+        hotkey = nil
+        guard let combo = KeyCombo(string: value) else { return }
+        hotkey = HotKeyCenter.shared.register(keyCode: combo.keyCode, modifiers: combo.modifiers,
+                                              onPress: { [weak self] in self?.toggle(mode: .search) })
+        if hotkey == nil {
+            Toast.show(icon: "keyboard", title: "Raccourci du lanceur déjà pris",
+                       message: "\(combo.display) est utilisé par une autre app. Choisissez-en un autre dans les réglages.",
+                       primary: ("Réglages", { SettingsWindowController.shared.show(.launcher) }), autoHide: 10)
+        }
+    }
+
+    /// Premier raccourci libre : ⌥⌘Espace si macOS ne l'utilise pas (recherche du Finder), sinon ⇧⌘Espace…
+    private func pickDefaultShortcut() {
+        let symbolic = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
+        let spotlightOn = ((symbolic?["64"] as? [String: Any])?["enabled"] as? Bool) ?? true
+        let finderSearchOn = ((symbolic?["65"] as? [String: Any])?["enabled"] as? Bool) ?? true
+        var candidates: [KeyCombo] = []
+        // ⌘Espace en priorité, comme Raycast, quand Spotlight ne l'utilise pas.
+        if !spotlightOn { candidates.append(KeyCombo(keyCode: 49, modifiers: 256, display: "⌘Espace")) }
+        if !finderSearchOn { candidates.append(KeyCombo(keyCode: 49, modifiers: 2304, display: "⌥⌘Espace")) }
+        candidates += [KeyCombo(keyCode: 49, modifiers: 768, display: "⇧⌘Espace"),
+                       KeyCombo(keyCode: 49, modifiers: 6400, display: "⌃⌥⌘Espace")]
+        for combo in candidates {
+            if let id = HotKeyCenter.shared.register(keyCode: combo.keyCode, modifiers: combo.modifiers, onPress: {}) {
+                HotKeyCenter.shared.unregister(id)
+                Settings.shared.launcherShortcut = combo.string
+                return
+            }
+        }
+    }
+
+    var shortcutTitle: String { KeyCombo(string: Settings.shared.launcherShortcut)?.display ?? "aucun" }
+
+    func toggle(mode: LauncherModel.Mode = .search) {
+        if isVisible, model.mode == mode { hide() } else { show(mode: mode) }
+    }
+
+    func show(mode: LauncherModel.Mode = .search) {
+        if panel == nil { build() }
+        guard let panel else { return }
+        model.prepare(mode: mode)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        if let visible = screen?.visibleFrame {
+            let size = panel.frame.size
+            panel.setFrameOrigin(NSPoint(x: visible.midX - size.width / 2,
+                                         y: visible.maxY - size.height - visible.height * 0.16))
+        }
+        panel.alphaValue = 0
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let field = self?.model.field {
+                panel.makeFirstResponder(field)
+                (field.currentEditor() as? NSTextView)?.insertionPointColor = Nacre.spectrum[0]
+            }
+        }
+        installKeyMonitor()
+    }
+
+    func hide() {
+        guard let panel, panel.isVisible else { return }
+        removeKeyMonitor()
+        panel.orderOut(nil)
+    }
+
+    func windowDidResignKey(_ notification: Notification) { hide() }
+
+    private func build() {
+        let panel = LauncherPanel()
+        // Style Nacre noire : la recherche, la liste et le pied sont des gouttes de verre séparées.
+        let hosting = NSHostingView(rootView: LauncherView(model: model).environment(\.colorScheme, .dark))
+        hosting.appearance = NSAppearance(named: .darkAqua)
+        panel.contentView = hosting
+        panel.delegate = self
+        model.close = { [weak self] in self?.hide() }
+        self.panel = panel
+    }
+
+    private func installKeyMonitor() {
+        removeKeyMonitor()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let panel = self.panel, event.window === panel else { return event }
+            return self.handle(event) ? nil : event
+        }
+    }
+
+    private func removeKeyMonitor() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+    }
+
+    private static let digits: [Int: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8]
+
+    /// ↑↓ ↩ ⌘↩ ⇧↩ Échap ⌘P ⌘⌫ ⌘, ⌘1-9
+    private func handle(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if model.mode == .library {
+            switch Int(event.keyCode) {
+            case 53:
+                if model.answering { model.stopAnswer() }
+                else if !model.query.isEmpty { model.query = "" } else { model.leaveLibrary() }
+                return true
+            case 48 where flags.isEmpty && !model.answering:
+                model.askClaude(); return true
+            case 51 where model.query.isEmpty && flags.isEmpty:
+                model.leaveLibrary(); return true
+            case let code where flags == .command && Self.digits[code] != nil:
+                if model.answering { model.openSource(Self.digits[code]!); return true }
+                model.selection = Self.digits[code]!
+                model.perform(.primary)
+                return true
+            default:
+                break
+            }
+        }
+        if model.mode == .terminal {
+            let shell = ShellSession.shared
+            switch Int(event.keyCode) {
+            case 53:
+                if shell.isRunning { shell.stop() } else if !model.query.isEmpty { model.query = "" } else { model.leaveTerminal() }
+                return true
+            case 8 where flags == .control:
+                shell.stop(); return true
+            case 40 where flags == .command:
+                shell.clear(); return true
+            case 51 where model.query.isEmpty && flags.isEmpty:
+                model.leaveTerminal(); return true
+            default:
+                break
+            }
+        }
+        switch Int(event.keyCode) {
+        case 125: model.move(1); return true
+        case 126: model.move(-1); return true
+        case 36, 76:
+            model.perform(flags.contains(.command) ? .secondary : flags.contains(.shift) ? .alternate : .primary)
+            return true
+        case 53:
+            if !model.query.isEmpty { model.query = "" } else if model.mode == .clipboard { model.leaveClipboard() } else { hide() }
+            return true
+        case 51 where flags == .command:
+            model.deleteSelectedClip(); return true
+        case 51 where model.query.isEmpty && model.mode == .clipboard:
+            model.leaveClipboard(); return true
+        case 35 where flags == .command:
+            model.togglePin(); return true
+        case 43 where flags == .command:
+            hide()
+            SettingsWindowController.shared.show(.launcher)
+            return true
+        case let code where flags == .command && Self.digits[code] != nil:
+            model.selection = Self.digits[code]!
+            model.perform(.primary)
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+// MARK: - Vues
+
+struct LauncherView: View {
+    @ObservedObject var model: LauncherModel
+
+    var body: some View {
+        // Les gouttes ne se fondent que lorsqu'elles se touchent presque (écart réel : 10 points).
+        GlassGroup(spacing: 4) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    searchBar
+                    terminalButton
+                    clipboardButton
+                }
+                Group {
+                    if model.mode == .clipboard {
+                        ClipboardBrowser(model: model)
+                    } else if model.mode == .terminal {
+                        TerminalBrowser(session: ShellSession.shared)
+                    } else if model.mode == .library {
+                        LibraryBrowser(model: model)
+                    } else {
+                        resultsList
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .nacreGlass(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                footer
+            }
+        }
+        .padding(10)
+        // Fond quasi invisible, mais assez opaque pour que macOS ne laisse pas passer le clic :
+        // un clic entre deux gouttes reste dans le lanceur au lieu de traverser vers l'app
+        // de derrière (et de fermer le lanceur).
+        .background(Color.black.opacity(0.012))
+        .ignoresSafeArea()
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            if model.mode != .search {
+                Button { model.leaveClipboard() } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(.white.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .help("Revenir (⌫ ou Échap)")
+            } else {
+                Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            LauncherField(model: model,
+                          placeholder: model.mode == .clipboard ? "Rechercher dans le presse-papiers…"
+                                     : model.mode == .terminal ? "Commande à exécuter…"
+                                     : model.mode == .library ? "Votre question, un mot, une notion…"
+                                     : "Rechercher des apps, des commandes, calculer… (> pour le terminal)")
+            if model.mode == .library {
+                HStack(spacing: 6) {
+                    Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
+                    Text(model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? "Bibliothèques")
+                        .lineLimit(1)
+                }
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .frame(maxWidth: 200)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Capsule().fill(Color.green.opacity(0.28)))
+            } else if model.mode == .terminal {
+                Text(ShellSession.shared.shortDirectory).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .lineLimit(1).truncationMode(.head).frame(maxWidth: 180)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.green.opacity(0.28)))
+            } else if model.mode == .clipboard {
+                Text("Presse-papiers").font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.orange.opacity(0.3)))
+            } else {
+                KeyCap(text: LauncherController.shared.shortcutTitle)
+            }
+        }
+        .padding(.leading, 22).padding(.trailing, 14)
+        .frame(height: 60)
+        .nacreGlass(Capsule())
+    }
+
+    private var terminalButton: some View {
+        Button {
+            if model.mode == .terminal { model.leaveTerminal() } else { model.enterTerminal() }
+        } label: {
+            Image(systemName: model.mode == .terminal ? "terminal.fill" : "terminal")
+                .font(.system(size: 18, weight: .medium))
+                .frame(width: 60, height: 60)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .nacreGlass(Circle(), active: model.mode == .terminal, interactive: true)
+        .nacreHover(Circle(), fill: false)
+        .help("Terminal (tapez « > » dans la recherche)")
+    }
+
+    private var clipboardButton: some View {
+        Button {
+            if model.mode == .clipboard { model.leaveClipboard() } else { model.enterClipboard() }
+        } label: {
+            Image(systemName: model.mode == .clipboard ? "doc.on.clipboard.fill" : "doc.on.clipboard")
+                .font(.system(size: 19, weight: .medium))
+                .frame(width: 60, height: 60)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .nacreGlass(Circle(), active: model.mode == .clipboard, interactive: true)
+        .nacreHover(Circle(), fill: false)
+        .help("Historique du presse-papiers (⌃⌥V)")
+    }
+
+    private var resultsList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    let flat = model.flat
+                    ForEach(model.sections) { section in
+                        Text(section.title.uppercased())
+                            .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+                        ForEach(section.items) { item in
+                            let index = flat.firstIndex { $0.id == item.id } ?? 0
+                            Group {
+                                if let calc = item.calculation {
+                                    CalculationCard(result: calc, selected: index == model.selection)
+                                } else {
+                                    LauncherRow(item: item, selected: index == model.selection,
+                                                shortcut: index < 9 && index != model.selection ? "⌘\(index + 1)" : nil)
+                                }
+                            }
+                            .id(item.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                model.selection = index
+                                model.perform(.primary)
+                            }
+                            .onHover { if $0 { model.selection = index } }
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+            }
+            .onChange(of: model.selection) { value in
+                let flat = model.flat
+                if flat.indices.contains(value) { proxy.scrollTo(flat[value].id) }
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 14) {
+            Circle().fill(Nacre.glow).frame(width: 7, height: 7).shadow(color: Nacre.glow, radius: 5)
+            Text(model.mode == .clipboard ? "\(model.clips.count) élément\(model.clips.count > 1 ? "s" : "")"
+                 : model.mode == .terminal ? "zsh"
+                 : model.mode == .library ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)"
+                    : "\(model.hits.count) passage\(model.hits.count > 1 ? "s" : "")"
+                      + (model.semantic == .merged ? " · mots et sens" : model.semantic == .pending ? " · sens…" : "")) : "Touch Present")
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+            Spacer()
+            ForEach(hints, id: \.0) { title, key in
+                HStack(spacing: 6) {
+                    KeyCap(text: key, strong: true)
+                    Text(title).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.system(size: 11.5))
+        .padding(.horizontal, 20)
+        .frame(height: 42)
+        .nacreGlass(Capsule())
+    }
+
+    private var hints: [(String, String)] {
+        if model.mode == .clipboard {
+            return [("Coller", "↩"), ("Copier", "⌘↩"), ("Épingler", "⌘P"), ("Supprimer", "⌘⌫")]
+        }
+        if model.mode == .library {
+            if model.answering {
+                return [("Ouvrir la 1re source", "↩"), ("Copier la réponse", "⇧↩"), ("Source", "⌘1–9"), ("Revenir", "⎋")]
+            }
+            if model.hits.isEmpty { return [("Revenir", "⌫")] }
+            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle, "⇥")] : [])
+                + [("Ouvrir à la page", "↩"), ("Copier", "⇧↩"), ("Dans le Finder", "⌘↩")]
+        }
+        if model.mode == .terminal {
+            return ShellSession.shared.isRunning ? [("Arrêter", "⌃C")]
+                : [("Exécuter", "↩"), ("Dans Terminal", "⌘↩"), ("Historique", "↑"), ("Effacer", "⌘K")]
+        }
+        let flat = model.flat
+        guard flat.indices.contains(model.selection) else { return [("Réglages", "⌘,")] }
+        let item = flat[model.selection]
+        if item.calculation != nil { return [("Copier", "↩"), ("Coller", "⇧↩")] }
+        var list = [(item.kind == "Application" ? "Ouvrir" : item.kind == "Commande" ? "Lancer" : "Ouvrir", "↩")]
+        if item.path != nil { list.append(("Afficher dans le Finder", "⌘↩")) }
+        list.append(("Réglages", "⌘,"))
+        return list
+    }
+}
+
+private struct LauncherIcon: View {
+    let icon: LauncherItem.Icon
+    var size: CGFloat = 24
+    private static let cache = NSCache<NSString, NSImage>()
+
+    var body: some View {
+        switch icon {
+        case .file(let path):
+            Image(nsImage: Self.image(path)).resizable().interpolation(.high).frame(width: size, height: size)
+        case .symbol(let name, let color):
+            Circle()
+                .fill(color.gradient)
+                .overlay(Circle().inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.35), .clear],
+                                                                        startPoint: .top, endPoint: .center), lineWidth: 1))
+                .frame(width: size - 2, height: size - 2)
+                .overlay(Image(systemName: name).font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white))
+                .frame(width: size, height: size)
+        }
+    }
+
+    static func image(_ path: String) -> NSImage {
+        if let cached = cache.object(forKey: path as NSString) { return cached }
+        let image = NSWorkspace.shared.icon(forFile: path)
+        cache.setObject(image, forKey: path as NSString)
+        return image
+    }
+}
+
+private struct LauncherRow: View {
+    let item: LauncherItem
+    let selected: Bool
+    let shortcut: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LauncherIcon(icon: item.icon, size: 30)
+            Text(item.title).font(.system(size: 14, weight: selected ? .semibold : .medium)).lineLimit(1)
+            if !item.subtitle.isEmpty {
+                Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            if let accessory = item.accessory { KeyCap(text: accessory, strong: selected) }
+            Text(item.kind).font(.system(size: 11.5)).foregroundStyle(.tertiary)
+            if let shortcut { Text(shortcut).font(Nacre.keys(10.5)).foregroundStyle(.tertiary).frame(width: 26) }
+        }
+        .padding(.leading, 8).padding(.trailing, 14)
+        .frame(height: 46)
+        .nacreSelection(selected, in: Capsule())
+        .nacreHover(Capsule(), fill: !selected)
+    }
+}
+
+private struct CalculationCard: View {
+    let result: Calculator.Result
+    let selected: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                Text(result.input).font(.system(size: 17, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                Text(result.value).font(Nacre.display(30)).lineLimit(2)
+                    .multilineTextAlignment(.center).minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+                    .textSelection(.enabled)
+            }
+            if !result.detail.isEmpty {
+                Text(result.detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 16)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(selected ? 0 : 0.05)))
+        .nacreSelection(selected, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Historique du presse-papiers : liste à gauche, aperçu à droite.
+private struct ClipboardBrowser: View {
+    @ObservedObject var model: LauncherModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 1) {
+                        if model.clips.isEmpty {
+                            Text(Settings.shared.clipboardHistory ? "Rien pour le moment. Copiez du texte, un lien ou une image."
+                                                                  : "L'historique est désactivé dans les réglages.")
+                                .font(.system(size: 12)).foregroundStyle(.secondary).padding(14)
+                        }
+                        ForEach(Array(model.clips.enumerated()), id: \.element.id) { index, clip in
+                            ClipRow(clip: clip, selected: index == model.selection)
+                                .id(clip.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { model.selection = index; model.perform(.primary) }
+                                .onTapGesture { model.selection = index }
+                        }
+                    }
+                    .padding(10)
+                }
+                .onChange(of: model.selection) { value in
+                    if model.clips.indices.contains(value) { proxy.scrollTo(model.clips[value].id) }
+                }
+            }
+            .frame(width: 300)
+
+            Divider().opacity(0.3)
+
+            Group {
+                if model.clips.indices.contains(model.selection) {
+                    ClipPreview(clip: model.clips[model.selection])
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct ClipRow: View {
+    let clip: ClipItem
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Group {
+                if clip.kind == .image, let image = ClipboardHistory.shared.image(for: clip) {
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 4))
+                } else if let app = clip.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 20, height: 20)
+                } else {
+                    Image(systemName: clip.symbol).frame(width: 20)
+                }
+            }
+            .frame(width: 22)
+            Text(clip.title).font(.system(size: 12.5)).lineLimit(1)
+            Spacer(minLength: 4)
+            if clip.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.orange) }
+        }
+        .padding(.horizontal, 11)
+        .frame(height: 36)
+        .nacreSelection(selected, in: Capsule())
+        .nacreHover(Capsule(), fill: !selected)
+    }
+}
+
+private struct ClipPreview: View {
+    let clip: ClipItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                switch clip.kind {
+                case .image:
+                    if let image = ClipboardHistory.shared.image(for: clip) {
+                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(16)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                case .files:
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(clip.text.split(separator: "\n").prefix(12).map(String.init), id: \.self) { path in
+                            HStack(spacing: 8) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 28, height: 28)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(URL(fileURLWithPath: path).lastPathComponent).font(.system(size: 12.5, weight: .medium))
+                                    Text(path).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                }
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                default:
+                    ScrollView {
+                        Text(clip.text.prefix(20_000))
+                            .font(.system(size: 12.5, design: clip.text.contains("{") || clip.text.contains("    ") ? .monospaced : .default))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                            .padding(16)
+                    }
+                }
+            }
+            Divider().opacity(0.3)
+            VStack(spacing: 5) {
+                info("Type", ["text": "Texte", "link": "Lien", "image": "Image", "files": "Fichiers"][clip.kind.rawValue] ?? "")
+                if let app = clip.app { info("Copié depuis", AppNames.name(app)) }
+                info("Copié", Self.relative(clip.date))
+                if clip.kind == .text || clip.kind == .link {
+                    info("Caractères", Calculator.format(Double(clip.text.count)))
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+        }
+    }
+
+    private func info(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Text(value).lineLimit(1)
+        }
+        .font(.system(size: 11.5))
+    }
+
+    static func relative(_ date: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        return f.localizedString(for: date, relativeTo: Date())
+    }
+}
+
+/// Champ de recherche AppKit : focus fiable dans un panneau qui n'active pas l'app.
+private struct LauncherField: NSViewRepresentable {
+    @ObservedObject var model: LauncherModel
+    let placeholder: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 20, weight: .regular)
+        field.textColor = .white
+        field.delegate = context.coordinator
+        field.cell?.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        model.field = field
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        if field.stringValue != model.query { field.stringValue = model.query }
+        let font: NSFont = model.mode == .terminal ? .monospacedSystemFont(ofSize: 17, weight: .regular)
+                                                   : .systemFont(ofSize: 20, weight: .regular)
+        if field.font != font { field.font = font }
+        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
+            .font: NSFont.systemFont(ofSize: 20), .foregroundColor: NSColor.white.withAlphaComponent(0.35)])
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        let model: LauncherModel
+        init(model: LauncherModel) { self.model = model }
+        func controlTextDidChange(_ obj: Notification) {
+            if let field = obj.object as? NSTextField { model.query = field.stringValue }
+        }
+    }
+}
