@@ -37,8 +37,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - `⌃⌥P` : capture de tout l'écran, avec vos dessins
 
 ### Pendant la présentation
-- **Touches affichées** à l'écran (« ⌘⇧S », « ⌘ + clic », texte tapé…), jamais dans les gestionnaires
-  de mots de passe (liste modifiable)
+- **Touches affichées** à l'écran, comme des touches de clavier noires à écriture blanche (« ⌘ ⇧ S »,
+  « ⌘ + clic », texte tapé…), jamais dans les gestionnaires de mots de passe (liste modifiable)
 - **Curseur surligné** et clics visibles
 - **Projecteur** : l'écran s'assombrit sauf autour du curseur
 - **Loupe** ×2, ×3 ou ×4 qui suit le curseur
@@ -172,12 +172,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 ### Télécharger
 1. Téléchargez `TouchPresent-x.y.zip` dans les [Releases](../../releases), décompressez-le
    et glissez **Touch Present** dans **Applications**.
-2. L'app n'est pas notariée par Apple (c'est un projet gratuit). Au premier lancement, macOS la bloque :
-   ouvrez **Réglages Système › Confidentialité et sécurité** et cliquez sur **Ouvrir quand même**.
-   Ou, dans le Terminal :
-   ```bash
-   xattr -dr com.apple.quarantine "/Applications/Touch Present.app"
-   ```
+2. Depuis la 1.10, l'app est signée et notariée par Apple : elle s'ouvre directement, sans avertissement.
+   Les versions précédentes demandaient **Réglages Système › Confidentialité et sécurité › Ouvrir quand même**.
 3. L'icône apparaît dans la barre des menus. Cliquez dessus pour ouvrir le panneau.
 
 ### Compiler soi-même
@@ -212,6 +208,12 @@ Sans certificat, `build.sh` signe « ad hoc » et il faut les réaccorder après
 Pour l'éviter, créez une fois un certificat local : **Trousseaux d'accès › Assistant de certification ›
 Créer un certificat…**, nom `TouchPresent Dev`, type **Signature de code**. `build.sh` l'utilise
 automatiquement (ou celui indiqué dans la variable `SIGN_IDENTITY`).
+
+**Publier une release notariée** : avec un compte Apple Developer, installez un certificat
+**Developer ID Application** et enregistrez une fois un profil de notarisation
+(`xcrun notarytool store-credentials "TouchPresent"`). `./build.sh release` signe alors l'app avec ce
+certificat (exécution renforcée, droits dans `Resources/TouchPresent.entitlements`), l'envoie à Apple
+et agrafe le ticket. Sans certificat, la release reste signée « ad hoc ».
 
 ## Raccourcis
 

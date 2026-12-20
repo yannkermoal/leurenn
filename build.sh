@@ -7,6 +7,12 @@
 # Signature : si un certificat de signature de code nommé « TouchPresent Dev » (ou celui donné
 # dans SIGN_IDENTITY) est dans le trousseau, l'app garde la même identité à chaque recompilation
 # et macOS garde les autorisations. Sinon, signature locale simple (« ad hoc »).
+#
+# Release signée et notariée : si un certificat « Developer ID Application » est dans le trousseau
+# et qu'un profil notarytool existe (par défaut « TouchPresent », ou celui de NOTARY_PROFILE),
+# la release est signée avec ce certificat, envoyée à Apple pour notarisation, puis « agrafée » :
+# macOS l'ouvre alors sans avertissement. Sinon, signature « ad hoc » comme avant.
+# Profil à créer une fois : xcrun notarytool store-credentials "TouchPresent" (identifiants Apple demandés).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -56,10 +62,33 @@ for name in "${CANDIDATES[@]+"${CANDIDATES[@]}"}"; do
   IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk -v n="\"$name\"" 'index($0, n) {print $2; exit}')
   [ -n "$IDENTITY" ] && break
 done
+# Release : certificat Developer ID s'il est là (identité valide uniquement).
+NOTARY_PROFILE="${NOTARY_PROFILE:-TouchPresent}"
+NOTARIZE=""
+if [ "${1:-}" = "release" ] && [ "${SIGN_IDENTITY:-}" != "-" ]; then
+  IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Developer ID Application: / {print $2; exit}')
+  if [ -n "$IDENTITY" ]; then
+    if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+      NOTARIZE=1
+    else
+      echo "   (profil notarytool « $NOTARY_PROFILE » introuvable : release signée mais non notariée)"
+    fi
+  fi
+fi
 SIGN="${IDENTITY:--}"
 [ -z "$IDENTITY" ] && echo "   (signature « ad hoc », sans certificat)"
-for lib in "$APP"/Contents/Frameworks/*.dylib; do codesign --force --sign "$SIGN" "$lib"; done
-codesign --force --sign "$SIGN" --identifier "$BUNDLE_ID" "$APP"
+if [ "${1:-}" = "release" ] && [ -n "$IDENTITY" ]; then
+  # Exécution renforcée et horodatage : exigés par la notarisation.
+  for lib in "$APP"/Contents/Frameworks/*.dylib; do
+    codesign --force --timestamp --options runtime --sign "$SIGN" "$lib"
+  done
+  codesign --force --timestamp --options runtime --entitlements Resources/TouchPresent.entitlements \
+    --sign "$SIGN" --identifier "$BUNDLE_ID" "$APP"
+  echo "   (signée avec le certificat Developer ID)"
+else
+  for lib in "$APP"/Contents/Frameworks/*.dylib; do codesign --force --sign "$SIGN" "$lib"; done
+  codesign --force --sign "$SIGN" --identifier "$BUNDLE_ID" "$APP"
+fi
 
 echo "✅ $APP"
 
@@ -75,6 +104,22 @@ case "${1:-}" in
     ZIP="$BUILD_DIR/TouchPresent-$VERSION.zip"
     rm -f "$ZIP"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+    if [ -n "$NOTARIZE" ]; then
+      echo "→ Notarisation par Apple (quelques minutes)…"
+      RESULT=$(xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+      STATUS=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
+      if [ "$STATUS" != "Accepted" ]; then
+        SUBMISSION=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
+        echo "❌ Notarisation refusée ($STATUS). Détail :"
+        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" --keychain-profile "$NOTARY_PROFILE" || true
+        exit 1
+      fi
+      # Le ticket est agrafé à l'app : elle s'ouvre sans avertissement, même hors ligne.
+      xcrun stapler staple "$APP"
+      rm -f "$ZIP"
+      ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+      spctl --assess --type execute "$APP" && echo "✅ Notariée et acceptée par Gatekeeper"
+    fi
     echo "✅ $ZIP (à joindre à une release GitHub)"
     ;;
 esac
