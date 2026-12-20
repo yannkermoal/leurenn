@@ -565,7 +565,8 @@ struct LibraryBrowser: View {
                 Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 30, height: 30).background(Circle().fill(Color.orange.opacity(0.5)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ClaudeConfig.provider == .claude ? "Demander à Claude" : "Demander au modèle local (\(LocalServer.chatModel))")
+                    Text(ClaudeConfig.provider == .local ? "Demander au modèle local (\(LocalServer.chatModel))"
+                         : "Demander à \(ClaudeConfig.providerTitle)")
                         .font(.system(size: 13, weight: .semibold))
                     Text("Une réponse rédigée à partir de ces passages, avec ses sources")
                         .font(.system(size: 11)).foregroundStyle(.secondary)

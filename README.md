@@ -129,9 +129,9 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   Google AI Studio (Gemini Embedding, offre gratuite possible) ou Voyage AI, avec un bouton Tester ; chaque passage
   est vectorisé une fois, les vecteurs restent sur ce Mac ; les résultats par mots arrivent tout de suite, puis sont
   mêlés à ceux par le sens.
-- **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`) ou par Claude. Avec Claude et votre
-  propre clé API, ⇥ dans le lanceur envoie
-  la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5). La réponse arrive en direct,
+- **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`), par Gemini (Google AI Studio,
+  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ dans le lanceur envoie
+  la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5) ou à Gemini. La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
   Trousseau ; vos fichiers ne sont jamais envoyés en entier.
 - **Prompteur** (⌃⌥E) : vos notes défilent près de la caméra, dans une fenêtre exclue du partage d'écran et

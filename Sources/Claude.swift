@@ -18,12 +18,18 @@ enum ClaudeConfig {
     /// Passages envoyés avec la question.
     static let passageCount = 8
 
-    /// Qui rédige : Claude (API d'Anthropic) ou un modèle du serveur local (Qwen, Gemma… via Ollama).
-    enum Provider: String { case claude, local }
+    /// Qui rédige : Claude (API d'Anthropic), Gemini (Google AI Studio) ou un modèle du serveur local (Qwen, Gemma… via Ollama).
+    enum Provider: String { case claude, gemini, local }
     static var provider: Provider {
         UserDefaults.standard.string(forKey: "answerProvider").flatMap(Provider.init) ?? .claude
     }
-    static var providerTitle: String { provider == .claude ? "Claude" : "Modèle local" }
+    static var providerTitle: String {
+        switch provider {
+        case .claude: return "Claude"
+        case .gemini: return "Gemini"
+        case .local: return "Modèle local"
+        }
+    }
 
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "claudeEnabled") }
     /// Capture → IA : toujours une API en ligne, jamais le modèle local. Réglage « visionProvider » :
@@ -37,10 +43,16 @@ enum ClaudeConfig {
         default: return KeyVault.has(.claude) ? .claude : KeyVault.has(.google) ? .gemini : nil
         }
     }
-    static let geminiVisionModel = "gemini-3.8-flash"
+    /// Modèle Gemini des réponses, de la capture et du prompteur (offre gratuite d'AI Studio possible).
+    static let geminiModel = "gemini-3.8-flash"
     static var model: String { UserDefaults.standard.string(forKey: "claudeModel") ?? defaultModel }
     static var ready: Bool {
-        enabled && (provider == .claude ? KeyVault.has(.claude) : !LocalServer.baseURL.isEmpty)
+        guard enabled else { return false }
+        switch provider {
+        case .claude: return KeyVault.has(.claude)
+        case .gemini: return KeyVault.has(.google)
+        case .local: return !LocalServer.baseURL.isEmpty
+        }
     }
 
     /// Vérifie le fournisseur sans rien rédiger ni facturer : la liste des modèles de l'API d'Anthropic
@@ -55,6 +67,23 @@ enum ClaudeConfig {
                     : (false, "Le serveur répond, mais \(model) n'y est pas installé (ollama pull \(model)).")
             } catch {
                 return (false, error.localizedDescription)
+            }
+        }
+        if provider == .gemini {
+            guard let key = KeyVault.read(.google) else { return (false, "Aucune clé Google AI Studio : ajoutez-la ci-dessous.") }
+            // La fiche du modèle : valide la clé sans rien générer ni consommer de quota de génération.
+            var request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(geminiModel)")!)
+            request.timeoutInterval = 15
+            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard status == 200 else {
+                    return (false, GeminiClient.Failure.http(status, ClaudeAnswer.geminiDetail(String(decoding: data, as: UTF8.self))).localizedDescription)
+                }
+                return (true, "Clé acceptée : \(geminiModel) est disponible. Le test n'a rien coûté.")
+            } catch {
+                return (false, "Google AI Studio est injoignable (\(error.localizedDescription)).")
             }
         }
         guard let key = KeyVault.read(.claude) else { return (false, "Aucune clé API Claude : ajoutez-la ci-dessous.") }
@@ -126,6 +155,15 @@ final class ClaudeAnswer: ObservableObject {
 
     func ask(_ question: String, passages: [PassageHit]) {
         begin(question, passages: passages)
+        if gemini {
+            guard let key = KeyVault.read(.google) else {
+                state = .failed("Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA.")
+                return
+            }
+            let request = Self.geminiAnswerRequest(question: question, passages: passages, key: key)
+            task = Task { [weak self] in await self?.stream(request) }
+            return
+        }
         if local {
             do {
                 let request = try Self.localRequest(question: question, passages: passages)
@@ -148,6 +186,7 @@ final class ClaudeAnswer: ObservableObject {
         begin(question, passages: [])
         self.image = image
         local = false
+        gemini = false
         guard let provider = ClaudeConfig.visionProvider else {
             state = .failed("Aucune clé API pour la capture : ajoutez-la dans Réglages › IA › Capture d'écran.")
             return
@@ -163,7 +202,7 @@ final class ClaudeAnswer: ObservableObject {
         case .gemini:
             gemini = true
             providerTitle = "Gemini"
-            modelName = ClaudeConfig.geminiVisionModel
+            modelName = ClaudeConfig.geminiModel
             guard let key = KeyVault.read(.google) else { state = .failed("Clé Google AI Studio illisible dans le trousseau."); return }
             request = Self.geminiVisionRequest(question: question, image: encoded, key: key)
         }
@@ -235,7 +274,7 @@ final class ClaudeAnswer: ObservableObject {
             ]]],
             "generationConfig": ["maxOutputTokens": 8000],
         ]
-        let model = ClaudeConfig.geminiVisionModel
+        let model = ClaudeConfig.geminiModel
         var request = URLRequest(url: URL(string:
             "https://generativelanguage.googleapis.com/v1beta/models/\(model):streamGenerateContent?alt=sse")!)
         request.httpMethod = "POST"
@@ -253,10 +292,10 @@ final class ClaudeAnswer: ObservableObject {
         self.question = question
         self.passages = passages
         local = ClaudeConfig.provider == .local
-        gemini = false
+        gemini = ClaudeConfig.provider == .gemini
         raw = ""
         providerTitle = ClaudeConfig.providerTitle
-        modelName = local ? LocalServer.chatModel : ClaudeConfig.name(ClaudeConfig.model)
+        modelName = local ? LocalServer.chatModel : gemini ? ClaudeConfig.geminiModel : ClaudeConfig.name(ClaudeConfig.model)
         state = .waiting
     }
 
@@ -318,11 +357,33 @@ final class ClaudeAnswer: ObservableObject {
      Après chaque phrase qui s'appuie sur un passage, indique son numéro entre crochets, par exemple [2].     N'utilise que les numéros des passages fournis.
     """
 
-    static func localRequest(question: String, passages: [PassageHit]) throws -> URLRequest {
-        let numbered = passages.enumerated().map { i, hit in
+    /// Passages numérotés [1], [2]… pour les modèles qui citent leurs sources par numéro (local, Gemini).
+    static func numbered(_ passages: [PassageHit]) -> String {
+        passages.enumerated().map { i, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             return "[\(i + 1)] \(hit.title) (\(hit.fileName)\(page))\n\(LibraryStore.shared.body(of: hit))"
         }.joined(separator: "\n\n")
+    }
+
+    /// Réponse de Gemini à partir des passages numérotés, en flux (`streamGenerateContent?alt=sse`).
+    static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String) -> URLRequest {
+        let body: [String: Any] = [
+            "system_instruction": ["parts": [["text": localInstructions]]],
+            "contents": [["role": "user", "parts": [["text": "Passages :\n\n\(numbered(passages))\n\nQuestion : \(question)"]]]],
+            "generationConfig": ["maxOutputTokens": 8000],
+        ]
+        var request = URLRequest(url: URL(string:
+            "https://generativelanguage.googleapis.com/v1beta/models/\(ClaudeConfig.geminiModel):streamGenerateContent?alt=sse")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    static func localRequest(question: String, passages: [PassageHit]) throws -> URLRequest {
+        let numbered = numbered(passages)
         let model = LocalServer.chatModel
         // Qwen 3 : réponse directe, sans phase de réflexion (plus rapide sur un Mac).
         let noThink = model.lowercased().contains("qwen3") ? " /no_think" : ""
@@ -399,7 +460,10 @@ final class ClaudeAnswer: ObservableObject {
         let text = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
         if !text.isEmpty {
             raw += text
-            segments = [Segment(text: raw.replacingOccurrences(of: "^\\s+", with: "", options: .regularExpression))]
+            // Réponse sur des passages : les numéros [n] deviennent des sources ; sur une capture, texte brut.
+            segments = passages.isEmpty
+                ? [Segment(text: raw.replacingOccurrences(of: "^\\s+", with: "", options: .regularExpression))]
+                : Self.segments(fromNumbered: raw, count: passages.count)
             state = .streaming
         }
         switch candidate["finishReason"] as? String {
@@ -787,7 +851,7 @@ enum OnlineAI {
             "generationConfig": ["maxOutputTokens": maxTokens],
         ]
         var request = URLRequest(url: URL(string:
-            "https://generativelanguage.googleapis.com/v1beta/models/\(ClaudeConfig.geminiVisionModel):generateContent")!)
+            "https://generativelanguage.googleapis.com/v1beta/models/\(ClaudeConfig.geminiModel):generateContent")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 180
         request.setValue(key, forHTTPHeaderField: "x-goog-api-key")

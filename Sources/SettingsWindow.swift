@@ -1709,6 +1709,7 @@ private struct AISettings: View {
                 LabeledContent("Fournisseur") {
                     Picker("", selection: $answerProvider) {
                         Text("Claude (API d'Anthropic)").tag("claude")
+                        Text("Gemini (Google AI Studio)").tag("gemini")
                         Text("Modèle local").tag("local")
                     }
                     .labelsHidden().frame(width: 330)
@@ -1716,6 +1717,8 @@ private struct AISettings: View {
                 if answerProvider == "local" {
                     addressField($localURL, placeholder: LocalServer.defaultURL, server: local)
                     KeyField(.local, optional: true)
+                } else if answerProvider == "gemini" {
+                    KeyField(.google)
                 } else {
                     KeyField(.claude)
                 }
@@ -1725,6 +1728,8 @@ private struct AISettings: View {
                             ForEach(ClaudeConfig.models, id: \.id) { m in Text("\(m.name) — \(m.note)").tag(m.id) }
                         }
                         .labelsHidden().frame(width: 330)
+                    } else if answerProvider == "gemini" {
+                        Text(ClaudeConfig.geminiModel).foregroundStyle(.secondary)
                     } else {
                         modelField($localChatModel, choices: local.names.filter { !LocalServer.looksLikeEmbedder($0) })
                     }
@@ -1736,7 +1741,9 @@ private struct AISettings: View {
         } header: {
             Text("Réponses")
         } footer: {
-            Text(answerProvider == "claude"
+            Text(answerProvider == "gemini"
+                 ? "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à Gemini par Google AI Studio : il rédige une réponse courte et cite ses sources par leur numéro. L'offre gratuite suffit ; Google peut alors utiliser les passages envoyés pour améliorer ses produits : préférez Claude ou un modèle local pour des documents confidentiels."
+                 : answerProvider == "claude"
                  ? "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude."
                  : "Dans le lanceur, ⇥ fait rédiger la réponse par un modèle local (par exemple qwen3:8b), à partir des \(ClaudeConfig.passageCount) meilleurs passages numérotés. Gratuit et privé ; plus lent et moins précis que Claude sur un Mac portable. Adresse : Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), llama.cpp ou vLLM, sur ce Mac ou une machine de votre réseau.")
         }
@@ -1768,7 +1775,7 @@ private struct AISettings: View {
             Text("Capture d'écran et prompteur")
         } footer: {
             Text(visionProvider == "gemini" || (visionProvider == "auto" && !KeyVault.has(.claude))
-                 ? "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par Gemini (\(ClaudeConfig.geminiVisionModel)). L'offre gratuite d'AI Studio suffit ; Google peut alors utiliser captures et notes pour améliorer ses produits : évitez d'y mettre des données confidentielles."
+                 ? "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par Gemini (\(ClaudeConfig.geminiModel)). L'offre gratuite d'AI Studio suffit ; Google peut alors utiliser captures et notes pour améliorer ses produits : évitez d'y mettre des données confidentielles."
                  : "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par l'API d'Anthropic : Claude explique ce qu'il voit, ou anticipe les questions du public à partir de vos notes. Facturé sur votre compte de la Console Claude. Toujours une API en ligne, jamais le modèle local.")
         }
 
