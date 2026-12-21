@@ -26,6 +26,16 @@ enum DictationShortcut: String, CaseIterable, Identifiable {
     }
 
     /// Touche de modification seule (nécessite la surveillance de l'entrée).
+    /// La frappe est-elle le raccourci de la dictée ? Il déclenche la dictée, il ne s'affiche pas à l'écran.
+    func matches(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        switch self {
+        case .optionSpace: return event.keyCode == 49 && flags == .option
+        case .controlOptionSpace: return event.keyCode == 49 && flags == [.control, .option]
+        default: return false
+        }
+    }
+
     var modifierKeyCode: Int64? {
         switch self {
         case .rightOption: return 61
@@ -418,14 +428,7 @@ enum Paster {
             askAccessibilityOnce()
             return false
         }
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let v: CGKeyCode = 9
-        let down = CGEvent(keyboardEventSource: source, virtualKey: v, keyDown: true)
-        let up = CGEvent(keyboardEventSource: source, virtualKey: v, keyDown: false)
-        down?.flags = .maskCommand
-        up?.flags = .maskCommand
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
+        SyntheticKey.post(9, flags: .maskCommand)
         return true
     }
 

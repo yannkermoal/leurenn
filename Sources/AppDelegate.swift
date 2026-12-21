@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
 
         keyMonitor.onKey = { OverlayManager.shared.showKey($0) }
+        keyMonitor.ignore = { DictationShortcut.current.matches($0) }
         keyMonitor.onStateChange = { [weak self] in
             self?.updateIcon()
             self?.panelModel.refresh()

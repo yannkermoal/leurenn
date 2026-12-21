@@ -251,9 +251,7 @@ final class RemoteControl: ObservableObject {
 
     private static func sendKey(_ code: CGKeyCode) {
         guard AXIsProcessTrusted() else { Paster.askAccessibilityOnce(); return }
-        let source = CGEventSource(stateID: .combinedSessionState)
-        CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
-        CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+        SyntheticKey.post(code)
     }
 
     private static func http(_ status: Int, _ type: String, _ body: String) -> Data {

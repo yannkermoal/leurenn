@@ -105,11 +105,7 @@ final class SnippetExpander {
         expanding = true
         // La touche du dernier caractère n'est pas encore arrivée dans l'app : on laisse passer un instant.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
-            let source = CGEventSource(stateID: .combinedSessionState)
-            for _ in 0..<count {
-                CGEvent(keyboardEventSource: source, virtualKey: 51, keyDown: true)?.post(tap: .cghidEventTap)
-                CGEvent(keyboardEventSource: source, virtualKey: 51, keyDown: false)?.post(tap: .cghidEventTap)
-            }
+            for _ in 0..<count { SyntheticKey.post(51) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 _ = Paster.paste(text)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.expanding = false }

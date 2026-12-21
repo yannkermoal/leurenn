@@ -9,6 +9,26 @@ struct KeyStroke {
     let hasModifiers: Bool
 }
 
+/// Touches envoyées par Touch Present lui-même (⌘V de la dictée, effacements des raccourcis de texte,
+/// flèches de la télécommande) : marquées pour ne jamais s'afficher à l'écran comme une frappe.
+enum SyntheticKey {
+    static let marker: Int64 = 0x5450_4B45_5953  // « TPKEYS »
+
+    static func post(_ code: CGKeyCode, flags: CGEventFlags = []) {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
+            event.post(tap: .cghidEventTap)
+        }
+    }
+
+    static func isOurs(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == marker
+    }
+}
+
 enum KeyFormatter {
     static let special: [UInt16: String] = [
         36: "↩", 76: "⌤", 48: "⇥", 49: "␣", 51: "⌫", 117: "⌦", 53: "⎋",
@@ -62,6 +82,8 @@ final class KeyMonitor {
     var onKey: ((KeyStroke) -> Void)?
     /// Touche brute (raccourcis de texte).
     var onEvent: ((NSEvent) -> Void)?
+    /// Combinaisons à ne pas afficher (le raccourci de la dictée, par exemple).
+    var ignore: ((NSEvent) -> Bool)?
     var onStateChange: (() -> Void)?
 
     private var tap: CFMachPort?
@@ -124,9 +146,18 @@ final class KeyMonitor {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard type == .keyDown, let nsEvent = NSEvent(cgEvent: event) else { return }
+        guard type == .keyDown, !SyntheticKey.isOurs(event), let nsEvent = NSEvent(cgEvent: event) else { return }
         onEvent?(nsEvent)
-        guard let onKey, let stroke = KeyFormatter.format(nsEvent) else { return }
+        guard let onKey, let stroke = Self.stroke(for: event, ignore: ignore) else { return }
         onKey(stroke)
+    }
+
+    /// Ce que le bandeau affiche pour cette frappe, ou rien : touches envoyées par l'app, raccourci de la dictée,
+    /// répétition automatique d'une combinaison maintenue (elle prolonge le texte, mais ne compte pas comme un nouvel appui).
+    static func stroke(for event: CGEvent, ignore: ((NSEvent) -> Bool)? = nil) -> KeyStroke? {
+        guard !SyntheticKey.isOurs(event), let nsEvent = NSEvent(cgEvent: event),
+              ignore?(nsEvent) != true, let stroke = KeyFormatter.format(nsEvent) else { return nil }
+        if !stroke.isText, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return nil }
+        return stroke
     }
 }
