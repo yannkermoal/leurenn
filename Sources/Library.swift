@@ -348,17 +348,27 @@ final class LibraryStore: ObservableObject {
 
     /// Les meilleurs passages pour la requête (bm25, le titre compte quatre fois plus), un seul par page :
     /// d'abord ceux qui contiennent tous les mots, puis ceux qui en contiennent une partie.
-    func search(_ text: String, in library: UUID? = nil, limit: Int = 24) -> [PassageHit] {
+    func search(_ input: String, in library: UUID? = nil, limit: Int = 24) -> [PassageHit] {
+        let filter = DateFilter.parse(input)
+        let text = filter.text
         let terms = Self.terms(of: text)
         let ids = (library.map { [$0] } ?? enabled.map(\.id)).map(\.uuidString)
         guard !terms.isEmpty, !ids.isEmpty else { return [] }
+        // depuis:/avant: : seulement les fichiers dont la date de modification est dans l'intervalle.
+        var dated = ""
+        if let from = filter.from {
+            dated += " AND (SELECT mtime FROM files f WHERE f.path = passages.path AND f.library = passages.library) >= \(from.timeIntervalSince1970)"
+        }
+        if let to = filter.to {
+            dated += " AND (SELECT mtime FROM files f WHERE f.path = passages.path AND f.library = passages.library) < \(to.timeIntervalSince1970)"
+        }
         let quoted = terms.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"*" }
         var matches = [quoted.joined(separator: " ")]
         if quoted.count > 1 { matches.append(quoted.joined(separator: " OR ")) }
         let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
         let sql = """
         SELECT rowid, library, path, page, title, snippet(passages, 1, char(2), char(3), '…', 24)
-        FROM passages WHERE passages MATCH ? AND library IN (\(placeholders))
+        FROM passages WHERE passages MATCH ? AND library IN (\(placeholders))\(dated)
         ORDER BY bm25(passages, 4.0, 1.0) LIMIT \(limit * 3)
         """
         var hits: [PassageHit] = []
@@ -385,6 +395,58 @@ final class LibraryStore: ObservableObject {
         var body = ""
         readQueue.sync { query(readDB, "SELECT body FROM passages WHERE rowid = ?", [String(hit.id)]) { body = Self.text($0, 0) } }
         return body
+    }
+
+    /// Date de modification de chaque fichier indexé (clé : chemin).
+    func modificationDates(_ paths: Set<String>) -> [String: Date] {
+        guard !paths.isEmpty else { return [:] }
+        var out: [String: Date] = [:]
+        let marks = Array(repeating: "?", count: paths.count).joined(separator: ",")
+        readQueue.sync {
+            query(readDB, "SELECT path, mtime FROM files WHERE path IN (\(marks))", Array(paths)) { row in
+                out[Self.text(row, 0)] = Date(timeIntervalSince1970: sqlite3_column_double(row, 1))
+            }
+        }
+        return out
+    }
+
+    /// Garde les passages dont le fichier respecte le filtre de dates.
+    func keep(_ hits: [PassageHit], _ filter: DateFilter) -> [PassageHit] {
+        guard filter.from != nil || filter.to != nil else { return hits }
+        let dates = modificationDates(Set(hits.map(\.path)))
+        return hits.filter { dates[$0.path].map(filter.contains) ?? false }
+    }
+
+    /// Texte envoyé à l'IA : le passage, encadré de la fin du précédent et du début du suivant
+    /// quand ils viennent du même fichier, pour qu'une explication coupée en deux reste entière.
+    func answerText(of hit: PassageHit, neighbors: Bool) -> String {
+        guard neighbors else { return body(of: hit) }
+        var parts: [Int64: String] = [:]
+        readQueue.sync {
+            query(readDB, """
+                SELECT rowid, body FROM passages WHERE rowid BETWEEN ? AND ?
+                AND path = (SELECT path FROM passages WHERE rowid = ?) AND library = (SELECT library FROM passages WHERE rowid = ?)
+                """, [String(hit.id - 1), String(hit.id + 1), String(hit.id), String(hit.id)]) { row in
+                parts[sqlite3_column_int64(row, 0)] = Self.text(row, 1)
+            }
+        }
+        return Self.joinNeighbors(before: parts[hit.id - 1], body: parts[hit.id] ?? "", after: parts[hit.id + 1])
+    }
+
+    /// Garde environ 400 caractères de chaque voisin, coupés à une ligne ou à un mot.
+    static func joinNeighbors(before: String?, body: String, after: String?, keep: Int = 400) -> String {
+        var out = body
+        if let before, !before.isEmpty {
+            var tail = String(before.suffix(keep))
+            if before.count > keep, let cut = tail.firstIndex(where: { $0 == "\n" || $0 == " " }) { tail = "…" + tail[tail.index(after: cut)...] }
+            out = tail + "\n\n" + out
+        }
+        if let after, !after.isEmpty {
+            var head = String(after.prefix(keep))
+            if after.count > keep, let cut = head.lastIndex(where: { $0 == "\n" || $0 == " " }) { head = head[..<cut] + "…" }
+            out += "\n\n" + head
+        }
+        return out
     }
 
     func library(_ id: UUID) -> DocLibrary? { libraries.first { $0.id == id } }
@@ -680,5 +742,50 @@ private struct PassageRow: View {
         }
         flush()
         return result
+    }
+}
+
+// MARK: - Filtre par date
+
+/// « depuis:2025 », « depuis:2025-03 », « avant:2024 » dans la recherche : seuls les fichiers modifiés
+/// dans l'intervalle comptent (date de modification du fichier, pas celle écrite dans le texte).
+struct DateFilter: Equatable {
+    var text: String
+    var from: Date?
+    var to: Date?
+
+    func contains(_ date: Date) -> Bool {
+        (from.map { date >= $0 } ?? true) && (to.map { date < $0 } ?? true)
+    }
+
+    var label: String? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateFormat = "MMMM yyyy"
+        switch (from, to) {
+        case let (a?, b?): return "de \(f.string(from: a)) à \(f.string(from: b.addingTimeInterval(-1)))"
+        case let (a?, nil): return "depuis \(f.string(from: a))"
+        case let (nil, b?): return "avant \(f.string(from: b))"
+        default: return nil
+        }
+    }
+
+    static func parse(_ query: String) -> DateFilter {
+        var filter = DateFilter(text: query)
+        guard let regex = try? NSRegularExpression(pattern: #"(?i)\b(depuis|après|apres|avant)\s*:\s*(\d{4})(?:-(\d{1,2}))?\b"#) else { return filter }
+        let ns = query as NSString
+        let calendar = Calendar(identifier: .gregorian)
+        for m in regex.matches(in: query, range: NSRange(location: 0, length: ns.length)) {
+            let word = ns.substring(with: m.range(at: 1)).lowercased()
+            let year = Int(ns.substring(with: m.range(at: 2))) ?? 0
+            let month = m.range(at: 3).location != NSNotFound ? Int(ns.substring(with: m.range(at: 3))) : nil
+            guard (1970...2100).contains(year), (month ?? 1) >= 1, (month ?? 1) <= 12,
+                  let date = calendar.date(from: DateComponents(year: year, month: month ?? 1, day: 1)) else { continue }
+            if word == "avant" { filter.to = date } else { filter.from = date }
+        }
+        filter.text = regex.stringByReplacingMatches(in: query, range: NSRange(location: 0, length: ns.length), withTemplate: "")
+            .replacingOccurrences(of: "\\s{2,}", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return filter
     }
 }

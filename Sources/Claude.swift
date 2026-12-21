@@ -139,6 +139,11 @@ final class ClaudeAnswer: ObservableObject {
     private var gemini = false
     private var raw = ""
     @Published private(set) var note: String?
+    /// Réponse étendue ou experte : étape en cours, mode et rapport écrit.
+    @Published private(set) var stage: String?
+    @Published private(set) var mode: AnswerMode = .simple
+    @Published private(set) var reportURL: URL?
+    @Published private(set) var deep: DeepResult?
 
     private var task: Task<Void, Never>?
     /// Index du bloc dans le flux → index du segment.
@@ -179,6 +184,44 @@ final class ClaudeAnswer: ObservableObject {
         }
         let request = Self.request(question: question, passages: passages, key: key)
         task = Task { [weak self] in await self?.stream(request) }
+    }
+
+    /// Mode étendu ou expert : analyste, puis contradicteur et vérifications selon les réglages.
+    func askDeep(_ question: String, passages: [PassageHit], mode: AnswerMode) {
+        begin(question, passages: passages)
+        self.mode = mode
+        modelName += " · \(mode.title)"
+        stage = "Préparation des \(passages.count) passages…"
+        let model = modelName
+        task = Task { [weak self] in
+            do {
+                let result = try await DeepAnswer.run(question: question, passages: passages, mode: mode) { text in
+                    await MainActor.run { self?.stage = text }
+                }
+                var url: URL?
+                var noteText = "Étapes : " + result.steps.joined(separator: ", ") + "."
+                if DeepConfig.writesReport(mode) {
+                    do { url = try DeepAnswer.writeReport(result, question: question, passages: passages, model: model) }
+                    catch { noteText += " Rapport non écrit (\(error.localizedDescription))." }
+                }
+                await MainActor.run {
+                    guard let self, !Task.isCancelled else { return }
+                    self.deep = result
+                    self.segments = Self.segments(fromNumbered: result.display, count: passages.count)
+                    self.reportURL = url
+                    self.note = noteText
+                    self.stage = nil
+                    self.state = .done
+                }
+            } catch is CancellationError {
+            } catch {
+                await MainActor.run {
+                    guard let self, !Task.isCancelled else { return }
+                    self.stage = nil
+                    self.fail(error.localizedDescription)
+                }
+            }
+        }
     }
 
     /// Une question sur une capture d'écran, toujours par une API en ligne : Claude, ou Gemini à défaut.
@@ -294,6 +337,10 @@ final class ClaudeAnswer: ObservableObject {
         local = ClaudeConfig.provider == .local
         gemini = ClaudeConfig.provider == .gemini
         raw = ""
+        stage = nil
+        mode = .simple
+        reportURL = nil
+        deep = nil
         providerTitle = ClaudeConfig.providerTitle
         modelName = local ? LocalServer.chatModel : gemini ? ClaudeConfig.geminiModel : ClaudeConfig.name(ClaudeConfig.model)
         state = .waiting
@@ -315,17 +362,27 @@ final class ClaudeAnswer: ObservableObject {
     Tu reçois sa question et les passages que sa recherche a trouvés. Réponds en français, directement et brièvement : \
     l'essentiel en quelques phrases, puis, si cela aide, un court exemple de code dans un bloc ```. Pas de titres. \
     Appuie-toi uniquement sur les passages fournis. S'ils ne permettent pas de répondre, dis-le en une phrase \
-    et propose un mot à chercher à la place, plutôt que de compléter avec tes connaissances.
+    et propose un mot à chercher à la place, plutôt que de compléter avec tes connaissances. \
+    S'ils ne répondent qu'en partie, réponds à cette partie et dis clairement ce qui manque. \
+    Si deux passages se contredisent, signale-le et indique d'où vient chaque version. \
+    Les premiers passages sont les plus pertinents ; certains sont précédés ou suivis d'un extrait de leurs voisins, \
+    marqué par « … », pour le contexte.
     """
 
+    /// Les trois meilleurs passages, reclassés ou non, partent avec leurs voisins.
+    static let passagesWithNeighbors = 3
+    static func text(of hit: PassageHit, rank: Int) -> String {
+        LibraryStore.shared.answerText(of: hit, neighbors: rank < passagesWithNeighbors)
+    }
+
     static func request(question: String, passages: [PassageHit], key: String) -> URLRequest {
-        var content: [[String: Any]] = passages.map { hit in
+        var content: [[String: Any]] = passages.enumerated().map { rank, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             return [
                 "type": "search_result",
                 "source": "touchpresent://passage/\(hit.id)",
                 "title": "\(hit.title) (\(hit.fileName)\(page))",
-                "content": [["type": "text", "text": LibraryStore.shared.body(of: hit)]],
+                "content": [["type": "text", "text": text(of: hit, rank: rank)]],
                 "citations": ["enabled": true],
             ]
         }
@@ -361,7 +418,7 @@ final class ClaudeAnswer: ObservableObject {
     static func numbered(_ passages: [PassageHit]) -> String {
         passages.enumerated().map { i, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
-            return "[\(i + 1)] \(hit.title) (\(hit.fileName)\(page))\n\(LibraryStore.shared.body(of: hit))"
+            return "[\(i + 1)] \(hit.title) (\(hit.fileName)\(page))\n\(text(of: hit, rank: i))"
         }.joined(separator: "\n\n")
     }
 
@@ -621,7 +678,7 @@ struct ClaudeAnswerView: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(answer.image != nil ? "\(answer.providerTitle) regarde la capture…"
-                             : "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…")
+                             : answer.stage ?? "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…")
                             .font(.system(size: 12.5)).foregroundStyle(.secondary)
                     }
                 default:
@@ -629,6 +686,17 @@ struct ClaudeAnswerView: View {
                 }
                 if let note = answer.note {
                     Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                if let report = answer.reportURL {
+                    HStack(spacing: 8) {
+                        Button { NSWorkspace.shared.open(report) } label: {
+                            Label("Ouvrir le rapport", systemImage: "doc.richtext")
+                        }
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([report]) } label: {
+                            Label("Afficher", systemImage: "folder")
+                        }
+                    }
+                    .buttonStyle(NacreButtonStyle(prominent: false)).font(.system(size: 12))
                 }
                 if !answer.cited.isEmpty { sources }
             }
@@ -789,8 +857,9 @@ enum OnlineAI {
         }
     }
 
-    static func complete(system: String, prompt: String, maxTokens: Int = 4000) async throws -> String {
-        guard let provider = ClaudeConfig.visionProvider else {
+    static func complete(system: String, prompt: String, maxTokens: Int = 4000,
+                         using chosen: ClaudeConfig.VisionProvider? = nil) async throws -> String {
+        guard let provider = chosen ?? ClaudeConfig.visionProvider else {
             throw Failure(message: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA.")
         }
         let request = provider == .claude ? try claudeRequest(system: system, prompt: prompt, maxTokens: maxTokens)

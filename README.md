@@ -196,7 +196,18 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ dans le lanceur envoie
   la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5) ou à Gemini. La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
-  Trousseau ; vos fichiers ne sont jamais envoyés en entier.
+  Trousseau ; vos fichiers ne sont jamais envoyés en entier. Les trois meilleurs passages partent avec un extrait
+  de leurs voisins, pour qu'une explication coupée en deux reste entière.
+- **Modes de réponse** : Simple (réponse courte, 8 passages), Étendu (20 passages, un analyste qui argumente,
+  chaque extrait cité retrouvé mot pour mot dans sa source) ou Expert (en plus, un contradicteur qui cherche les
+  faiblesses, une vérification de chaque affirmation par l'IA et un rapport Markdown dans le dossier Rapports).
+  Chaque étape se désactive dans Réglages › IA ; les commandes « Réponses : mode… » du lanceur changent de mode.
+- **Filtre par date** : `depuis:2025`, `depuis:2025-03` ou `avant:2024` dans la recherche ne garde que les fichiers
+  modifiés dans l'intervalle.
+- **Reranker** (facultatif) : un serveur local (TEI, Infinity, llama.cpp…) ou Voyage AI reclasse les 24 premiers
+  passages avec la question.
+- **Mesurer la recherche** : une commande du lanceur lit un fichier de questions (`question | fichier#page`)
+  et compare mots seuls, mots + sens et reranker (première place, top 3, top 8, MRR), dans un rapport Markdown.
 - **Prompteur** (⌃⌥E) : vos notes défilent près de la caméra, dans une fenêtre exclue du partage d'écran et
   des captures. Espace pour la pause, ↑ ↓ pour la vitesse, ⌘E pour modifier le texte.
   Le bouton ✦ fait préparer par l'IA (Claude, ou Gemini à défaut) les questions probables du public, avec des
@@ -344,7 +355,8 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
-| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5), terminal du lanceur et agents de code |
+| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, filtre par date), terminal du lanceur et agents de code |
+| `DeepAnswer.swift`, `Reranker.swift`, `SearchBench.swift` | modes de réponse Étendu et Expert, reranker, mesure de la recherche |
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |

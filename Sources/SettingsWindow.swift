@@ -1748,6 +1748,15 @@ private struct AISettings: View {
     @AppStorage("localEmbeddingURL") private var localEmbeddingURL = ""
     @AppStorage("googleEmbeddingModel") private var googleEmbeddingModel = "gemini-embedding-2"
     @StateObject private var answerTest = ProviderTest()
+    @StateObject private var rerankTest = ProviderTest()
+    @AppStorage("answerMode") private var answerMode = "simple"
+    @AppStorage("deepCheckQuotes") private var deepCheckQuotes = true
+    @AppStorage("deepContradictor") private var deepContradictor = true
+    @AppStorage("deepVerifyAI") private var deepVerifyAI = true
+    @AppStorage("deepReport") private var deepReport = true
+    @AppStorage("rerankProvider") private var rerankProvider = "off"
+    @AppStorage("rerankURL") private var rerankURL = ""
+    @AppStorage("rerankModel") private var rerankModel = "bge-reranker-v2-m3"
     @StateObject private var embedTest = ProviderTest()
     @AppStorage("claudeEnabled") private var answersEnabled = false
     @AppStorage("answerProvider") private var answerProvider = "claude"
@@ -1809,6 +1818,8 @@ private struct AISettings: View {
             if local.status == nil { local.refresh() }
             if embedServer.status == nil { embedServer.refresh() }
         }
+
+        if answersEnabled { modeSection }
 
         Section {
             LabeledContent("Fournisseur") {
@@ -1908,9 +1919,82 @@ private struct AISettings: View {
         }
 
         Section {
+            LabeledContent("Reranker") {
+                Picker("", selection: $rerankProvider) {
+                    Text("Aucun").tag("off")
+                    Text("Serveur local (TEI, Infinity, llama.cpp…)").tag("local")
+                    Text("Voyage AI (MongoDB)").tag("voyage")
+                }
+                .labelsHidden().frame(width: 330)
+                .onChange(of: rerankProvider) { _ in rerankTest.result = nil }
+            }
+            if rerankProvider == "local" {
+                LabeledContent("Adresse") {
+                    TextField("http://192.168.1.20:8081", text: $rerankURL).textFieldStyle(.roundedBorder).frame(width: 330)
+                        .font(.system(size: 12, design: .monospaced))
+                }
+                LabeledContent("Modèle") {
+                    TextField("bge-reranker-v2-m3", text: $rerankModel).textFieldStyle(.roundedBorder).frame(width: 330)
+                        .font(.system(size: 12, design: .monospaced))
+                }
+            } else if rerankProvider == "voyage" {
+                KeyField(.voyage).id("voyage-rerank")
+            }
+            if rerankProvider != "off" {
+                TestRow(title: "Tester", hint: "Classe trois passages d'essai : le bon doit passer premier.", test: rerankTest) {
+                    rerankTest.run { await Reranker.test() }
+                }
+            }
+        } header: {
+            Text("Reclasser les meilleurs passages")
+        } footer: {
+            Text(rerankProvider == "voyage"
+                 ? "Voyage relit la question avec les \(RerankConfig.candidates) premiers passages et garde les plus pertinents pour la réponse. Seuls ces extraits et la question partent, à chaque recherche ; facturé sur votre compte Atlas."
+                 : "Un reranker relit la question avec chacun des \(RerankConfig.candidates) premiers passages et les reclasse : la réponse s'appuie sur les plus pertinents, même sans recherche par le sens. Pour du français, bge-reranker-v2-m3 avec un serveur TEI sur une machine du réseau. Si le reranker ne répond pas, le classement habituel reste.")
+        }
+
+        Section {
         } footer: {
             Text("Les clés API restent dans le Trousseau Apple, jamais dans les préférences ni dans le dépôt. Le Trousseau iCloud (synchronisé entre vos appareils) n'est ouvert par macOS qu'aux apps signées avec un compte développeur Apple ; sinon la clé reste dans le trousseau de ce Mac, sauvegardé par Time Machine. Vous la retrouvez dans l'app Mots de passe, sous « Touch Present ».")
         }
+    }
+
+    private var mode: AnswerMode { AnswerMode(rawValue: answerMode) ?? .simple }
+
+    private var modeSection: some View {
+        Section {
+            LabeledContent("Mode") {
+                Picker("", selection: $answerMode) {
+                    ForEach(AnswerMode.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 330)
+            }
+            if mode != .simple {
+                step("Analyste", "construit une réponse argumentée sur \(DeepConfig.passageCount) passages", on: .constant(true), fixed: true)
+                step("Contrôle des extraits", "chaque citation retrouvée mot pour mot dans sa source, sans appel à l'IA", on: $deepCheckQuotes)
+            }
+            if mode == .expert {
+                step("Contradicteur", "cherche ce qui fragilise la réponse : passages contraires, exceptions, sources datées", on: $deepContradictor)
+                step("Vérification par l'IA", "relit chaque affirmation avec le passage cité", on: $deepVerifyAI)
+                step("Rapport Markdown", "écrit dans le dossier Rapports de vos notes", on: $deepReport)
+            }
+        } header: {
+            Text("Mode de réponse")
+        } footer: {
+            Text(mode == .simple
+                 ? "Une réponse courte sur les \(ClaudeConfig.passageCount) meilleurs passages, en un seul appel. Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle."
+                 : "\(DeepConfig.calls(mode)) appel\(DeepConfig.calls(mode) > 1 ? "s" : "") à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle.")
+        }
+    }
+
+    private func step(_ title: String, _ detail: String, on: Binding<Bool>, fixed: Bool = false) -> some View {
+        Toggle(isOn: on) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+        }
+        .disabled(fixed)
     }
 
     /// Adresse d'un serveur local : la liste des modèles se relit dès qu'on valide.

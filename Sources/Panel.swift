@@ -17,7 +17,8 @@ final class PanelModel: ObservableObject {
     private var observers: [Any] = []
 
     init() {
-        for name in [Notification.Name.settingsChanged, .drawingStateChanged, .focusChanged, .activityUpdated, .dictationChanged] {
+        for name in [Notification.Name.settingsChanged, .drawingStateChanged, .focusChanged, .activityUpdated, .dictationChanged,
+                     .screenRecordingChanged] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                 [weak self] _ in self?.version += 1
             })
@@ -56,7 +57,6 @@ private struct MainPage: View {
         VStack(spacing: 16) {
             header
             if model.keysNeedPermission() { permissionBanner }
-            drawButton
 
             GlassGroup(spacing: 14) {
               HStack(alignment: .top, spacing: 0) {
@@ -75,18 +75,22 @@ private struct MainPage: View {
               }
             }
 
-            // Contenu : fond discret, coins concentriques (18 = 12 des lignes + 6 de marge).
-            VStack(spacing: 2) {
-                focusRow
+            // Trois cartes de même style : fond discret, coins concentriques (18 = 12 des lignes + 6 de marge).
+            section("Présenter") {
+                drawRow
+                recordRow
+                timerRow
+            }
+            section("Capturer et transcrire") {
+                captureRow
                 dictationRow
                 meetingRow
-                captureRow
-                timerRow
+            }
+            section("Organiser") {
+                focusRow
                 postItRow
                 todoRow
             }
-            .padding(6)
-            .modifier(GroupFill(cornerRadius: 18))
 
             footer
         }
@@ -146,28 +150,54 @@ private struct MainPage: View {
         .modifier(GroupFill(cornerRadius: 18, color: .orange.opacity(0.14)))
     }
 
-    private var drawButton: some View {
-        Button {
-            model.closeThen { OverlayManager.shared.toggleDrawing() }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: manager.isDrawing ? "stop.fill" : "pencil.tip.crop.circle")
-                    .font(.system(size: 15, weight: .semibold))
-                Text(manager.isDrawing ? "Arrêter de dessiner" : "Dessiner sur l'écran")
-                Spacer()
-                ShortcutChip("⌃⌥D", onAccent: true)
-            }
-            .font(.system(size: 14, weight: .semibold))
-            .padding(.vertical, 6)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
+    private func section<Content: View>(_ title: String, @ViewBuilder _ rows: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 10)
+            VStack(spacing: 2) { rows() }
+                .padding(6)
+                .modifier(GroupFill(cornerRadius: 18))
         }
-        .modifier(ProminentButton())
-        .tint(brandColor)
-        .controlSize(.large)
     }
 
     // MARK: Outils
+
+    /// Dessiner : une ligne comme les autres, teintée tant que le mode dessin est actif.
+    private var drawRow: some View {
+        let drawing = manager.isDrawing
+        return ToolRow(model: model, id: "draw", icon: drawing ? "stop.fill" : "pencil.tip", color: brandColor,
+                       title: drawing ? "Arrêter de dessiner" : "Dessiner sur l'écran",
+                       subtitle: drawing ? "Échap pour quitter" : "Stylo, formes et texte",
+                       shortcut: "⌃⌥D", active: drawing,
+                       action: { model.closeThen { OverlayManager.shared.toggleDrawing() } }) {
+            EmptyView()
+        }
+    }
+
+    private var recordRow: some View {
+        let recorder = ScreenRecorder.shared
+        let recording = recorder.isRecording
+        let elapsed = recorder.startedAt.map { PresentationTimer.format(Int(Date().timeIntervalSince($0))) } ?? ""
+        return ToolRow(model: model, id: "record", icon: recording ? "stop.fill" : "video.fill", color: .pink,
+                       title: recording ? "Vidéo " + elapsed : "Vidéo de l'écran",
+                       subtitle: recording ? "Cliquer pour arrêter" : "Touches, dessins et son",
+                       shortcut: "", monospaced: recording, active: recording,
+                       action: { model.closeThen { ScreenRecorder.shared.toggle() } }) {
+            if !recording {
+                RowAccessory(icon: "person.crop.circle", help: "Avec ma caméra dans une bulle") {
+                    model.closeThen { ScreenRecorder.shared.toggle(camera: true) }
+                }
+            }
+            RowAccessory(icon: "folder", help: "Ouvrir le dossier des vidéos") {
+                model.closeThen {
+                    try? FileManager.default.createDirectory(at: ScreenRecorder.folder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(ScreenRecorder.folder)
+                }
+            }
+        }
+    }
 
     private var focusRow: some View {
         let focus = FocusController.shared
@@ -339,6 +369,8 @@ private struct ToolRow<Accessory: View>: View {
     let subtitle: String
     let shortcut: String
     var monospaced = false
+    /// Fonction en cours (dessin, enregistrement) : ligne teintée.
+    var active = false
     let action: () -> Void
     @ViewBuilder let accessory: Accessory
 
@@ -358,14 +390,17 @@ private struct ToolRow<Accessory: View>: View {
             }
             .buttonStyle(.plain)
             accessory
-            ShortcutChip(shortcut)
-                .foregroundStyle(.secondary)
+            if !shortcut.isEmpty {
+                ShortcutChip(shortcut)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(model.hovered == id ? 0.08 : 0)))
+                .fill(active ? color.opacity(model.hovered == id ? 0.3 : 0.22)
+                             : Color.primary.opacity(model.hovered == id ? 0.08 : 0)))
         .overlay {
             if model.hovered == id {
                 IridescentRim(shape: RoundedRectangle(cornerRadius: 12, style: .continuous), strength: Nacre.full)
@@ -439,12 +474,3 @@ private struct GlassButton: ViewModifier {
     }
 }
 
-private struct ProminentButton: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.buttonStyle(.glassProminent)
-        } else {
-            content.buttonStyle(.borderedProminent)
-        }
-    }
-}

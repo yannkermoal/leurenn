@@ -172,6 +172,16 @@ enum LauncherSources {
                 ["erreur", "bug", "corriger", "fix", "agent", "claude", "codex", "capture", "debug", "terminal"]) {
                 ScreenAgent.start()
             },
+            cmd("answerSimple", "Réponses : mode Simple (rapide)", "text.bubble", .orange, nil,
+                ["mode", "réponse", "simple", "rapide", "ia"]) { DeepConfig.set(.simple) },
+            cmd("answerExtended", "Réponses : mode Étendu (arguments et extraits contrôlés)", "text.badge.checkmark", .orange, nil,
+                ["mode", "réponse", "étendu", "arguments", "ia"]) { DeepConfig.set(.extended) },
+            cmd("answerExpert", "Réponses : mode Expert (contradicteur, vérification, rapport)", "checkmark.seal", .orange, nil,
+                ["mode", "réponse", "expert", "contradicteur", "rapport", "vérification", "ia"]) { DeepConfig.set(.expert) },
+            cmd("searchBench", "Mesurer la recherche des bibliothèques", "gauge.with.dots.needle.50percent", .teal, nil,
+                ["mesure", "évaluer", "rag", "recherche", "qualité", "reranker", "bibliothèque", "test"]) {
+                SearchBench.choose()
+            },
             cmd("screenMemory", "Mémoire de l'écran : retrouver un texte vu", "brain.head.profile", .indigo, nil,
                 ["mémoire", "retrouver", "vu", "écran", "historique", "recherche", "rewind", "souvenir"]) {
                 ScreenMemory.shared.showSearch()
@@ -625,15 +635,24 @@ final class LauncherModel: ObservableObject {
             return
         }
         answering = true
-        answer.ask(query.trimmingCharacters(in: .whitespaces), passages: Array(hits.prefix(ClaudeConfig.passageCount)))
+        // La question part sans « depuis:… » : le filtre a déjà choisi les passages.
+        let question = DateFilter.parse(query).text
+        let mode = DeepConfig.mode
+        if mode == .simple {
+            answer.ask(question, passages: Array(hits.prefix(ClaudeConfig.passageCount)))
+        } else {
+            answer.askDeep(question, passages: Array(hits.prefix(DeepConfig.passageCount)), mode: mode)
+        }
     }
 
     /// Les mots répondent tout de suite ; le sens arrive un instant après (vecteur de la question
     /// demandé à Voyage AI quand la frappe s'arrête), puis les deux classements sont mêlés.
     private func mergeSemantic(words: [PassageHit]) {
         semanticTask?.cancel()
-        let text = query.trimmingCharacters(in: .whitespaces)
-        guard mode == .library, text.count >= 3, EmbeddingConfig.ready, VectorStore.shared.hasVectors else {
+        let filter = DateFilter.parse(query)
+        let text = filter.text
+        let bySense = EmbeddingConfig.ready && VectorStore.shared.hasVectors
+        guard mode == .library, text.count >= 3, bySense || RerankConfig.ready else {
             semantic = .off
             return
         }
@@ -643,12 +662,21 @@ final class LauncherModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
             do {
-                let vector = try await VectorStore.shared.queryVector(text)
+                var fused = words
+                if bySense {
+                    let vector = try await VectorStore.shared.queryVector(text)
+                    guard !Task.isCancelled else { return }
+                    fused = LibraryStore.shared.keep(
+                        VectorStore.fuse(words: words, semantic: VectorStore.shared.nearest(vector, in: libraries)), filter)
+                }
+                // Le reranker relit les meilleurs passages avec la question ; s'il échoue, le classement mêlé reste.
+                if RerankConfig.ready, !Task.isCancelled, let reranked = try? await Reranker.rerank(text, fused) {
+                    fused = reranked
+                }
                 guard !Task.isCancelled else { return }
-                let fused = VectorStore.fuse(words: words, semantic: VectorStore.shared.nearest(vector, in: libraries))
                 await MainActor.run {
                     guard let self, !Task.isCancelled, self.mode == .library, !self.answering,
-                          self.query.trimmingCharacters(in: .whitespaces) == text else { return }
+                          DateFilter.parse(self.query).text == text else { return }
                     self.hits = fused
                     self.selection = min(self.selection, max(0, fused.count - 1))
                     self.semantic = .merged
@@ -1455,7 +1483,8 @@ struct LauncherView: View {
                 return [("Ouvrir la 1re source", "↩"), ("Copier la réponse", "⇧↩"), ("Source", "⌘1–9"), ("Revenir", "⎋")]
             }
             if model.hits.isEmpty { return [("Revenir", "⌫")] }
-            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle, "⇥")] : [])
+            let mode = DeepConfig.mode == .simple ? "" : " · \(DeepConfig.mode.title)"
+            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥")] : [])
                 + [("Ouvrir à la page", "↩"), ("Copier", "⇧↩"), ("Dans le Finder", "⌘↩")]
         }
         if model.mode == .vision {
