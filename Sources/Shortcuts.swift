@@ -173,7 +173,6 @@ struct ShortcutsView: View {
                 .padding(.horizontal, 14)
                 .frame(width: 280, height: 36)
                 .background(Capsule().fill(Color.white.opacity(0.07)))
-                .overlay(IridescentRim(shape: Capsule(), strength: model.query.isEmpty ? 0 : Nacre.full))
             }
             ScrollView {
                 if groups.isEmpty {
@@ -214,7 +213,7 @@ private struct ShortcutCard: View {
                 HStack(spacing: 12) {
                     Text(row.text).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    KeyCap(text: row.keys, strong: true)
+                    KeyCap(text: row.keys)
                 }
             }
             if let note = group.note {

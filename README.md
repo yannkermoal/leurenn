@@ -292,8 +292,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   revient. Il repart quand elle le quitte, et sort de lui-même pour une notification.
 
 ### Réglages et mises à jour
-- **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et interrupteurs
-  irisés : Général, Lanceur, Presse-papiers, Mises à jour,
+- **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et
+  interrupteurs : Général, Lanceur, Presse-papiers, Mises à jour,
   Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
   Catégories, Projets, Confidentialité
 - **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, télécharge
@@ -449,9 +449,10 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
 
 Le style **Nacre noire** habille toute l'app : verre fumé sombre, pièces arrondies séparées
-qui se fondent quand elles se touchent, et un liseré irisé discret qui s'allume sur l'élément
-actif (ligne choisie du lanceur, outil de dessin, post-it au premier plan). Son éclat se règle
-dans Réglages › Général › Apparence.
+qui se fondent quand elles se touchent. Un filet irisé d'un pixel, dont le reflet court le long du
+bord, entoure seulement ce qui est choisi (ligne du lanceur, outil de dessin) ou en cours (dictée,
+enregistrement, minuteur). Son éclat se règle dans Réglages › Général › Apparence. Les raccourcis
+sont dessinés en touches de Mac noires.
 
 ## Crédits des modèles
 

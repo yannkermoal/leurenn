@@ -744,6 +744,7 @@ struct LibraryBrowser: View {
                                 .onHover { if $0 { model.selection = index } }
                         }
                     }
+                    .nacreChoice(model.selection)
                     .padding(10)
                     // Place gardée en bas pour les documents liés : la liste ne bouge pas quand ils apparaissent.
                     .padding(.bottom, VectorStore.shared.hasVectors ? 48 : 0)
@@ -839,7 +840,7 @@ struct LibraryBrowser: View {
                         Text(LibraryStatus.text(lib, store.progress[lib.id])).font(.system(size: 11.5)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    KeyCap(text: lib.keyword)
+                    WordTag(text: lib.keyword)
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .opacity(lib.enabled ? 1 : 0.5)
@@ -893,8 +894,7 @@ private struct PassageRow: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 9)
-        .nacreSelection(selected, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .nacreHover(RoundedRectangle(cornerRadius: 18, style: .continuous), fill: !selected)
+        .nacreSelection(selected, radius: 18)
     }
 
     /// Extrait sur une ligne, mots trouvés en cyan.

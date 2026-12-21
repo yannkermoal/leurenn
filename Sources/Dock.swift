@@ -346,7 +346,6 @@ private struct DockTimerBubble: View {
             }
             .opacity(timer.isRunning ? 1 : 0.55)
         }
-        .overlay(IridescentRim(shape: Circle(), strength: open ? Nacre.full : 0))
         .overlay(alignment: .trailing) {
             if open {
                 DockChip {
@@ -376,7 +375,7 @@ private struct DockChip<Content: View>: View {
         HStack(spacing: 6) { content }
             .padding(.horizontal, 7).padding(.vertical, 6)
             .fixedSize()
-            .nacreGlass(Capsule(), active: true)
+            .nacreGlass(Capsule())
     }
 }
 
@@ -436,7 +435,16 @@ private struct DockPostItBubble: View {
                 .background(Circle().fill(Nacre.smokeFillColor))
                 .overlay(Circle().inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(0.4), .clear],
                                                                         startPoint: .top, endPoint: .center), lineWidth: 1))
-                .overlay(IridescentRim(shape: Circle(), strength: hovered || note.pinned ? Nacre.full : 0))
+                .overlay(Circle().fill(Color.white.opacity(hovered ? 0.12 : 0)))
+                .overlay(alignment: .topTrailing) {
+                    if note.pinned {
+                        Image(systemName: "pin.fill").font(.system(size: 8, weight: .bold))
+                            .frame(width: 15, height: 15)
+                            .background(Circle().fill(Color(white: 0.17)))
+                            .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1.5))
+                            .offset(x: 4, y: -3)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if openTasks > 0 {
                         Text("\(openTasks)").font(.system(size: 8.5, weight: .bold).monospacedDigit())
@@ -489,7 +497,7 @@ private struct DockToolButton: View {
     var body: some View {
         Button(action: action) {
             GlassIcon(symbol: symbol, color: color, size: DockController.bubble, active: active)
-                .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0))
+                .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0, period: Nacre.livePeriod))
                 .nacreHover(Circle(), fill: false)
                 .contentShape(Circle())
         }
@@ -529,7 +537,7 @@ private struct DockMonitorButton: View {
             }
             .frame(width: size, height: size)
             .shadow(color: active ? Color.indigo.opacity(0.45) : .black.opacity(0.35), radius: active ? 8 : 2, y: active ? 0 : 1)
-            .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0))
+            .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0, period: Nacre.livePeriod))
             .nacreHover(Circle(), fill: false)
             .contentShape(Circle())
         }
@@ -624,7 +632,7 @@ private struct DockHint: ViewModifier {
                     HStack(spacing: 8) {
                         Text(parts.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                             .frame(maxWidth: DockController.hintWidth)
-                        if let keys = parts.keys { KeyCap(text: keys, strong: true) }
+                        if let keys = parts.keys { KeyCap(text: keys) }
                     }
                     .padding(.leading, 14).padding(.trailing, parts.keys == nil ? 14 : 6).padding(.vertical, 7)
                     .fixedSize()
@@ -691,7 +699,6 @@ private struct DockNoticeView: View {
                             Text(primary.0).font(.system(size: 12.5, weight: .semibold))
                                 .padding(.horizontal, 16).frame(height: 32)
                                 .background(Capsule().fill(brandColor))
-                                .overlay(IridescentRim(shape: Capsule(), strength: Nacre.full))
                                 .nacreHover(Capsule(), fill: false)
                         }
                         .buttonStyle(.plain)
@@ -701,7 +708,7 @@ private struct DockNoticeView: View {
         }
         .padding(16)
         .frame(width: 380)
-        .nacreGlass(RoundedRectangle(cornerRadius: 30, style: .continuous), active: true)
+        .nacreGlass(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 }
 

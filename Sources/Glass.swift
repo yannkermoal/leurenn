@@ -9,7 +9,7 @@ final class GlassView: NSView {
     private let fixedRadius: CGFloat
     /// Capsule : coins arrondis à la moitié de la hauteur, quelle que soit la taille.
     private let isCapsule: Bool
-    /// Liseré irisé du style Nacre noire (`strength` 0 pour l'enlever, `Nacre.full` sur l'élément actif).
+    /// Contour neutre de la pièce, et liseré irisé quand elle est choisie ou en cours (`Nacre.full`).
     let rim: IridescentRimView
 
     /// - tint: teinte du verre (nil : verre neutre).
@@ -17,10 +17,13 @@ final class GlassView: NSView {
     ///   (le verre devient alors plus pâle).
     /// - capsule: forme de capsule (rayon = hauteur / 2), comme les contrôles Liquid Glass d'Apple.
     init(cornerRadius: CGFloat = 0, tint: NSColor? = Nacre.smoke, fill: NSColor? = nil,
-         capsule: Bool = false, clear: Bool = false, rim strength: Double = Nacre.soft) {
+         capsule: Bool = false, clear: Bool = false, rim strength: Double = 0) {
         fixedRadius = cornerRadius
         isCapsule = capsule
-        rim = IridescentRimView(strength: strength, cornerRadius: cornerRadius, capsule: capsule)
+        rim = IridescentRimView(strength: strength, edge: true) { rect, inset in
+            RoundedRectangle(cornerRadius: capsule ? rect.height / 2 : cornerRadius, style: .continuous)
+                .inset(by: inset).path(in: rect).cgPath
+        }
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
         if let fill {
@@ -136,11 +139,8 @@ struct GlassCard: ViewModifier {
     let cornerRadius: CGFloat
     let tint: Color?
     var interactive = false
-    /// Élément actif : liseré irisé allumé (style Nacre noire).
+    /// Élément choisi (onglet) : liseré irisé allumé.
     var active = false
-    /// Liseré discret au repos : seulement pour les grandes surfaces (cartes, panneaux),
-    /// pas pour les petits boutons, qui ne s'allument que lorsqu'ils sont actifs.
-    var rim = false
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -151,7 +151,7 @@ struct GlassCard: ViewModifier {
                 content.background(shape.fill(tint.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(.quaternary)))
             }
         }
-        .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : rim ? Nacre.soft : 0))
+        .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : 0))
     }
 }
 

@@ -423,7 +423,7 @@ private struct DistractionShieldView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 76, height: 76)
-                .modifier(GlassCard(cornerRadius: 38, tint: brandColor.opacity(0.8), rim: true))
+                .modifier(GlassCard(cornerRadius: 38, tint: brandColor.opacity(0.8)))
             VStack(spacing: 8) {
                 Text("Vous êtes en session de concentration")
                     .font(.system(size: 26, weight: .bold))
@@ -463,7 +463,7 @@ private struct BreakScreenView: View {
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 72, height: 72)
-                .modifier(GlassCard(cornerRadius: 36, tint: Color.teal.opacity(0.7), rim: true))
+                .modifier(GlassCard(cornerRadius: 36, tint: Color.teal.opacity(0.7)))
             Text("Pause")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.secondary)

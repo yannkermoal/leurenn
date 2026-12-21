@@ -249,13 +249,14 @@ private struct SettingsSidebar: View {
                                 .padding(.horizontal, 6)
                                 .frame(height: 38)
                                 .contentShape(Capsule())
-                                .nacreSelection(model.pane == pane, in: Capsule())
-                                .nacreHover(Capsule(), fill: model.pane != pane)
+                                .nacreSelection(model.pane == pane)
+                                .nacreHover(Capsule(), enabled: model.pane != pane)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+                .nacreChoice(model.pane.flatMap { SettingsPane.allCases.firstIndex(of: $0) } ?? 0)
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.never)
@@ -388,7 +389,7 @@ private struct SettingsCard<Content: View>: View {
     }
 }
 
-/// Interrupteur en capsule : violet de l'app et liseré irisé quand il est activé.
+/// Interrupteur en capsule : violet de l'app quand il est activé.
 private struct NacreSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
@@ -400,7 +401,6 @@ private struct NacreSwitchStyle: ToggleStyle {
                     Circle().fill(Color.white).shadow(color: .black.opacity(0.3), radius: 2, y: 1).padding(2.5)
                 }
                 .frame(width: 40, height: 24)
-                .overlay(IridescentRim(shape: Capsule(), strength: configuration.isOn ? 0.7 : 0))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -452,7 +452,6 @@ private struct SettingsDetail: View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         return HStack(spacing: 16) {
             PaneIcon(pane: pane, size: 54)
-                .overlay(IridescentRim(shape: Circle(), strength: Nacre.full))
                 .shadow(color: pane.color.opacity(0.5), radius: 14)
             VStack(alignment: .leading, spacing: 4) {
                 Text(pane.title).font(Nacre.display(26))
@@ -464,7 +463,7 @@ private struct SettingsDetail: View {
         .padding(20)
         .background(shape.fill(LinearGradient(colors: [pane.color.opacity(0.22), pane.color.opacity(0.04)],
                                               startPoint: .topLeading, endPoint: .bottomTrailing)))
-        .overlay(IridescentRim(shape: shape, strength: Nacre.soft))
+        .overlay(shape.inset(by: 0.5).stroke(Color.white.opacity(Nacre.edge), lineWidth: 1))
     }
 
     @ViewBuilder private var content: some View {
@@ -517,7 +516,7 @@ private struct SettingsDetail: View {
         } header: {
             Text("Apparence")
         } footer: {
-            Text("Style Nacre noire : verre fumé, pièces arrondies et liseré irisé. L'irisation règle l'éclat des contours ; l'élément actif reste toujours plus lumineux.")
+            Text("Style Nacre noire : verre fumé et pièces arrondies. Le filet irisé entoure ce qui est choisi ou en cours ; l'irisation règle son éclat.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
         Section("Raccourcis") {
@@ -528,7 +527,7 @@ private struct SettingsDetail: View {
                     HStack {
                         Text(shortcut.title)
                         Spacer()
-                        KeyCap(text: shortcut.keys, strong: true)
+                        KeyCap(text: shortcut.keys)
                     }
                 }
             }
@@ -1253,7 +1252,7 @@ private struct ShortcutLine: View {
         HStack {
             Text(text)
             Spacer()
-            KeyCap(text: keys, strong: true)
+            KeyCap(text: keys)
         }
     }
 }
@@ -1399,10 +1398,16 @@ struct KeyRecorder: View {
                 if let new { value = new.string } else if allowEmpty { value = "" }
             }
         } label: {
-            Text(state.recording ? String(localized: "Tapez le raccourci…") : combo?.display ?? emptyTitle)
-                .font(.system(size: 12, weight: .medium).monospaced())
-                .foregroundStyle(state.recording ? brandColor : combo == nil ? Color.secondary : Color.primary)
-                .frame(minWidth: 150)
+            Group {
+                if let combo, !state.recording {
+                    KeyCap(text: combo.display)
+                } else {
+                    Text(state.recording ? String(localized: "Tapez le raccourci…") : emptyTitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(state.recording ? Nacre.glow : Color.secondary)
+                }
+            }
+            .frame(minWidth: 150, minHeight: 20)
         }
         .onDisappear { state.stop() }
     }
@@ -1458,7 +1463,7 @@ struct ShortcutsEditor: View {
             }
             LabeledContent("Dictée") {
                 HStack(spacing: 10) {
-                    KeyCap(text: DictationShortcut.current.title, strong: true)
+                    KeyCap(text: DictationShortcut.current.title)
                     Button("Changer…") { model.pane = .dictation }
                 }
             }
@@ -1631,7 +1636,6 @@ private struct LibrariesSettings: View {
                             Text(kind.title).font(.system(size: 12, weight: .semibold))
                                 .padding(.horizontal, 10).frame(height: 26)
                                 .background(Capsule().fill(on ? brandColor.opacity(0.55) : Color.white.opacity(0.08)))
-                                .overlay(IridescentRim(shape: Capsule(), strength: on ? 0.5 : 0))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1719,7 +1723,7 @@ private struct LibraryRow: View {
                 Text(LibraryStatus.text(library, progress)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            KeyCap(text: library.keyword, strong: true)
+            WordTag(text: library.keyword)
             Toggle("", isOn: Binding(get: { library.enabled },
                                      set: { on in store.update(library.id) { $0.enabled = on }; if on { store.index(library.id) } }))
                 .labelsHidden()

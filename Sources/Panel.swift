@@ -347,8 +347,7 @@ private struct RoundToggle: View {
                     .frame(width: 50, height: 50)
                     .foregroundStyle(isOn ? Color.white : Color.primary)
                     .contentShape(Circle())
-                    .modifier(GlassCard(cornerRadius: 25, tint: isOn ? brandColor.opacity(0.6) : nil, interactive: true,
-                                        active: isOn))
+                    .modifier(GlassCard(cornerRadius: 25, tint: isOn ? brandColor.opacity(0.6) : nil, interactive: true))
                 Text(title).font(.system(size: 11, weight: .medium))
                     .foregroundStyle(isOn ? Color.primary : Color.secondary)
             }
@@ -375,24 +374,23 @@ private struct ToolRow<Accessory: View>: View {
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 4) {
             Button(action: action) {
-                HStack(spacing: 11) {
+                HStack(spacing: 10) {
                     GlassIcon(symbol: icon, color: color, size: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title).font(monospaced ? .system(size: 13, weight: .semibold).monospacedDigit()
                                                     : .system(size: 13, weight: .semibold))
                         Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             accessory
             if !shortcut.isEmpty {
-                ShortcutChip(shortcut)
-                    .foregroundStyle(.secondary)
+                KeyCap(text: shortcut)
             }
         }
         .padding(.horizontal, 8)
@@ -401,12 +399,6 @@ private struct ToolRow<Accessory: View>: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(active ? color.opacity(model.hovered == id ? 0.3 : 0.22)
                              : Color.primary.opacity(model.hovered == id ? 0.08 : 0)))
-        .overlay {
-            if model.hovered == id {
-                IridescentRim(shape: RoundedRectangle(cornerRadius: 12, style: .continuous), strength: Nacre.full)
-                    .transition(.opacity)
-            }
-        }
         .onHover { inside in
             if inside { model.hovered = id } else if model.hovered == id { model.hovered = nil }
         }
@@ -439,23 +431,6 @@ private struct AppBadge: View {
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
             .frame(width: 34, height: 34)
             .overlay(Image(systemName: "cursorarrow.rays").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white))
-    }
-}
-
-private struct ShortcutChip: View {
-    let text: String
-    var onAccent = false
-    init(_ text: String, onAccent: Bool = false) {
-        self.text = text
-        self.onAccent = onAccent
-    }
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(onAccent ? Color.white.opacity(0.22) : Color.primary.opacity(0.08)))
     }
 }
 

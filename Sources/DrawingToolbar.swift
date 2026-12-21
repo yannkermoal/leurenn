@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 private final class ToolbarButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -112,7 +113,7 @@ final class DrawingToolbar: NSView {
         done.widthAnchor.constraint(equalToConstant: mode == .screen ? 76 : 40).isActive = true
         done.toolTip = mode == .screen ? String(localized: "Quitter le mode dessin (Échap)") : String(localized: "Terminer l'annotation et copier (↩)")
         topRow.addArrangedSubview(capsule([done], tint: brandNSColor.withAlphaComponent(0.7),
-                                          fill: brandNSColor.withAlphaComponent(0.4), rim: Nacre.full))
+                                          fill: brandNSColor.withAlphaComponent(0.4)))
 
         // Capsule des formes (sous les outils)
         var shapes: [NSView] = Tool.shapes.map(toolButton)
@@ -127,8 +128,8 @@ final class DrawingToolbar: NSView {
 
     /// Une capsule de verre contenant une rangée de boutons.
     private func capsule(_ views: [NSView], tint: NSColor? = Nacre.smoke,
-                         fill: NSColor? = Nacre.smokeFill, rim: Double = Nacre.soft) -> NSView {
-        let glass = GlassView(tint: tint, fill: fill, capsule: true, rim: rim)
+                         fill: NSColor? = Nacre.smokeFill) -> NSView {
+        let glass = GlassView(tint: tint, fill: fill, capsule: true)
         let stack = NSStackView(views: views)
         stack.orientation = .horizontal
         stack.alignment = .centerY
@@ -229,7 +230,7 @@ final class DrawingToolbar: NSView {
         b.layer?.cornerCurve = .continuous
         b.widthAnchor.constraint(equalToConstant: width).isActive = true
         b.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
-        let rim = IridescentRimView(strength: 0, capsule: true)
+        let rim = IridescentRimView { Capsule().inset(by: $1).path(in: $0).cgPath }
         rim.lightsOnHover = true
         rim.translatesAutoresizingMaskIntoConstraints = false
         b.addSubview(rim)
@@ -242,7 +243,7 @@ final class DrawingToolbar: NSView {
         return b
     }
 
-    /// Élément actif du style Nacre noire : fond clair et liseré irisé allumé.
+    /// Outil choisi : fond clair et liseré irisé.
     private static func mark(_ button: NSButton, _ selected: Bool) {
         button.layer?.backgroundColor = selected ? selectedBackground : nil
         for case let rim as IridescentRimView in button.subviews { rim.strength = selected ? Nacre.full : 0 }

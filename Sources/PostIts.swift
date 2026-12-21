@@ -715,8 +715,7 @@ struct PostItView: View {
             if !note.collapsed { editor }
         }
         // Style Nacre noire : verre fumé teinté de la couleur du post-it. Le voile coloré garde
-        // la couleur reconnaissable même quand la fenêtre n'est pas active. Épinglé au premier
-        // plan, le liseré irisé s'allume.
+        // la couleur reconnaissable même quand la fenêtre n'est pas active.
         // Une bande de couleur franche en haut garde chaque post-it reconnaissable d'un coup d'œil.
         .overlay(alignment: .top) {
             if !note.collapsed {
@@ -728,7 +727,7 @@ struct PostItView: View {
         .background(shape.fill(LinearGradient(colors: [note.color.opacity(0.52), note.color.opacity(0.30)],
                                               startPoint: .top, endPoint: .bottom)))
         .background(shape.fill(Nacre.smokeFillColor))
-        .modifier(GlassCard(cornerRadius: radius, tint: note.color.opacity(0.35), active: note.pinned, rim: true))
+        .modifier(GlassCard(cornerRadius: radius, tint: note.color.opacity(0.35)))
         .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [Color.white.opacity(0.22), .clear],
                                                             startPoint: .top, endPoint: .center), lineWidth: 1)
             .allowsHitTesting(false))

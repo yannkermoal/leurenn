@@ -431,7 +431,7 @@ struct TerminalBrowser: View {
 
     private func hint(_ key: String, _ text: String) -> some View {
         HStack(spacing: 10) {
-            KeyCap(text: key, strong: true).frame(minWidth: 44, alignment: .leading)
+            KeyCap(text: key).frame(minWidth: 44, alignment: .leading)
             Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary)
         }
     }

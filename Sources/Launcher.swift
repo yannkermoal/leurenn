@@ -1826,6 +1826,7 @@ struct LauncherView: View {
                         }
                     }
                 }
+                .nacreChoice(model.selection)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
             }
@@ -1845,7 +1846,7 @@ struct LauncherView: View {
             Spacer()
             ForEach(hints, id: \.0) { title, key in
                 HStack(spacing: 6) {
-                    KeyCap(text: key, strong: true)
+                    KeyCap(text: key)
                     Text(title).foregroundStyle(.secondary)
                 }
             }
@@ -1976,14 +1977,13 @@ private struct LauncherRow: View {
                 Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            if let accessory = item.accessory { KeyCap(text: accessory, strong: selected) }
-            Text(item.kindLabel).font(.system(size: 11.5)).foregroundStyle(.tertiary)
-            if let shortcut { Text(shortcut).font(Nacre.keys(10.5)).foregroundStyle(.tertiary).frame(width: 26) }
+            Text(item.kindLabel).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            // Un seul raccourci par ligne : le sien, sinon ⌘1 à ⌘9 (qui marchent aussi pour les autres).
+            if let keys = item.accessory ?? shortcut { KeyCap(text: keys) }
         }
         .padding(.leading, 8).padding(.trailing, 14)
         .frame(height: 46)
-        .nacreSelection(selected, in: Capsule())
-        .nacreHover(Capsule(), fill: !selected)
+        .nacreSelection(selected)
     }
 }
 
@@ -2010,7 +2010,7 @@ private struct CalculationCard: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(selected ? 0 : 0.05)))
-        .nacreSelection(selected, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .nacreSelection(selected, radius: 24)
     }
 }
 
@@ -2036,6 +2036,7 @@ private struct ClipboardBrowser: View {
                                 .onTapGesture { model.selection = index }
                         }
                     }
+                    .nacreChoice(model.selection)
                     .padding(10)
                 }
                 .onChange(of: model.selection) { value in
@@ -2081,8 +2082,8 @@ private struct ClipRow: View {
         }
         .padding(.horizontal, 11)
         .frame(height: 36)
-        .nacreSelection(selected, in: Capsule())
-        .nacreHover(Capsule(), fill: !selected)
+        .nacreSelection(selected)
+        .nacreHover(Capsule(), enabled: !selected)
     }
 }
 
@@ -2282,14 +2283,14 @@ struct LauncherActionsMenu: View {
                         else if i < 9 { KeyCap(text: "⌘\(i + 1)") }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(i == model.actionIndex ? Nacre.cyan.opacity(0.28) : .clear))
                     .contentShape(Rectangle())
+                    .nacreSelection(i == model.actionIndex, radius: 12)
                 }
                 .buttonStyle(.plain)
                 .onHover { if $0 { model.actionIndex = i } }
             }
         }
+        .nacreChoice(model.actionIndex)
         .padding(6)
         .frame(width: 360)
         // Fond sombre sous le verre : la liste de résultats derrière ne doit pas se lire à travers le menu.
