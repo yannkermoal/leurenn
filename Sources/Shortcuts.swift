@@ -10,9 +10,8 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
-                             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-                             backing: .buffered, defer: false)
+            let w = FrontPanel(contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
+                               styleMask: [.titled, .closable, .resizable, .fullSizeContentView])
             w.title = String(localized: "Raccourcis de Touch Present")
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
@@ -115,7 +114,7 @@ struct ShortcutGroup: Identifiable {
                 ("⌃C", String(localized: "Arrêter la commande")),
                 ("⌘K", String(localized: "Effacer la sortie")),
                 ("⌫", String(localized: "Revenir au lanceur (ligne vide)")),
-            ], note: String(localized: "Le dossier courant (cd) et l'historique sont gardés. vim, top, ssh, sudo… s'ouvrent dans l'app Terminal.")),
+            ], note: String(localized: "Le dossier courant (cd) et l'historique sont gardés. ssh, sudo, python… restent dans le lanceur ; seuls vim, top, tmux… s'ouvrent dans l'app Terminal.")),
             ShortcutGroup(title: String(localized: "Presse-papiers"), icon: "doc.on.clipboard", color: .orange, rows: [
                 ("↩", String(localized: "Coller")),
                 ("⌘↩", String(localized: "Copier")),

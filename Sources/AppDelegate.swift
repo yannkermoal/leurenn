@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// En fermant le panneau, on rend la main à l'app où l'on travaillait.
     func popoverDidClose(_ notification: Notification) {
-        guard !overlays.isDrawing, NSApp.isActive, NSApp.modalWindow == nil,
+        guard !overlays.isDrawing, NSApp.isActive, NSApp.modalWindow == nil, !AppFront.holdsFront,
               let app = panelModel.frontApp, app.processIdentifier != ProcessInfo.processInfo.processIdentifier
         else { return }
         app.activate()

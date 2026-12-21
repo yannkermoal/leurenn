@@ -603,6 +603,7 @@
 "Exécuter" = "Run";
 "Exécuter dans zsh" = "Run in zsh";
 "Exécuter la commande" = "Run the command";
+"Exécuter la commande, ou répondre au programme en cours" = "Run the command, or answer the running program";
 "Exécuter « %@ » dans le terminal" = "Run “%@” in the terminal";
 "Facturable" = "Billable";
 "Facturable : %@" = "Billable: %@";
@@ -627,6 +628,8 @@
 "Fichiers trouvés" = "Files found";
 "Fin" = "End";
 "Fin de la pause" = "Break over";
+"Fin de saisie" = "End of input";
+"Fin de saisie : ferme une session ssh, python…" = "End of input: closes an ssh session, python…";
 "Flouter" = "Blur";
 "Flouter une zone" = "Blur an area";
 "Flèche" = "Arrow";
@@ -700,6 +703,8 @@
 "Installez Claude Code, Codex ou Gemini CLI : la commande doit marcher dans le Terminal." = "Install Claude Code, Codex, or Gemini CLI: the command must work in Terminal.";
 "Installez whisper.cpp : brew install whisper-cpp" = "Install whisper.cpp: brew install whisper-cpp";
 "Intercepter les distractions pendant une session" = "Block distractions during a session";
+"Interrompre" = "Interrupt";
+"Interrompre le programme en cours (deux fois : arrêt forcé)" = "Interrupt the running program (twice: force stop)";
 "Interruption tolérée" = "Allowed interruption";
 "Introuvable" = "Not found";
 "Invisible au partage d'écran" = "Hidden from screen sharing";
@@ -766,6 +771,8 @@
 "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par l'API d'Anthropic : Claude explique ce qu'il voit, ou anticipe les questions du public à partir de vos notes. Facturé sur votre compte de la Console Claude. Toujours une API en ligne, jamais le modèle local." = "The launcher’s Capture button and the teleprompter’s question preparation go through the Anthropic API: Claude explains what it sees, or anticipates the audience’s questions from your notes. Billed to your Claude Console account. Always an online API, never the local model.";
 "Le comportement des dessins sur l'écran." = "How drawings on the screen behave.";
 "Le dock rentre dans le bord de l'écran et laisse une fine barre irisée. Poussez la souris contre la barre pour le faire revenir." = "The dock slides into the screen edge and leaves a thin iridescent bar. Push the pointer against the bar to bring it back.";
+"Le dock rentre dans le bord de l'écran et laisse une fine barre irisée. Poussez la souris contre le bord droit de l'écran, à la hauteur du dock, pour le faire revenir." = "The dock slides into the screen edge and leaves a thin iridescent bar. Push the pointer against the right edge of the screen, level with the dock, to bring it back.";
+"Le dossier courant (cd) et l'historique sont gardés. ssh, sudo, python… restent dans le lanceur ; seuls vim, top, tmux… s'ouvrent dans l'app Terminal." = "The current folder (cd) and the history are kept. ssh, sudo, python… stay in the launcher; only vim, top, tmux… open in the Terminal app.";
 "Le dossier courant (cd) et l'historique sont gardés. vim, top, ssh, sudo… s'ouvrent dans l'app Terminal." = "The current folder (cd) and history are kept. vim, top, ssh, sudo… open in the Terminal app.";
 "Le raccourci se change dans Réglages › Dictée." = "Change the shortcut in Settings › Dictation.";
 "Le reranker ne répond pas à %@." = "The reranker isn’t responding at %@.";
@@ -868,6 +875,7 @@
 "Moniteurs" = "Displays";
 "Montrer les clics" = "Show clicks";
 "Montrer ⌘ + clic, ⇧ + clic…" = "Show ⌘ + click, ⇧ + click…";
+"Mot de passe (masqué), puis ↩" = "Password (hidden), then ↩";
 "Mot-clé" = "Keyword";
 "Mot-clé dans le lanceur" = "Launcher keyword";
 "Mots + sens (%@)" = "Keywords + meaning (%@)";
@@ -1118,6 +1126,7 @@
 "Réponse préparée pour : « %@ »" = "Answer prepared for: “%@”";
 "Réponse reprise par %@." = "Answer provided by %@ instead.";
 "Réponse vide : le modèle ne renvoie pas de vecteur." = "Empty response: the model doesn’t return a vector.";
+"Réponse à envoyer au programme…" = "Answer to send to the program…";
 "Réponses" = "Answers";
 "Réponses : mode %@" = "Answers: %@ mode";
 "Réponses : mode Expert (contradicteur, vérification, rapport)" = "Answers: Expert mode (devil’s advocate, verification, report)";
@@ -1445,6 +1454,7 @@
 "projecteur" = "spotlight";
 "rapide, le moins cher" = "fast, cheapest";
 "relit chaque affirmation avec le passage cité" = "rereads each claim with the cited passage";
+"ssh, sudo, python… restent ici : tapez vos réponses, puis ↩. Seuls les programmes plein écran (vim, top, tmux…) s'ouvrent dans l'app Terminal." = "ssh, sudo, python… stay here: type your answers, then ↩. Only full-screen programs (vim, top, tmux…) open in the Terminal app.";
 "sur %lld" = "out of %lld";
 "sur 100" = "out of 100";
 "sur la période" = "for the period";
@@ -1501,6 +1511,7 @@
 "… (début coupé)" = "… (beginning cut off)";
 "↩ : marquer comme répondue" = "↩: mark as answered";
 "⌃C pour arrêter" = "⌃C to stop";
+"⌃C pour interrompre" = "⌃C to interrupt";
 "⌃⌥ Espace" = "⌃⌥ Space";
 "⌃⌥G pour revenir comme avant." = "⌃⌥G to restore everything.";
 "⌃⌥M lance ou arrête l'enregistrement. Votre micro est noté « Moi », le son de l'ordinateur « Participants » (autorisation « Enregistrement de l'écran »). La transcription utilise le modèle de la dictée." = "⌃⌥M starts or stops recording. Your mic is labeled “Moi”, the computer’s sound “Participants” (requires the “Screen Recording” permission). Transcription uses the dictation model.";

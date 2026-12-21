@@ -158,7 +158,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⇥ ⇥ lance la première action.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
-  ⌃C arrête, ⌘↩ ouvre dans l'app Terminal (vim, top, ssh, sudo y vont directement). Depuis la recherche,
+  ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
   ⇥ ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
   variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
   protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
@@ -249,9 +249,9 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   des outils). Clic sur un minuteur : pause, +1 min, +5 min, arrêter.
 - Les **notifications** (appel détecté, mise à jour…) sortent de la goutte du haut au lieu de se poser
   sur vos post-it. Les post-it alignés ou aimantés au bord droit s'arrêtent avant le dock.
-- **Masquage automatique** (Réglages › Général) : le dock rentre dans le bord de l'écran et ne laisse qu'une fine
-  barre irisée animée. La souris contre la barre le fait revenir ; il repart quand elle le quitte, et sort de
-  lui-même pour une notification.
+- **Masquage automatique** (activé par défaut ; Réglages › Général) : le dock rentre dans le bord de l'écran et ne
+  laisse qu'une fine barre irisée animée. Poussez la souris contre le bord droit, à la hauteur du dock : il
+  revient. Il repart quand elle le quitte, et sort de lui-même pour une notification.
 
 ### Réglages et mises à jour
 - **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et interrupteurs

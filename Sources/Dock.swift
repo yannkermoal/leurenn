@@ -17,6 +17,8 @@ final class DockController {
     static let bubble: CGFloat = 36
     static let edgeMargin: CGFloat = 10
     var reservedWidth: CGFloat { Settings.shared.dockEnabled ? Self.railWidth + Self.edgeMargin + 8 : 0 }
+    /// Cadre du panneau à l'écran (nil s'il n'est pas affiché) : sert au masquage automatique.
+    var panelFrame: NSRect? { panel?.isVisible == true ? panel?.frame : nil }
 
     func start() {
         let names: [Notification.Name] = [.settingsChanged, .drawingStateChanged, .dictationChanged, .focusChanged,
@@ -53,6 +55,7 @@ final class DockController {
         } else {
             panel?.orderOut(nil)
         }
+        DockAutoHide.shared.sync()
         model.objectWillChange.send()
     }
 

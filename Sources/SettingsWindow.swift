@@ -148,9 +148,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(_ pane: SettingsPane? = nil) {
         if let pane { model.pane = pane }
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
-                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                             backing: .buffered, defer: false)
+            let w = FrontPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
+                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
             w.title = String(localized: "Réglages de Touch Present")
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
@@ -500,7 +499,7 @@ private struct SettingsDetail: View {
             Toggle("Masquer le dock automatiquement", isOn: bind(\.dockAutoHide))
                 .disabled(!Settings.shared.dockEnabled)
             if Settings.shared.dockEnabled && Settings.shared.dockAutoHide {
-                Text("Le dock rentre dans le bord de l'écran et laisse une fine barre irisée. Poussez la souris contre la barre pour le faire revenir.")
+                Text("Le dock rentre dans le bord de l'écran et laisse une fine barre irisée. Poussez la souris contre le bord droit de l'écran, à la hauteur du dock, pour le faire revenir.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         } header: {

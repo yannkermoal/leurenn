@@ -1170,7 +1170,9 @@ final class LauncherPanel: NSPanel {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 780, height: 540),
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         isFloatingPanel = true
-        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        // Au-dessus de tout ce que l'app affiche (prompteur, diaporama, sous-titres) et de la barre des menus :
+        // le lanceur est appelé par l'utilisateur, il doit toujours apparaître devant.
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
@@ -1262,7 +1264,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
                                          y: visible.maxY - size.height - visible.height * 0.16))
         }
         panel.alphaValue = 0
-        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
+        panel.makeKey()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.12
             panel.animator().alphaValue = 1
@@ -1378,6 +1381,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 return true
             case 8 where flags == .control:
                 shell.stop(); return true
+            case 2 where flags == .control && shell.isRunning:
+                shell.sendEndOfInput(); return true
             case 40 where flags == .command:
                 shell.clear(); return true
             case 51 where model.query.isEmpty && flags.isEmpty:
@@ -1477,7 +1482,7 @@ struct LauncherView: View {
             } else {
                 Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
             }
-            LauncherField(model: model,
+            LauncherInput(model: model,
                           placeholder: model.mode == .clipboard ? String(localized: "Rechercher dans le presse-papiers…")
                                      : model.mode == .terminal ? String(localized: "Commande à exécuter…")
                                      : model.mode == .library ? String(localized: "Votre question, un mot, une notion…")
@@ -1688,7 +1693,8 @@ struct LauncherView: View {
             return model.flat.isEmpty ? [(String(localized: "Revenir"), "⌫")] : [(String(localized: "Quitter"), "↩"), (String(localized: "Forcer l'arrêt"), "⌘↩"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .terminal {
-            return ShellSession.shared.isRunning ? [(String(localized: "Arrêter"), "⌃C")]
+            return ShellSession.shared.isRunning
+                ? [(String(localized: "Envoyer"), "↩"), (String(localized: "Interrompre"), "⌃C"), (String(localized: "Fin de saisie"), "⌃D")]
                 : [(String(localized: "Exécuter"), "↩"), (String(localized: "Dans Terminal"), "⌘↩"), (String(localized: "Historique"), "↑"), (String(localized: "Effacer"), "⌘K")]
         }
         let flat = model.flat
@@ -1914,15 +1920,40 @@ private struct ClipPreview: View {
     }
 }
 
+/// Le champ du lanceur. Dans le terminal, il suit le programme en cours : réponse à lui envoyer,
+/// ou mot de passe, alors saisi dans un champ masqué.
+private struct LauncherInput: View {
+    @ObservedObject var model: LauncherModel
+    @ObservedObject private var shell = ShellSession.shared
+    let placeholder: String
+
+    var body: some View {
+        let running = model.mode == .terminal && shell.isRunning
+        let secret = running && shell.awaitsSecret
+        LauncherField(model: model,
+                      placeholder: secret ? String(localized: "Mot de passe (masqué), puis ↩")
+                                 : running ? String(localized: "Réponse à envoyer au programme…")
+                                 : placeholder,
+                      secret: secret)
+            .id(secret)
+    }
+}
+
 /// Champ de recherche AppKit : focus fiable dans un panneau qui n'active pas l'app.
 private struct LauncherField: NSViewRepresentable {
     @ObservedObject var model: LauncherModel
     let placeholder: String
+    var secret = false
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField()
+        let field: NSTextField = secret ? NSSecureTextField() : NSTextField()
+        // Le champ est remplacé quand un mot de passe est demandé : il reprend le clavier aussitôt.
+        DispatchQueue.main.async { [weak field] in
+            guard let field, let window = field.window, window.isVisible else { return }
+            window.makeFirstResponder(field)
+        }
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none

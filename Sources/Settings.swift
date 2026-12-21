@@ -99,7 +99,7 @@ final class Settings {
             "launcherCurrency": true,
             "glassIridescence": 1.0,
             "dockEnabled": true,
-            "dockAutoHide": false,
+            "dockAutoHide": true,
             "clipboardHistory": true,
             "clipboardDays": 30,
             "clipboardMax": 300,

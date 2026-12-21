@@ -540,9 +540,8 @@ final class DocumentViewer: NSObject, NSWindowDelegate {
 
     func show(url: URL, page: Int, terms: [String]) {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 940),
-                             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
-                             backing: .buffered, defer: false)
+            let w = FrontPanel(contentRect: NSRect(x: 0, y: 0, width: 820, height: 940),
+                               styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView])
             w.appearance = NSAppearance(named: .darkAqua)
             w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
