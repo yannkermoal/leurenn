@@ -571,8 +571,7 @@ final class DocumentViewer: NSObject, NSWindowDelegate {
             }
         }
         pdfView.highlightedSelections = marks.isEmpty ? nil : marks
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
-        window?.makeKeyAndOrderFront(nil)
+        AppFront.show(window)
     }
 }
 

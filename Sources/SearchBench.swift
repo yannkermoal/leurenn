@@ -111,7 +111,7 @@ enum SearchBench {
         panel.title = "Questions pour mesurer la recherche"
         panel.message = "Un fichier texte : une question par ligne, puis « | » et le nom du fichier qui y répond (#page facultatif)."
         panel.allowedContentTypes = [.plainText, .commaSeparatedText, .tabSeparatedText]
-        NSApp.activate(ignoringOtherApps: true)
+        AppFront.activate()
         guard panel.runModal() == .OK, let url = panel.url,
               let text = try? String(contentsOf: url, encoding: .utf8) else { return }
         let cases = parse(text)

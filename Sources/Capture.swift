@@ -2,7 +2,7 @@ import AppKit
 
 /// Explique comment donner l'autorisation « Enregistrement de l'écran » (loupe et capture).
 func showScreenRecordingAlert() {
-    if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+    AppFront.activate()
     let alert = NSAlert()
     alert.messageText = "Autorisation « Enregistrement de l'écran » nécessaire"
     alert.informativeText = """

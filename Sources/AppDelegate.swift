@@ -61,7 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
 
         keyMonitor.onKey = { OverlayManager.shared.showKey($0) }
-        keyMonitor.ignore = { DictationShortcut.current.matches($0) }
+        // Le raccourci de la dictée, et ⇥ pendant la dictée (choix du traitement), ne s'affichent pas.
+        keyMonitor.ignore = { DictationShortcut.current.matches($0) || (DictationController.shared.isActive && $0.keyCode == 48) }
         keyMonitor.onStateChange = { [weak self] in
             self?.updateIcon()
             self?.panelModel.refresh()
@@ -303,6 +304,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func showHelp() { ShortcutsWindowController.shared.show() }
 
     private func activate() {
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+        AppFront.activate()
     }
 }

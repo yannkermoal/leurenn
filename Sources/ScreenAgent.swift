@@ -48,7 +48,7 @@ enum ScreenAgent {
         panel.prompt = "Choisir"
         panel.message = "Dossier du projet où chercher l'erreur"
         if let current = projectFolder { panel.directoryURL = URL(fileURLWithPath: current) }
-        NSApp.activate(ignoringOtherApps: true)
+        AppFront.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         projectFolder = url.path
         return url.path

@@ -89,6 +89,59 @@ enum DictationHistory {
     }
 }
 
+// MARK: - Traitement du texte dicté (⇥)
+
+/// Ce que l'on fait du texte dicté : ⇥ pendant la dictée passe au suivant (⇧⇥ revient en arrière).
+enum DictationTreatment: String, CaseIterable {
+    case paste, correct, email, bullets, english, postIt, launcher
+
+    var title: String {
+        switch self {
+        case .paste: return "Coller tel quel"
+        case .correct: return "Corriger puis coller"
+        case .email: return "En e-mail"
+        case .bullets: return "En liste à puces"
+        case .english: return "Traduire en anglais"
+        case .postIt: return "Nouveau post-it"
+        case .launcher: return "Dans le lanceur"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .paste: return "doc.on.clipboard"
+        case .correct: return "checkmark.seal"
+        case .email: return "envelope"
+        case .bullets: return "list.bullet"
+        case .english: return "character.bubble"
+        case .postIt: return "note.text"
+        case .launcher: return "magnifyingglass"
+        }
+    }
+
+    /// Consigne pour l'IA, ou nil si le texte n'a pas besoin d'elle.
+    var instruction: String? {
+        let rules = " Réponds uniquement avec le texte final, sans introduction, sans guillemets ni commentaire."
+        switch self {
+        case .correct:
+            return "Corrige l'orthographe, la grammaire et la ponctuation de ce texte dicté. Retire les hésitations (euh, ben…) et les répétitions, sans changer le sens ni le ton. Garde la langue d'origine." + rules
+        case .email:
+            return "Transforme ce texte dicté en un e-mail clair et poli : formule d'appel, paragraphes courts, formule de politesse. Garde la langue d'origine et n'invente aucun fait." + rules
+        case .bullets:
+            return "Transforme ce texte dicté en liste à puces concise (« - » en début de ligne), une idée par puce. Garde la langue d'origine et n'invente rien." + rules
+        case .english:
+            return "Traduis ce texte dicté en anglais naturel, en corrigeant les hésitations et les répétitions." + rules
+        default:
+            return nil
+        }
+    }
+
+    /// Les traitements possibles : ceux qui passent par l'IA seulement si une IA est réglée.
+    static var available: [DictationTreatment] {
+        allCases.filter { $0.instruction == nil || ClaudeConfig.enabled }
+    }
+}
+
 // MARK: - Dictée
 
 /// Maintenir le raccourci pour parler, relâcher pour coller le texte là où l'on écrit.
@@ -103,6 +156,11 @@ final class DictationController: ObservableObject {
     @Published private(set) var locked = false
     @Published private(set) var history: [DictationEntry] = DictationHistory.load()
     @Published var message: String?
+    /// Traitement choisi avec ⇥ pendant la dictée, et s'il faut l'afficher sous l'orbe.
+    @Published private(set) var treatment: DictationTreatment = .paste
+    @Published private(set) var treatmentShown = false
+    @Published private(set) var stage: String?
+    private var tabIDs: [UInt32] = []
 
     private let recorder = MicRecorder()
     private var pressedAt: Date?
@@ -205,7 +263,8 @@ final class DictationController: ObservableObject {
         guard let code = shortcut.modifierKeyCode else { return }
         if type == .keyDown {
             // La touche sert de modificateur (⌥ + lettre…) : ce n'est pas une dictée.
-            if modifierDown, phase == .recording, !locked, (pressedAt.map { Date().timeIntervalSince($0) } ?? 9) < 1 {
+            if modifierDown, phase == .recording, !locked, event.getIntegerValueField(.keyboardEventKeycode) != 48,
+               (pressedAt.map { Date().timeIntervalSince($0) } ?? 9) < 1 {
                 DispatchQueue.main.async { self.cancel() }
             }
             return
@@ -265,6 +324,10 @@ final class DictationController: ObservableObject {
         locked = false
         phase = .recording
         level = 0
+        treatment = .paste
+        treatmentShown = false
+        stage = nil
+        registerTab()
         showOrb()
         changed()
         Task { @MainActor in
@@ -286,10 +349,38 @@ final class DictationController: ObservableObject {
         }
     }
 
+    /// ⇥ (avec ou sans ⌥, ⌃⌥, ⇧) pendant la dictée : choisir ce que l'on fait du texte.
+    private func registerTab() {
+        releaseTab()
+        let base = [0, optionKey, optionKey | controlKey]
+        for mods in base {
+            if let id = HotKeyCenter.shared.register(keyCode: kVK_Tab, modifiers: UInt32(mods),
+                                                     onPress: { [weak self] in self?.nextTreatment(1) }) { tabIDs.append(id) }
+            if let id = HotKeyCenter.shared.register(keyCode: kVK_Tab, modifiers: UInt32(mods | shiftKey),
+                                                     onPress: { [weak self] in self?.nextTreatment(-1) }) { tabIDs.append(id) }
+        }
+    }
+
+    private func releaseTab() {
+        tabIDs.forEach { HotKeyCenter.shared.unregister($0) }
+        tabIDs = []
+    }
+
+    func nextTreatment(_ step: Int) {
+        guard phase != .idle, stage == nil else { return }
+        let list = DictationTreatment.available
+        let i = list.firstIndex(of: treatment) ?? 0
+        // Le premier ⇥ montre le choix actuel puis passe au suivant : on voit tout de suite que ça marche.
+        treatment = list[(i + step + list.count) % list.count]
+        treatmentShown = true
+        playSound("Tink")
+    }
+
     /// Échap : on jette l'enregistrement.
     func cancel() {
         guard phase == .recording else { return }
         releaseEscape()
+        releaseTab()
         recorder.stop()
         if let url = recorder.url { try? FileManager.default.removeItem(at: url) }
         phase = .idle
@@ -304,6 +395,7 @@ final class DictationController: ObservableObject {
         let duration = recorder.stop()
         guard let url = recorder.url, duration > 0.35 else {
             if let url = recorder.url { try? FileManager.default.removeItem(at: url) }
+            releaseTab()
             phase = .idle
             locked = false
             hideOrb()
@@ -329,6 +421,29 @@ final class DictationController: ObservableObject {
     }
 
     private func deliver(_ text: String, duration: Double, model: TranscriptionModel) {
+        let chosen = treatment
+        if let instruction = chosen.instruction {
+            stage = chosen.title
+            Task { @MainActor in
+                var final = text
+                do {
+                    let answer = try await AnswerAI.complete(system: instruction, prompt: text, maxTokens: 2000)
+                    let cleaned = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !cleaned.isEmpty { final = cleaned }
+                } catch {
+                    Toast.show(icon: "exclamationmark.triangle", title: "\(chosen.title) : impossible",
+                               message: "Le texte dicté est collé tel quel. \(error.localizedDescription)", autoHide: 6)
+                }
+                self.stage = nil
+                self.output(final, as: .paste, duration: duration, model: model)
+            }
+            return
+        }
+        output(text, as: chosen, duration: duration, model: model)
+    }
+
+    private func output(_ text: String, as chosen: DictationTreatment, duration: Double, model: TranscriptionModel) {
+        releaseTab()
         let entry = DictationEntry(date: Date(), text: text, app: targetApp?.localizedName, duration: duration,
                                    model: model.title)
         history.insert(entry, at: 0)
@@ -337,6 +452,17 @@ final class DictationController: ObservableObject {
         phase = .idle
         hideOrb()
         changed()
+        switch chosen {
+        case .postIt:
+            PostItController.shared.addNote(text: text)
+            return
+        case .launcher:
+            LauncherController.shared.show()
+            LauncherController.shared.model.query = text
+            return
+        default:
+            break
+        }
         // On revient dans l'app où l'on dictait, puis on colle.
         if let app = targetApp, app != NSWorkspace.shared.frontmostApplication { app.activate() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
@@ -349,6 +475,8 @@ final class DictationController: ObservableObject {
 
     private func fail(_ why: String) {
         releaseEscape()
+        releaseTab()
+        stage = nil
         if phase == .recording { recorder.stop() }
         phase = .idle
         locked = false
@@ -530,7 +658,30 @@ struct OrbView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) {
+                if controller.treatmentShown || controller.stage != nil {
+                    HStack(spacing: 6) {
+                        if controller.stage != nil {
+                            Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold))
+                        } else {
+                            Image(systemName: controller.treatment.icon).font(.system(size: 10, weight: .semibold))
+                        }
+                        Text(controller.stage.map { "\($0)…" } ?? controller.treatment.title)
+                            .font(.system(size: 11, weight: .semibold))
+                        if controller.stage == nil {
+                            Text("⇥").font(.system(size: 10, weight: .bold)).opacity(0.6)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Capsule().fill(.black.opacity(0.62)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.6))
+                    .padding(.bottom, 4)
+                    .transition(.opacity)
+                }
+            }
             .animation(.easeOut(duration: 0.12), value: controller.level)
+            .animation(.easeOut(duration: 0.15), value: controller.treatment)
         }
     }
 }

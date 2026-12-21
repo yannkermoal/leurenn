@@ -379,6 +379,7 @@ final class LauncherModel: ObservableObject {
     @Published var query = "" {
         didSet {
             guard query != oldValue else { return }
+            actionsShown = false
             if answering { stopAnswer() }
             // « > » en tête : passer au terminal, avec ce qui suit comme commande.
             if mode == .search, query.hasPrefix(">") {
@@ -408,7 +409,10 @@ final class LauncherModel: ObservableObject {
     private var servers: [LocalServers.Server] = []
     private var processTimer: Timer?
     @Published var selection = 0
-    @Published private(set) var mode: Mode = .search
+    /// Menu des actions annexes (⇥) et action en surbrillance.
+    @Published var actionsShown = false
+    @Published var actionIndex = 0
+    @Published private(set) var mode: Mode = .search { didSet { actionsShown = false } }
     /// Bibliothèque choisie par son mot-clé (nil : toutes).
     @Published private(set) var libraryFilter: UUID?
     @Published private(set) var hits: [PassageHit] = []
@@ -627,7 +631,7 @@ final class LauncherModel: ObservableObject {
     }
 
     /// ⇥ : Claude rédige une réponse à partir des meilleurs passages, en les citant.
-    func askClaude() {
+    func askClaude(mode chosen: AnswerMode? = nil) {
         guard mode == .library, !query.trimmingCharacters(in: .whitespaces).isEmpty, !hits.isEmpty else { return }
         guard ClaudeConfig.ready else {
             close()
@@ -637,7 +641,7 @@ final class LauncherModel: ObservableObject {
         answering = true
         // La question part sans « depuis:… » : le filtre a déjà choisi les passages.
         let question = DateFilter.parse(query).text
-        let mode = DeepConfig.mode
+        let mode = chosen ?? DeepConfig.mode
         if mode == .simple {
             answer.ask(question, passages: Array(hits.prefix(ClaudeConfig.passageCount)))
         } else {
@@ -1012,6 +1016,144 @@ final class LauncherModel: ObservableObject {
         guard mode == .clipboard, clips.indices.contains(selection) else { return }
         ClipboardHistory.shared.delete(clips[selection])
     }
+
+    // MARK: Actions annexes (⇥)
+
+    /// Les actions possibles sur ce qui est sélectionné. La première est celle de ⇥ ⇥ (l'ancien ⇥ :
+    /// demander à l'IA dans une bibliothèque, exécuter dans le terminal depuis la recherche).
+    func actions() -> [LauncherAction] {
+        var list: [LauncherAction] = []
+        func add(_ id: String, _ title: String, _ icon: String, _ key: String? = nil, _ run: @escaping () -> Void) {
+            list.append(LauncherAction(id: id, title: title, icon: icon, key: key, run: run))
+        }
+        let text = query.trimmingCharacters(in: .whitespaces)
+        switch mode {
+        case .library:
+            if answering {
+                add("copy", "Copier la réponse", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+                if let url = answer.reportURL {
+                    add("report", "Ouvrir le rapport", "doc.richtext") { [weak self] in self?.close(); NSWorkspace.shared.open(url) }
+                }
+                if !answer.cited.isEmpty {
+                    add("source", "Ouvrir la 1re source", "doc.text.magnifyingglass", "↩") { [weak self] in self?.openSource(0) }
+                }
+                if ClaudeConfig.enabled, !hits.isEmpty {
+                    for m in AnswerMode.allCases where m != answer.mode {
+                        add("again-\(m.rawValue)", "Reposer la question en mode \(m.title)", "arrow.clockwise") { [weak self] in
+                            self?.stopAnswer(); self?.askClaude(mode: m)
+                        }
+                    }
+                }
+            } else if hits.indices.contains(selection) {
+                if ClaudeConfig.enabled {
+                    let current = DeepConfig.mode
+                    add("ask", "Demander à \(ClaudeConfig.providerTitle) · \(current.title)", "sparkles", "⇥") { [weak self] in self?.askClaude() }
+                    for m in AnswerMode.allCases where m != current {
+                        add("ask-\(m.rawValue)", "Demander en mode \(m.title)", "sparkles") { [weak self] in self?.askClaude(mode: m) }
+                    }
+                }
+                let hit = hits[selection]
+                add("open", hit.page > 0 ? "Ouvrir à la page \(hit.page)" : "Ouvrir", "doc.text", "↩") { [weak self] in self?.perform(.primary) }
+                add("finder", "Afficher dans le Finder", "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
+                add("copy", "Copier le passage", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+                add("path", "Copier le chemin du fichier", "link") { LauncherAction.copy(hit.path, title: "Chemin copié") }
+            }
+        case .clipboard:
+            guard clips.indices.contains(selection) else { break }
+            add("paste", "Coller", "doc.on.clipboard", "↩") { [weak self] in self?.perform(.primary) }
+            add("copy", "Copier", "doc.on.doc", "⌘↩") { [weak self] in self?.perform(.secondary) }
+            add("pin", clips[selection].pinned ? "Désépingler" : "Épingler", "pin", "⌘P") { [weak self] in self?.togglePin() }
+            add("delete", "Supprimer de l'historique", "trash", "⌘⌫") { [weak self] in self?.deleteSelectedClip() }
+        case .servers:
+            guard selectedServer() != nil else { break }
+            add("open", "Ouvrir dans le navigateur", "safari", "↩") { [weak self] in self?.perform(.primary) }
+            add("copy", "Copier l'adresse", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+            add("stop", "Arrêter le serveur", "stop.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
+        case .processes:
+            guard flat.indices.contains(selection) else { break }
+            add("quit", "Quitter", "xmark.circle", "↩") { [weak self] in self?.perform(.primary) }
+            add("force", "Forcer l'arrêt", "bolt.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
+        case .vision:
+            if answering { add("copy", "Copier la réponse", "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) } }
+        case .terminal, .monitor:
+            break
+        case .search:
+            if !text.isEmpty {
+                add("terminal", "Exécuter « \(text) » dans le terminal", "terminal", "⇥") { [weak self] in self?.runInTerminal(text) }
+            }
+            // La ligne « Exécuter dans le terminal » est déjà la première action.
+            if flat.indices.contains(selection), flat[selection].id != "terminal:run" {
+                let item = flat[selection]
+                if let calc = item.calculation {
+                    add("open", "Copier le résultat", "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
+                    if !calc.copy.isEmpty { add("paste", "Coller le résultat", "doc.on.clipboard", "⇧↩") { [weak self] in self?.perform(.alternate) } }
+                } else {
+                    add("open", item.kind == "Commande" ? "Lancer « \(item.title) »" : "Ouvrir « \(item.title) »", "arrow.up.forward.app", "↩") {
+                        [weak self] in self?.perform(.primary)
+                    }
+                }
+                if let path = item.path {
+                    add("finder", "Afficher dans le Finder", "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
+                    add("path", "Copier le chemin", "link") { LauncherAction.copy(path, title: "Chemin copié") }
+                    add("terminal-here", "Ouvrir un terminal ici", "apple.terminal") {
+                        [weak self] in self?.close(); LauncherAction.openTerminal(at: path)
+                    }
+                }
+            }
+            if !text.isEmpty, !LibraryStore.shared.enabled.isEmpty {
+                add("library", "Chercher « \(text) » dans les bibliothèques", "books.vertical") { [weak self] in
+                    self?.enterLibrary(nil, query: text)
+                }
+            }
+        }
+        return list
+    }
+
+    /// ⇥ : ouvre le menu des actions ; ⇥ une deuxième fois lance l'action en surbrillance.
+    func toggleActions() {
+        if actionsShown { runAction(); return }
+        guard !actions().isEmpty else { return }
+        actionIndex = 0
+        actionsShown = true
+    }
+
+    func moveAction(_ delta: Int) {
+        let count = actions().count
+        guard count > 0 else { return }
+        actionIndex = (actionIndex + delta + count) % count
+    }
+
+    func runAction(_ index: Int? = nil) {
+        let list = actions()
+        let i = index ?? actionIndex
+        actionsShown = false
+        guard list.indices.contains(i) else { return }
+        list[i].run()
+    }
+}
+
+/// Une action du menu ⇥.
+struct LauncherAction: Identifiable {
+    let id: String
+    let title: String
+    let icon: String
+    var key: String?
+    let run: () -> Void
+
+    static func copy(_ text: String, title: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        Toast.show(icon: "doc.on.doc", title: title, message: text, autoHide: 2.5)
+    }
+
+    /// Terminal dans le dossier (ou le dossier qui contient le fichier).
+    static func openTerminal(at path: String) {
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+        let folder = isDir.boolValue && !path.hasSuffix(".app") ? path : (path as NSString).deletingLastPathComponent
+        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+        NSWorkspace.shared.open([URL(fileURLWithPath: folder)], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+    }
 }
 
 // MARK: - Fenêtre
@@ -1172,10 +1314,22 @@ final class LauncherController: NSObject, NSWindowDelegate {
             SettingsWindowController.shared.show(.launcher)
             return true
         }
-        // ⇥ dans la recherche : exécuter la saisie dans le terminal, quelle qu'elle soit.
-        if model.mode == .search, Int(event.keyCode) == 48, flags.isEmpty {
-            let text = model.query.trimmingCharacters(in: .whitespaces)
-            if !text.isEmpty { model.runInTerminal(text); return true }
+        // Menu des actions annexes : ↑↓ pour choisir, ↩ ou ⇥ pour lancer, ⎋ pour fermer.
+        if model.actionsShown {
+            switch Int(event.keyCode) {
+            case 125: model.moveAction(1); return true
+            case 126: model.moveAction(-1); return true
+            case 36, 76, 48: model.runAction(); return true
+            case 53: model.actionsShown = false; return true
+            case let code where flags == .command && Self.digits[code] != nil:
+                model.runAction(Self.digits[code]!); return true
+            default: model.actionsShown = false
+            }
+        }
+        // ⇥ : les actions annexes de la sélection (sauf dans le terminal, où ⇥ reste au shell).
+        if Int(event.keyCode) == 48, flags.isEmpty, model.mode != .terminal, model.mode != .monitor {
+            model.toggleActions()
+            return true
         }
         if model.mode == .library {
             switch Int(event.keyCode) {
@@ -1183,8 +1337,6 @@ final class LauncherController: NSObject, NSWindowDelegate {
                 if model.answering { model.stopAnswer() }
                 else if !model.query.isEmpty { model.query = "" } else { model.leaveLibrary() }
                 return true
-            case 48 where flags.isEmpty && !model.answering:
-                model.askClaude(); return true
             case 51 where model.query.isEmpty && flags.isEmpty:
                 model.leaveLibrary(); return true
             case let code where flags == .command && Self.digits[code] != nil:
@@ -1289,6 +1441,14 @@ struct LauncherView: View {
                 footer
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if model.actionsShown {
+                LauncherActionsMenu(model: model)
+                    .padding(.trailing, 26).padding(.bottom, 66)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .bottomTrailing)))
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: model.actionsShown)
         .padding(10)
         // Fond quasi invisible, mais assez opaque pour que macOS ne laisse pas passer le clic :
         // un clic entre deux gouttes reste dans le lanceur au lieu de traverser vers l'app
@@ -1480,12 +1640,12 @@ struct LauncherView: View {
         }
         if model.mode == .library {
             if model.answering {
-                return [("Ouvrir la 1re source", "↩"), ("Copier la réponse", "⇧↩"), ("Source", "⌘1–9"), ("Revenir", "⎋")]
+                return [("Ouvrir la 1re source", "↩"), ("Source", "⌘1–9"), ("Actions", "⇥"), ("Revenir", "⎋")]
             }
             if model.hits.isEmpty { return [("Revenir", "⌫")] }
             let mode = DeepConfig.mode == .simple ? "" : " · \(DeepConfig.mode.title)"
-            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥")] : [])
-                + [("Ouvrir à la page", "↩"), ("Copier", "⇧↩"), ("Dans le Finder", "⌘↩")]
+            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥⇥")] : [])
+                + [("Ouvrir à la page", "↩"), ("Actions", "⇥")]
         }
         if model.mode == .vision {
             if model.answering { return [("Copier la réponse", "↩"), ("Nouvelle question", "⎋")] }
@@ -1511,7 +1671,7 @@ struct LauncherView: View {
         if item.calculation != nil { return [("Copier", "↩"), ("Coller", "⇧↩")] }
         var list = [(item.kind == "Application" ? "Ouvrir" : item.kind == "Commande" ? "Lancer" : "Ouvrir", "↩")]
         if item.path != nil { list.append(("Afficher dans le Finder", "⌘↩")) }
-        if item.id != "terminal:run", !model.query.trimmingCharacters(in: .whitespaces).isEmpty { list.append(("Terminal", "⇥")) }
+        list.append(("Actions", "⇥"))
         list.append(("Réglages", "⌘,"))
         return list
     }
@@ -1809,5 +1969,43 @@ private struct VisionBrowser: View {
             }
             .padding(18)
         }
+    }
+}
+
+
+/// Le menu des actions annexes (⇥), en bas à droite du lanceur.
+struct LauncherActionsMenu: View {
+    @ObservedObject var model: LauncherModel
+
+    var body: some View {
+        let actions = model.actions()
+        VStack(alignment: .leading, spacing: 2) {
+            Text("ACTIONS").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 2)
+            ForEach(Array(actions.enumerated()), id: \.element.id) { i, action in
+                Button { model.runAction(i) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: action.icon).font(.system(size: 12, weight: .medium))
+                            .frame(width: 18).foregroundStyle(i == model.actionIndex ? .white : .secondary)
+                        Text(action.title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 12)
+                        if let key = action.key { KeyCap(text: key) }
+                        else if i < 9 { KeyCap(text: "⌘\(i + 1)") }
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(i == model.actionIndex ? Nacre.cyan.opacity(0.28) : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { if $0 { model.actionIndex = i } }
+            }
+        }
+        .padding(6)
+        .frame(width: 360)
+        // Fond sombre sous le verre : la liste de résultats derrière ne doit pas se lire à travers le menu.
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.08).opacity(0.92)))
+        .nacreGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }
 }

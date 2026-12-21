@@ -32,7 +32,7 @@ final class MonitorPopover: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
         SystemMonitor.shared.start("popover", every: 1.5)
-        NSApp.activate(ignoringOtherApps: true)
+        AppFront.activate()
         popover.show(relativeTo: rect, of: view, preferredEdge: .minX)
         DockController.shared.model.monitorOpen = true
     }

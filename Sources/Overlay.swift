@@ -331,7 +331,7 @@ final class OverlayManager {
         let front = NSWorkspace.shared.frontmostApplication
         previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
 
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+        AppFront.activate()
         for o in overlays {
             o.ignoresMouseEvents = false
             o.overlayView.setDrawing(true)

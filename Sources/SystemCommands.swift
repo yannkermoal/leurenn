@@ -116,7 +116,7 @@ enum SystemCommands {
     // MARK: Outils
 
     private static func confirm(_ title: String, _ text: String, _ button: String) -> Bool {
-        NSApp.activate(ignoringOtherApps: true)
+        AppFront.activate()
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text

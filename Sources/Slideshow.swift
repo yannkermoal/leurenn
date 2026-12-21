@@ -131,8 +131,7 @@ final class SlideShow: ObservableObject {
         hosting.appearance = NSAppearance(named: .darkAqua)
         window.contentView = hosting
         window.setFrame(screen.frame, display: true)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        AppFront.show(window)
         self.window = window
         PrompterController.shared.keepAbove(window.level)
         installMonitors()

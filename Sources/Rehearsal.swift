@@ -229,8 +229,7 @@ final class RehearsalCoach: ObservableObject {
                                        close: { [weak panel] in panel?.close() })
         panel.contentView = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
         panel.center()
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        AppFront.show(panel)
         self.panel = panel
     }
 }

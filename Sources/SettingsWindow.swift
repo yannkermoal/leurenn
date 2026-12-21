@@ -178,8 +178,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             w.delegate = self
             window = w
         }
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
-        window?.makeKeyAndOrderFront(nil)
+        AppFront.show(window)
     }
 }
 
@@ -882,7 +881,7 @@ private struct SettingsDetail: View {
                 Text("Une touche seule demande l'autorisation « Surveillance de l'entrée ».")
                     .font(.system(size: 11)).foregroundStyle(.orange)
             }
-            Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule.")
+            Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule. ⇥ pendant la dictée : corriger, mettre en e-mail ou en liste, traduire, créer un post-it ou chercher dans le lanceur.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
         Section("Modèle de transcription") {

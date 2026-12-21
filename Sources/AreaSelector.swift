@@ -21,7 +21,7 @@ final class AreaSelector {
     }
 
     private func show() {
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+        AppFront.activate()
         let mouse = NSEvent.mouseLocation
         for screen in NSScreen.screens {
             let window = SelectorWindow(screen: screen) { [weak self] rect in self?.finish(rect) }

@@ -26,7 +26,7 @@ enum AppMover {
         guard isProvisional(source.path),
               !UserDefaults.standard.bool(forKey: declinedKey) else { return false }
 
-        NSApp.activate(ignoringOtherApps: true)
+        AppFront.activate()
         let alert = NSAlert()
         alert.messageText = "Ranger Touch Present dans Applications ?"
         alert.informativeText = "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour "

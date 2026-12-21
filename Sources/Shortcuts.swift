@@ -40,8 +40,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             window = w
         }
         model.query = ""
-        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
-        window?.makeKeyAndOrderFront(nil)
+        AppFront.show(window)
     }
 }
 

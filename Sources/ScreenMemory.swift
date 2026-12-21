@@ -218,8 +218,7 @@ final class ScreenMemory {
             self.panel = panel
         }
         cache = nil
-        NSApp.activate(ignoringOtherApps: true)
-        panel?.makeKeyAndOrderFront(nil)
+        AppFront.show(panel)
     }
 }
 

@@ -121,6 +121,9 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Dictée partout** : maintenez `⌥ Espace` et parlez, relâchez : le texte est collé là où vous écrivez.
   Un appui bref passe en mains libres (un nouvel appui colle), `Échap` annule. Le raccourci se change :
   `⌃⌥ Espace`, ou une touche seule (`⌥` droite, `⌘` droite, `fn`).
+- **⇥ pendant la dictée** : choisir ce que l'on fait du texte (⇧⇥ revient) : coller tel quel, corriger,
+  mettre en e-mail ou en liste à puces, traduire en anglais (avec une IA réglée), créer un post-it ou chercher
+  dans le lanceur. Le choix s'affiche sous l'orbe.
 - **Orbe animée** en bas de l'écran : elle respire avec votre voix, puis tourne pendant la transcription
 - **Plusieurs modèles, tous sur le Mac**, téléchargés d'un clic depuis les réglages :
   - **Parakeet Ultra** (par défaut, 740 Mo) : très rapide et précis, 25 langues européennes
@@ -150,10 +153,13 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Historique du presse-papiers** (⌃⌥V) : texte, liens, images et fichiers, avec aperçu, recherche,
   épinglage (⌘P) et collage direct (↩). Reste sur ce Mac ; les mots de passe des gestionnaires de mots de
   passe et les apps exclues ne sont jamais enregistrés.
+- **Actions annexes (⇥)** : ⇥ ouvre le menu des actions de l'élément sélectionné (ouvrir, afficher dans le
+  Finder, copier le chemin, ouvrir un terminal dans le dossier, chercher dans les bibliothèques, demander à l'IA
+  dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⇥ ⇥ lance la première action.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
   ⌃C arrête, ⌘↩ ouvre dans l'app Terminal (vim, top, ssh, sudo y vont directement). Depuis la recherche,
-  ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
+  ⇥ ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
   variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
   protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
   (commande « Accès complet au disque pour le terminal »).
@@ -193,7 +199,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   est vectorisé une fois, les vecteurs restent sur ce Mac ; les résultats par mots arrivent tout de suite, puis sont
   mêlés à ceux par le sens.
 - **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`), par Gemini (Google AI Studio,
-  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ dans le lanceur envoie
+  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ ⇥ dans le lanceur envoie
   la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5) ou à Gemini. La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
   Trousseau ; vos fichiers ne sont jamais envoyés en entier. Les trois meilleurs passages partent avec un extrait
