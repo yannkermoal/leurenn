@@ -852,6 +852,11 @@ enum OnlineAI {
         var errorDescription: String? { message }
     }
 
+    /// Remplace l'appel réseau dans les essais hors ligne : (consigne, message) → texte.
+    static var override: ((String, String) async throws -> String)?
+    /// Une IA en ligne est prête à répondre (clé Claude ou Gemini).
+    static var available: Bool { override != nil || ClaudeConfig.visionProvider != nil }
+
     static var title: String? {
         switch ClaudeConfig.visionProvider {
         case .claude: return "Claude"
@@ -862,6 +867,7 @@ enum OnlineAI {
 
     static func complete(system: String, prompt: String, maxTokens: Int = 4000,
                          using chosen: ClaudeConfig.VisionProvider? = nil) async throws -> String {
+        if let override { return try await override(system, prompt) }
         guard let provider = chosen ?? ClaudeConfig.visionProvider else {
             throw Failure(message: String(localized: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA."))
         }

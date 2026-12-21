@@ -261,6 +261,10 @@ enum LauncherSources {
                 PrompterController.shared.show()
                 PrompterModel.shared.prepareQuestions()
             },
+            cmd("prompterAnswers", String(localized: "Prompteur : réponses anticipées"), "questionmark.bubble", .orange, nil,
+                ["questions", "réponses", "anticiper", "q&a", "faq", "public", "answers"]) {
+                PrompterController.shared.showAnswers()
+            },
             cmd("demo", DemoMode.shared.isOn ? String(localized: "Quitter le mode Démo") : String(localized: "Mode Démo"), "play.rectangle.fill", .orange, "⌃⌥G",
                 ["présentation", "partage d'écran", "démo", "presenter"]) { DemoMode.shared.toggle() },
             cmd("captureAI", String(localized: "Capture → IA : montrer une zone de l'écran"), "camera.viewfinder", .purple, nil,

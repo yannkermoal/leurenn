@@ -838,14 +838,29 @@ private struct SettingsDetail: View {
                 ForEach([4, 6, 8, 10], id: \.self) { Text("\($0)").tag($0) }
             }
             .pickerStyle(.segmented)
-            Toggle("S'appuyer sur mes bibliothèques", isOn: Binding(
-                get: { UserDefaults.standard.object(forKey: "prompterUseLibraries") as? Bool ?? true },
-                set: { UserDefaults.standard.set($0, forKey: "prompterUseLibraries")
+            Picker("Réponses tirées de", selection: Binding(
+                get: { PrompterSource.current.rawValue },
+                set: { UserDefaults.standard.set($0, forKey: "prompterAnswerSource")
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) })) {
+                ForEach(PrompterSource.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
+            if PrompterSource.current != .ai, !LibraryStore.shared.enabled.isEmpty {
+                Picker("Base de connaissances", selection: Binding(
+                    get: { PrompterKnowledge.library?.uuidString ?? "" },
+                    set: { UserDefaults.standard.set($0, forKey: "prompterLibrary")
+                           NotificationCenter.default.post(name: .settingsChanged, object: nil) })) {
+                    Text("Toutes les bibliothèques").tag("")
+                    ForEach(LibraryStore.shared.enabled) { Text($0.name).tag($0.id.uuidString) }
+                }
+            }
+            Toggle("Préparer d'avance les réponses aux questions du public", isOn: Binding(
+                get: { PrompterModel.answersAudience },
+                set: { UserDefaults.standard.set($0, forKey: "prompterAutoAnswer")
                        NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
         } header: {
             Text("Prompteur · ⌃⌥E")
         } footer: {
-            Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte · ✦ : l'IA lit vos notes (et les passages proches de vos bibliothèques) et ajoute à la fin les questions probables du public avec leurs réponses, ⌘↓ pour y aller. Elle passe par Claude, ou Gemini à défaut (Réglages › IA). Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
+            Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le dernier réglage, leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
         Section {
             Toggle("Lancer le mode Démo quand je partage mon écran", isOn: bind(\.demoOnScreenShare))

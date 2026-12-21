@@ -216,9 +216,18 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   et compare mots seuls, mots + sens et reranker (première place, top 3, top 8, MRR), dans un rapport Markdown.
 - **Prompteur** (⌃⌥E) : vos notes défilent près de la caméra, dans une fenêtre exclue du partage d'écran et
   des captures. Espace pour la pause, ↑ ↓ pour la vitesse, ⌘E pour modifier le texte.
-  Le bouton ✦ fait préparer par l'IA (Claude, ou Gemini à défaut) les questions probables du public, avec des
-  réponses courtes appuyées sur vos notes et vos bibliothèques ; ⌘↓ pour y aller. Certaines apps de visio
-  récentes capturent l'écran autrement : faites un essai avant de présenter.
+  Le bouton ✦ fait anticiper par l'IA (Claude, ou Gemini à défaut) les questions probables du public : pour
+  chacune, les passages les plus proches de vos bibliothèques (votre base de connaissances) sont cherchés, et la
+  réponse courte à dire à voix haute est écrite avec le document qui l'appuie (« Source : Tarifs.pdf, p. 3 ») ;
+  sans passage qui réponde, l'IA répond d'elle-même et le signale « (à vérifier) ». Réglage : bibliothèques puis
+  IA, bibliothèques seulement, ou IA seule, sur toutes les bibliothèques ou une seule.
+  **⇥ pendant la présentation** ouvre les réponses : tapez quelques mots de la question posée, la réponse
+  préparée la plus proche s'affiche tout de suite, sans réseau ; ↑ ↓ passent aux autres, ↩ demande une réponse
+  nouvelle à vos bibliothèques et à l'IA (elle est gardée avec vos notes) ; ⌘↩ la demande pour la question exacte
+  quand la réponse proposée est celle d'une question voisine. Les questions du public (QR code)
+  arrivent en tête, les plus votées d'abord ; leur réponse peut être préparée dès qu'elles arrivent (réglage
+  désactivé par défaut, un appel à l'IA par question). Certaines apps de visio récentes capturent l'écran
+  autrement : faites un essai avant de présenter.
 - **Mode Démo** (⌃⌥G) : en un raccourci, icônes du bureau masquées, post-it rangés, touches et curseur
   affichés, minuteur lancé ; un second appui remet tout comme avant (choix dans Réglages › Effets).
 - **Capture → IA** : le bouton appareil photo du lanceur capture une zone de l'écran (erreur, schéma, diapo)
@@ -379,7 +388,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `ScreenMemory.swift`, `ScreenAgent.swift` | mémoire de l'écran, « corriger l'erreur à l'écran » avec un agent de code |
 | `WindowManager.swift`, `Snippets.swift` | fenêtres au clavier, raccourcis de texte |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
-| `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |
+| `Prompter.swift`, `PrompterAnswers.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran, questions préparées par l'IA et réponses anticipées appuyées sur les bibliothèques, mode Démo |
 | `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |
 | `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
 | `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |

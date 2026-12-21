@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // MARK: - Prompteur
@@ -21,10 +22,12 @@ final class PrompterModel: ObservableObject {
 
     Espace : pause ou reprise. ↑ ↓ : plus vite, moins vite. Molette : avancer ou reculer à la main.
 
-    ⌘E : modifier le texte. ✦ : l'IA prépare les questions probables du public. Échap ou ⌃⌥E : fermer.
+    ⌘E : modifier le texte. ✦ : l'IA prépare les questions probables du public. ⇥ : retrouver une réponse. Échap ou ⌃⌥E : fermer.
     """)
     /// Ligne qui sépare vos notes des questions préparées par l'IA (tout ce qui suit est remplacé à chaque préparation).
     static let questionsMarker = "──── Questions probables ────"
+    /// Ligne qui donne le document à l'appui d'une réponse, sous « R : ».
+    static let sourcePrefix = "Source : "
 
     @Published var text: String { didSet { scheduleSave() } }
     @Published var editing = false
@@ -46,6 +49,18 @@ final class PrompterModel: ObservableObject {
     /// Résultat de la dernière préparation (nombre de questions ou erreur), affiché quelques secondes.
     @Published var message: String?
     private var messageWork: DispatchWorkItem?
+
+    /// Panneau des réponses (⇥) : la question tapée, la ligne choisie, la réponse en cours de rédaction.
+    @Published var answersShown = false
+    @Published var answerQuery = "" { didSet { if answerQuery != oldValue { entryIndex = 0 } } }
+    @Published var entryIndex = 0
+    @Published var answering = false
+    @Published var answeringQuestion: String?
+    /// Question demandée pendant qu'une autre réponse s'écrivait.
+    var queuedQuestion: String?
+    var audienceWatch: AnyCancellable?
+    /// Questions du public dont la réponse a déjà été demandée d'avance.
+    var audienceTried: Set<Int> = []
 
     private var ticker: Timer?
     private var lastTick: Date?
@@ -94,6 +109,7 @@ final class PrompterModel: ObservableObject {
 
     func toggleEditing() {
         pause()
+        answersShown = false
         editing.toggle()
     }
 
@@ -119,31 +135,26 @@ final class PrompterModel: ObservableObject {
         guard !preparing else { return }
         let notes = self.notes
         guard notes.count >= 40 else { show(String(localized: "Écrivez d'abord vos notes (⌘E), puis préparez les questions."), error: true); return }
-        guard ClaudeConfig.visionProvider != nil else {
-            show(String(localized: "Ajoutez une clé API Claude ou Gemini dans Réglages › IA."), error: true)
-            return
-        }
+        guard readyForAI() else { return }
         pause()
         editing = false
+        answersShown = false
         preparing = true
         message = nil
-        let defaults = UserDefaults.standard
-        let useLibraries = defaults.object(forKey: "prompterUseLibraries") as? Bool ?? true
-        let passages = useLibraries ? Self.passages(for: notes) : []
-        let count = defaults.object(forKey: "prompterQuestionCount") as? Int ?? 6
-        let prompt = Self.prompt(notes: notes, passages: passages, count: count)
+        let count = UserDefaults.standard.object(forKey: "prompterQuestionCount") as? Int ?? 6
+        let source = Self.effectiveSource
         Task { @MainActor [weak self] in
             do {
-                let raw = try await OnlineAI.complete(system: Self.instructions, prompt: prompt)
-                let cards = Self.cards(from: raw)
+                let cards = try await PrompterKnowledge.prepare(notes: notes, count: count, source: source)
                 guard let self else { return }
                 self.preparing = false
                 guard !cards.isEmpty else { self.show(String(localized: "L'IA n'a pas renvoyé de questions exploitables. Réessayez."), error: true); return }
-                self.text = notes + "\n\n" + Self.questionsMarker + "\n\n"
-                    + cards.map { "Q : \($0.question)\nR : \($0.answer)" }.joined(separator: "\n\n")
-                let source = passages.isEmpty ? "" : String(localized: ", avec \(passages.count) extraits de vos bibliothèques")
+                self.text = notes + "\n\n" + Self.questionsMarker + "\n\n" + Self.block(cards)
+                let sourced = cards.filter { !$0.source.isEmpty }.count
+                let detail = sourced == 0 ? "" : String(localized: ", dont \(sourced) appuyées sur vos bibliothèques")
                 let ai = OnlineAI.title ?? String(localized: "l'IA")
-                self.show(String(localized: "\(cards.count) questions préparées par \(ai)\(source). ⌘↓ pour y aller."), error: false)
+                self.show(String(localized: "\(cards.count) questions préparées par \(ai)\(detail). ⇥ pour les réponses."), error: false)
+                self.prepareAudienceAnswers()
             } catch {
                 self?.preparing = false
                 self?.show(error.localizedDescription, error: true)
@@ -151,7 +162,7 @@ final class PrompterModel: ObservableObject {
         }
     }
 
-    private func show(_ text: String, error: Bool) {
+    func show(_ text: String, error: Bool) {
         message = text
         messageWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.message = nil }
@@ -165,7 +176,7 @@ final class PrompterModel: ObservableObject {
     « pourquoi », « et si », comparaisons, limites, exemples concrets. Pour chacune, écris la réponse que \
     l'orateur peut dire à voix haute : deux ou trois phrases courtes, simples, en français. Appuie-toi d'abord \
     sur les notes et les extraits ; si la réponse n'y figure pas, donne la plus sûre possible et termine-la \
-    par « (à vérifier) ». Pas de titres, pas de listes, pas de Markdown. Réponds uniquement dans ce format, \
+    par « \(PrompterKnowledge.unsure) ». Pas de titres, pas de listes, pas de Markdown. Réponds uniquement dans ce format, \
     une ligne vide entre deux questions :
     Q : la question
     R : la réponse
@@ -180,48 +191,62 @@ final class PrompterModel: ObservableObject {
         return prompt
     }
 
-    /// Les passages des bibliothèques les plus proches de chaque paragraphe des notes (8 au plus).
-    static func passages(for notes: String) -> [String] {
-        let store = LibraryStore.shared
-        let paragraphs = notes.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.count >= 25 }.prefix(12)
-        var seen = Set<Int64>()
-        var result: [String] = []
-        for paragraph in paragraphs where result.count < 8 {
-            for hit in store.search(paragraph, limit: 2) where result.count < 8 && seen.insert(hit.id).inserted {
-                let body = store.body(of: hit)
-                let page = hit.page > 0 ? ", p. \(hit.page)" : ""
-                result.append("[\(hit.title.isEmpty ? hit.fileName : hit.title) — \(hit.fileName)\(page)]\n" + String(body.prefix(1200)))
-            }
-        }
-        return result
-    }
+    static let questionPattern = "^(?:Q|Question)\\s*\\d*\\s*[:.\\-–]\\s*"
 
-    /// Réponse de l'IA → paires question / réponse (tolère « **Q :** », « Q. », « Question : »…).
-    static func cards(from raw: String) -> [(question: String, answer: String)] {
-        var cards: [(question: String, answer: String)] = []
+    /// Réponse de l'IA, ou texte déjà enregistré → cartes (tolère « **Q :** », « Q. », « Question : »…).
+    /// La ligne « S : [2] » de l'IA désigne le passage 2 de `sources` ; dans le texte enregistré,
+    /// « Source : Tarifs.pdf, p. 3 » se relit telle quelle.
+    static func cards(from raw: String, sources: [String] = []) -> [PrompterCard] {
+        var cards: [PrompterCard] = []
         var question: String?
         var answer: String?
+        var source = ""
+        var afterSource = false
         func flush() {
-            if let q = question, let a = answer, !q.isEmpty, !a.isEmpty { cards.append((q, a)) }
+            if let q = question, let a = answer, !q.isEmpty, !a.isEmpty { cards.append(PrompterCard(question: q, answer: a, source: source)) }
             question = nil
             answer = nil
+            source = ""
+            afterSource = false
         }
-        let qPattern = "^(?:Q|Question)\\s*\\d*\\s*[:.\\-–]\\s*"
-        let rPattern = "^(?:R|Réponse|A)\\s*\\d*\\s*[:.\\-–]\\s*"
+        let rPattern = "^(?:R|Réponse|A|Answer)\\s*\\d*\\s*[:.\\-–]\\s*"
+        let sPattern = "^(?:S|Sources?)\\s*:\\s*"
         for rawLine in raw.components(separatedBy: .newlines) {
             let line = rawLine.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespaces)
-            if let range = line.range(of: qPattern, options: [.regularExpression, .caseInsensitive]) {
+            if line == questionsMarker { continue }
+            if let range = line.range(of: questionPattern, options: [.regularExpression, .caseInsensitive]) {
                 flush()
                 question = String(line[range.upperBound...])
-            } else if let range = line.range(of: rPattern, options: [.regularExpression, .caseInsensitive]), question != nil {
+            } else if let range = line.range(of: rPattern, options: [.regularExpression, .caseInsensitive]), question != nil, answer == nil {
                 answer = String(line[range.upperBound...])
-            } else if !line.isEmpty, answer != nil {
+            } else if let range = line.range(of: sPattern, options: [.regularExpression, .caseInsensitive]), answer != nil {
+                source = Self.source(String(line[range.upperBound...]), among: sources)
+                afterSource = true
+            } else if !line.isEmpty, answer != nil, !afterSource {
                 answer! += " " + line
             }
         }
         flush()
         return cards
+    }
+
+    /// « [2] » → la source du passage 2 ; « aucune » → rien ; sans liste de passages, le texte lui-même.
+    static func source(_ value: String, among sources: [String]) -> String {
+        let text = value.trimmingCharacters(in: .whitespaces)
+        if sources.isEmpty {
+            let none = ["aucune", "aucun", "none", "-", "—", ""]
+            return none.contains(text.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))) || text.hasPrefix("[") ? "" : text
+        }
+        guard let digits = text.range(of: "\\d+", options: .regularExpression), let number = Int(text[digits]),
+              sources.indices.contains(number - 1) else { return "" }
+        return sources[number - 1]
+    }
+
+    /// Les cartes telles qu'elles sont écrites à la suite de vos notes.
+    static func block(_ cards: [PrompterCard]) -> String {
+        cards.map { card in
+            "Q : \(card.question)\nR : \(card.answer)" + (card.source.isEmpty ? "" : "\n" + sourcePrefix + card.source)
+        }.joined(separator: "\n\n")
     }
 
     private func scheduleSave() {
@@ -274,10 +299,19 @@ final class PrompterController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         panel.makeKey()
         installMonitors()
+        model.watchAudience()
+    }
+
+    /// Ouvre le prompteur sur le panneau des réponses (commande du lanceur).
+    func showAnswers() {
+        show()
+        model.openAnswers()
     }
 
     func hide() {
         model.pause()
+        model.closeAnswers()
+        model.stopWatchingAudience()
         removeMonitors()
         panel?.orderOut(nil)
     }
@@ -320,7 +354,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
             return self.handle(event) ? nil : event
         }
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, event.window === self.panel, !self.model.editing else { return event }
+            guard let self, event.window === self.panel, !self.model.editing, !self.model.answersShown else { return event }
             self.model.scroll(by: event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 12))
             return nil
         }
@@ -333,7 +367,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         scrollMonitor = nil
     }
 
-    /// Espace, ↑ ↓, ⌘E, ⌘↑ (début), Échap.
+    /// Espace, ↑ ↓, ⌘E, ⌘↑ (début), ⇥ (réponses), Échap.
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if flags == .command, event.keyCode == 14 { model.toggleEditing(); return true }
@@ -341,7 +375,18 @@ final class PrompterController: NSObject, NSWindowDelegate {
             if event.keyCode == 53 { model.toggleEditing(); return true }
             return false
         }
+        if model.answersShown {
+            // Le reste des touches va au champ de recherche.
+            switch Int(event.keyCode) {
+            case 53, 48: model.closeAnswers(); return true
+            case 126: model.moveEntry(-1); return true
+            case 125: model.moveEntry(1); return true
+            case 36, 76: flags == .command ? model.refineEntry() : model.confirmEntry(); return true
+            default: return false
+            }
+        }
         switch Int(event.keyCode) {
+        case 48 where flags.isEmpty: model.openAnswers(); panel?.makeKey(); return true
         case 49: model.togglePlay(); return true
         case 126 where flags == .command: model.restart(); return true
         case 125 where flags == .command: model.jumpToQuestions(); return true
@@ -363,6 +408,8 @@ struct PrompterView: View {
         ZStack(alignment: .top) {
             if model.editing {
                 editor
+            } else if model.answersShown {
+                PrompterAnswersView(model: model)
             } else {
                 reader
             }
@@ -424,6 +471,9 @@ struct PrompterView: View {
             var part = AttributedString((i > 0 ? "\n" : "") + line)
             if line.hasPrefix("Q : ") {
                 part.foregroundColor = Color(red: 0.78, green: 0.72, blue: 1.0)
+            } else if line.hasPrefix(PrompterModel.sourcePrefix) {
+                part.foregroundColor = Color.green.opacity(0.7)
+                part.font = .system(size: model.fontSize * 0.55, weight: .medium, design: .rounded)
             } else if line == PrompterModel.questionsMarker {
                 part.foregroundColor = Color.white.opacity(0.45)
                 part.font = .system(size: model.fontSize * 0.6, weight: .medium, design: .rounded)
@@ -442,7 +492,7 @@ struct PrompterView: View {
 
     private var controls: some View {
         HStack(spacing: 8) {
-            if !model.editing {
+            if !model.editing, !model.answersShown {
                 control(model.playing ? "pause.fill" : "play.fill", help: "Lecture ou pause (Espace)") { model.togglePlay() }
                 control("backward.end.fill", help: "Revenir au début (⌘↑)") { model.restart() }
                 Text("\(Int(model.speed))").font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -460,8 +510,11 @@ struct PrompterView: View {
                 control("sparkles", help: "Préparer les questions probables du public avec \(OnlineAI.title ?? String(localized: "l'IA"))") {
                     model.prepareQuestions()
                 }
-                if model.hasQuestions, !model.editing {
-                    control("questionmark.bubble", help: "Aller aux questions (⌘↓)") { model.jumpToQuestions() }
+                if !model.editing {
+                    control(model.answersShown ? "text.alignleft" : "questionmark.bubble",
+                            help: model.answersShown ? "Revenir aux notes (⇥ ou Échap)" : "Réponses anticipées : retrouver ou demander une réponse (⇥)") {
+                        model.toggleAnswers()
+                    }
                 }
             }
             Label("Invisible au partage d'écran", systemImage: "eye.slash")
