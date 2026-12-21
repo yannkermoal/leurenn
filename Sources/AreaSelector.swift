@@ -162,7 +162,7 @@ private final class SelectorView: NSView {
     }
 
     private func drawHint(at point: CGPoint) {
-        let text = "Glissez pour capturer · Échap pour annuler"
+        let text = String(localized: "Glissez pour capturer · Échap pour annuler")
         drawPill(text, origin: CGPoint(x: point.x + 16, y: point.y - 34))
     }
 

@@ -60,7 +60,7 @@ struct RehearsalStats: Equatable {
         for (i, mark) in marks.enumerated() {
             let end = i + 1 < marks.count ? marks[i + 1].time : duration
             let seconds = max(0, end - mark.time)
-            let title = slideTitles.indices.contains(mark.index) ? slideTitles[mark.index] : "Diapo \(mark.index + 1)"
+            let title = slideTitles.indices.contains(mark.index) ? slideTitles[mark.index] : String(localized: "Diapo \(mark.index + 1)")
             if let existing = slides.firstIndex(where: { $0.index == mark.index }) {
                 slides[existing].seconds += seconds
             } else {
@@ -81,21 +81,21 @@ struct RehearsalStats: Equatable {
     var advice: [String] {
         var tips: [String] = []
         switch pace {
-        case .slow: tips.append("Débit posé (\(wordsPerMinute) mots/min) : vous pouvez accélérer un peu, entre 120 et 160 c'est l'idéal.")
-        case .fast: tips.append("Débit rapide (\(wordsPerMinute) mots/min) : ralentissez et marquez des pauses après les idées importantes.")
-        case .good: tips.append("Bon débit (\(wordsPerMinute) mots/min) : facile à suivre.")
+        case .slow: tips.append(String(localized: "Débit posé (\(wordsPerMinute) mots/min) : vous pouvez accélérer un peu, entre 120 et 160 c'est l'idéal."))
+        case .fast: tips.append(String(localized: "Débit rapide (\(wordsPerMinute) mots/min) : ralentissez et marquez des pauses après les idées importantes."))
+        case .good: tips.append(String(localized: "Bon débit (\(wordsPerMinute) mots/min) : facile à suivre."))
         }
         let perMinute = Double(fillerTotal) / max(duration / 60, 1)
         if let top = fillers.first, perMinute >= 2 {
-            tips.append("« \(top.word) » revient \(top.count) fois : remplacez-le par un court silence.")
+            tips.append(String(localized: "« \(top.word) » revient \(top.count) fois : remplacez-le par un court silence."))
         } else if fillerTotal == 0 {
-            tips.append("Aucun mot de remplissage repéré. Certains modèles de transcription effacent les « euh » : Whisper les garde mieux.")
+            tips.append(String(localized: "Aucun mot de remplissage repéré. Certains modèles de transcription effacent les « euh » : Whisper les garde mieux."))
         }
-        if longestPause >= 8 { tips.append("Un silence de \(Int(longestPause)) s : un passage à mieux préparer ?") }
+        if longestPause >= 8 { tips.append(String(localized: "Un silence de \(Int(longestPause)) s : un passage à mieux préparer ?")) }
         if slides.count >= 3 {
             let average = slides.map(\.seconds).reduce(0, +) / Double(slides.count)
             if let longest = slides.max(by: { $0.seconds < $1.seconds }), longest.seconds > average * 2, longest.seconds > 60 {
-                tips.append("« \(longest.title) » prend \(PresentationTimer.format(Int(longest.seconds))) : à raccourcir ou à découper.")
+                tips.append(String(localized: "« \(longest.title) » prend \(PresentationTimer.format(Int(longest.seconds))) : à raccourcir ou à découper."))
             }
         }
         return tips
@@ -124,14 +124,14 @@ final class RehearsalCoach: ObservableObject {
     func start() {
         guard !isRecording, status == nil else { return }
         if MeetingRecorder.shared.isRecording {
-            Toast.show(icon: "mic.slash", title: "Répétition", message: "Une réunion est déjà enregistrée.", autoHide: 3)
+            Toast.show(icon: "mic.slash", title: String(localized: "Répétition"), message: String(localized: "Une réunion est déjà enregistrée."), autoHide: 3)
             return
         }
         if DictationController.shared.isActive { DictationController.shared.cancel() }
         Task { @MainActor in
             guard await MicRecorder.permission() else {
-                Toast.show(icon: "mic.slash", title: "Micro non autorisé",
-                           message: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité.")
+                Toast.show(icon: "mic.slash", title: String(localized: "Micro non autorisé"),
+                           message: String(localized: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité."))
                 return
             }
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("repetition-\(UUID().uuidString)")
@@ -139,21 +139,21 @@ final class RehearsalCoach: ObservableObject {
             do {
                 try self.mic.start(to: dir.appendingPathComponent("voix.wav"))
             } catch {
-                Toast.show(icon: "mic.slash", title: "Enregistrement impossible", message: error.localizedDescription)
+                Toast.show(icon: "mic.slash", title: String(localized: "Enregistrement impossible"), message: error.localizedDescription)
                 return
             }
             self.folder = dir
             self.startedAt = Date()
             self.marks = []
-            self.slideTitles = SlideShow.shared.slides.enumerated().map { $1.title ?? "Diapo \($0 + 1)" }
+            self.slideTitles = SlideShow.shared.slides.enumerated().map { $1.title ?? String(localized: "Diapo \($0 + 1)") }
             if SlideShow.shared.isOn { self.marks.append((0, SlideShow.shared.index)) }
             self.observer = NotificationCenter.default.addObserver(forName: .slideShowChanged, object: nil, queue: .main) {
                 [weak self] _ in self?.slideChanged()
             }
             self.isRecording = true
-            Toast.show(icon: "waveform.badge.mic", title: "Répétition en cours",
-                       message: "Présentez comme devant votre public. R dans le diaporama, ou le lanceur, pour arrêter et voir le bilan.",
-                       primary: ("Arrêter", { [weak self] in self?.stop() }), autoHide: 5)
+            Toast.show(icon: "waveform.badge.mic", title: String(localized: "Répétition en cours"),
+                       message: String(localized: "Présentez comme devant votre public. R dans le diaporama, ou le lanceur, pour arrêter et voir le bilan."),
+                       primary: (String(localized: "Arrêter"), { [weak self] in self?.stop() }), autoHide: 5)
         }
     }
 
@@ -161,7 +161,7 @@ final class RehearsalCoach: ObservableObject {
         let show = SlideShow.shared
         guard isRecording, show.isOn else { return }
         if slideTitles.isEmpty || slideTitles.count != show.slides.count {
-            slideTitles = show.slides.enumerated().map { $1.title ?? "Diapo \($0 + 1)" }
+            slideTitles = show.slides.enumerated().map { $1.title ?? String(localized: "Diapo \($0 + 1)") }
         }
         if marks.last?.index != show.index { marks.append((Date().timeIntervalSince(startedAt), show.index)) }
     }
@@ -172,9 +172,9 @@ final class RehearsalCoach: ObservableObject {
         isRecording = false
         observer.map(NotificationCenter.default.removeObserver)
         observer = nil
-        status = "Analyse de la répétition…"
+        status = String(localized: "Analyse de la répétition…")
         let marks = self.marks, titles = slideTitles, started = startedAt
-        Toast.show(icon: "waveform", title: "Répétition terminée", message: "Transcription sur ce Mac…", autoHide: 3)
+        Toast.show(icon: "waveform", title: String(localized: "Répétition terminée"), message: String(localized: "Transcription sur ce Mac…"), autoHide: 3)
         Task { @MainActor in
             defer { try? FileManager.default.removeItem(at: folder); self.status = nil }
             do {
@@ -184,7 +184,7 @@ final class RehearsalCoach: ObservableObject {
                 let url = try? Self.save(stats, started: started)
                 self.showReport(stats, file: url)
             } catch {
-                Toast.show(icon: "exclamationmark.triangle", title: "Bilan impossible", message: error.localizedDescription, autoHide: 8)
+                Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Bilan impossible"), message: error.localizedDescription, autoHide: 8)
             }
         }
     }
@@ -195,20 +195,20 @@ final class RehearsalCoach: ObservableObject {
         formatter.locale = Locale(identifier: "fr_FR")
         formatter.dateFormat = "yyyy-MM-dd HH'h'mm"
         let stamp = formatter.string(from: started)
-        var md = """
-        # Répétition du \(started.formatted(.dateTime.day().month(.wide).hour().minute().locale(Locale(identifier: "fr_FR"))))
-
-        - Durée : \(PresentationTimer.format(Int(stats.duration)))
-        - Débit : \(stats.wordsPerMinute) mots/min (\(stats.words) mots)
-        - Mots de remplissage : \(stats.fillerTotal)\(stats.fillers.isEmpty ? "" : " (" + stats.fillers.map { "« \($0.word) » × \($0.count)" }.joined(separator: ", ") + ")")
-        - Pauses de plus de \(Int(RehearsalStats.pauseThreshold)) s : \(stats.pauses)\(stats.longestPause > 0 ? ", la plus longue \(Int(stats.longestPause)) s" : "")
-
-        """
+        let when = started.formatted(.dateTime.day().month(.wide).hour().minute()
+            .locale(Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")))
+        let fillerList = stats.fillers.isEmpty ? "" : " (" + stats.fillers.map { String(localized: "« \($0.word) » × \($0.count)") }.joined(separator: ", ") + ")"
+        let longest = stats.longestPause > 0 ? String(localized: ", la plus longue \(Int(stats.longestPause)) s") : ""
+        var md = "# " + String(localized: "Répétition du \(when)") + "\n\n"
+        md += "- " + String(localized: "Durée : \(PresentationTimer.format(Int(stats.duration)))") + "\n"
+        md += "- " + String(localized: "Débit : \(stats.wordsPerMinute) mots/min (\(stats.words) mots)") + "\n"
+        md += "- " + String(localized: "Mots de remplissage : \(stats.fillerTotal)") + fillerList + "\n"
+        md += "- " + String(localized: "Pauses de plus de \(Int(RehearsalStats.pauseThreshold)) s : \(stats.pauses)") + longest + "\n"
         if !stats.slides.isEmpty {
-            md += "\n## Temps par diapo\n\n" + stats.slides.map { "- \($0.index + 1). \($0.title) : \(PresentationTimer.format(Int($0.seconds)))" }
+            md += "\n## " + String(localized: "Temps par diapo") + "\n\n" + stats.slides.map { "- \($0.index + 1). \($0.title) : \(PresentationTimer.format(Int($0.seconds)))" }
                 .joined(separator: "\n") + "\n"
         }
-        md += "\n## Conseils\n\n" + stats.advice.map { "- " + $0 }.joined(separator: "\n") + "\n"
+        md += "\n## " + String(localized: "Conseils") + "\n\n" + stats.advice.map { "- " + $0 }.joined(separator: "\n") + "\n"
         md += "\n## Transcription\n\n\(stats.transcript)\n"
         let url = folder.appendingPathComponent("Répétition \(stamp).md")
         try md.write(to: url, atomically: true, encoding: .utf8)
@@ -219,7 +219,7 @@ final class RehearsalCoach: ObservableObject {
         panel?.close()
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        panel.title = "Bilan de la répétition"
+        panel.title = String(localized: "Bilan de la répétition")
         panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.level = SlideShow.shared.isOn ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2) : .floating
@@ -243,10 +243,10 @@ struct RehearsalReportView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 tile("timer", "Durée", PresentationTimer.format(Int(stats.duration)), nil)
-                tile("speedometer", "Débit", "\(stats.wordsPerMinute)", "mots/min", color: paceColor)
-                tile("ellipsis.bubble", "Remplissage", "\(stats.fillerTotal)", stats.fillerTotal == 1 ? "mot" : "mots",
+                tile("speedometer", "Débit", "\(stats.wordsPerMinute)", String(localized: "mots/min"), color: paceColor)
+                tile("ellipsis.bubble", "Remplissage", "\(stats.fillerTotal)", stats.fillerTotal == 1 ? String(localized: "mot") : String(localized: "mots"),
                      color: stats.fillerTotal > 5 ? .orange : .green)
-                tile("pause.circle", "Pauses", "\(stats.pauses)", stats.longestPause > 0 ? "max \(Int(stats.longestPause)) s" : nil)
+                tile("pause.circle", "Pauses (voix)", "\(stats.pauses)", stats.longestPause > 0 ? String(localized: "max \(Int(stats.longestPause)) s") : nil)
             }
             if !stats.fillers.isEmpty {
                 HStack(spacing: 6) {
@@ -300,7 +300,7 @@ struct RehearsalReportView: View {
         switch stats.pace { case .good: return .green; case .slow: return .yellow; case .fast: return .orange }
     }
 
-    private func tile(_ symbol: String, _ title: String, _ value: String, _ unit: String?, color: Color = .white) -> some View {
+    private func tile(_ symbol: String, _ title: LocalizedStringKey, _ value: String, _ unit: String?, color: Color = .white) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(title, systemImage: symbol).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
             Text(value).font(Nacre.display(26)).foregroundStyle(color).monospacedDigit()
@@ -312,7 +312,7 @@ struct RehearsalReportView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title).font(.system(size: 12.5, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
             content()

@@ -17,11 +17,11 @@ enum DictationShortcut: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .optionSpace: return "⌥ Espace"
-        case .controlOptionSpace: return "⌃⌥ Espace"
-        case .rightOption: return "⌥ droite seule"
-        case .rightCommand: return "⌘ droite seule"
-        case .fn: return "fn 🌐 seule"
+        case .optionSpace: return String(localized: "⌥ Espace")
+        case .controlOptionSpace: return String(localized: "⌃⌥ Espace")
+        case .rightOption: return String(localized: "⌥ droite seule")
+        case .rightCommand: return String(localized: "⌘ droite seule")
+        case .fn: return String(localized: "fn 🌐 seule")
         }
     }
 
@@ -97,13 +97,13 @@ enum DictationTreatment: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .paste: return "Coller tel quel"
-        case .correct: return "Corriger puis coller"
-        case .email: return "En e-mail"
-        case .bullets: return "En liste à puces"
-        case .english: return "Traduire en anglais"
-        case .postIt: return "Nouveau post-it"
-        case .launcher: return "Dans le lanceur"
+        case .paste: return String(localized: "Coller tel quel")
+        case .correct: return String(localized: "Corriger puis coller")
+        case .email: return String(localized: "En e-mail")
+        case .bullets: return String(localized: "En liste à puces")
+        case .english: return String(localized: "Traduire en anglais")
+        case .postIt: return String(localized: "Nouveau post-it")
+        case .launcher: return String(localized: "Dans le lanceur")
         }
     }
 
@@ -191,10 +191,10 @@ final class DictationController: ObservableObject {
         guard model.state == .needsDownload, !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-            Toast.show(icon: "arrow.down.circle", title: "Modèle de dictée · \(model.title)",
-                       message: "Télécharger \(model.title) (\(model.downloadSize)) pour une dictée rapide et précise sur ce Mac ? En attendant, la transcription d'Apple est utilisée.",
-                       primary: ("Télécharger", { ModelDownloader.shared.download(model) }),
-                       secondary: ("Plus tard", {}), autoHide: 25)
+            Toast.show(icon: "arrow.down.circle", title: String(localized: "Modèle de dictée · \(model.title)"),
+                       message: String(localized: "Télécharger \(model.title) (\(model.downloadSize)) pour une dictée rapide et précise sur ce Mac ? En attendant, la transcription d'Apple est utilisée."),
+                       primary: (String(localized: "Télécharger"), { ModelDownloader.shared.download(model) }),
+                       secondary: (String(localized: "Plus tard"), {}), autoHide: 25)
         }
     }
 
@@ -211,7 +211,7 @@ final class DictationController: ObservableObject {
             hotKeyID = HotKeyCenter.shared.register(keyCode: kVK_Space, modifiers: mods,
                                                     onPress: { [weak self] in self?.keyDown() },
                                                     onRelease: { [weak self] in self?.keyUp() })
-            if hotKeyID == nil { message = "\(shortcut.title) est déjà utilisé par une autre app." }
+            if hotKeyID == nil { message = String(localized: "\(shortcut.title) est déjà utilisé par une autre app.") }
         }
     }
 
@@ -314,7 +314,7 @@ final class DictationController: ObservableObject {
     private func start() {
         guard phase == .idle else { return }
         if MeetingRecorder.shared.isRecording {
-            message = "Une réunion est en cours d'enregistrement."
+            message = String(localized: "Une réunion est en cours d'enregistrement.")
             showMessageToast()
             return
         }
@@ -332,7 +332,7 @@ final class DictationController: ObservableObject {
         changed()
         Task { @MainActor in
             guard await MicRecorder.permission() else {
-                self.fail("Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité.")
+                self.fail(String(localized: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité."))
                 return
             }
             guard self.phase == .recording else { return }
@@ -431,8 +431,8 @@ final class DictationController: ObservableObject {
                     let cleaned = answer.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !cleaned.isEmpty { final = cleaned }
                 } catch {
-                    Toast.show(icon: "exclamationmark.triangle", title: "\(chosen.title) : impossible",
-                               message: "Le texte dicté est collé tel quel. \(error.localizedDescription)", autoHide: 6)
+                    Toast.show(icon: "exclamationmark.triangle", title: String(localized: "\(chosen.title) : impossible"),
+                               message: String(localized: "Le texte dicté est collé tel quel. \(error.localizedDescription)"), autoHide: 6)
                 }
                 self.stage = nil
                 self.output(final, as: .paste, duration: duration, model: model)
@@ -467,7 +467,7 @@ final class DictationController: ObservableObject {
         if let app = targetApp, app != NSWorkspace.shared.frontmostApplication { app.activate() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
             if !Paster.paste(text) {
-                self.message = "Texte copié : appuyez sur ⌘V pour le coller. Autorisez l'accessibilité pour le coller automatiquement."
+                self.message = String(localized: "Texte copié : appuyez sur ⌘V pour le coller. Autorisez l'accessibilité pour le coller automatiquement.")
                 self.showMessageToast()
             }
         }
@@ -512,7 +512,7 @@ final class DictationController: ObservableObject {
 
     private func showMessageToast() {
         guard let message else { return }
-        Toast.show(icon: "waveform", title: "Dictée", message: message, autoHide: 6)
+        Toast.show(icon: "waveform", title: String(localized: "Dictée"), message: message, autoHide: 6)
     }
 
     // MARK: Orbe
@@ -792,7 +792,7 @@ struct DictationHistoryView: View {
                 Image(systemName: "waveform").font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white).frame(width: 30, height: 30)
                     .background(Circle().fill(Color.purple.gradient))
-                Text(model.tab == 0 ? "Dictées" : "Réunions").font(.system(size: 15, weight: .semibold))
+                Text(model.tab == 0 ? String(localized: "Dictées") : String(localized: "Réunions")).font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Picker("", selection: $model.tab) {
                     Text("Dictées").tag(0)
@@ -821,8 +821,8 @@ struct DictationHistoryView: View {
 
             if filtered.isEmpty {
                 Text(controller.history.isEmpty
-                     ? "Maintenez \(DictationShortcut.current.title) et parlez : le texte est collé là où vous écrivez."
-                     : "Aucun résultat.")
+                     ? String(localized: "Maintenez \(DictationShortcut.current.title) et parlez : le texte est collé là où vous écrivez.")
+                     : String(localized: "Aucun résultat."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -877,7 +877,7 @@ struct DictationHistoryView: View {
                 Button {
                     meetings.toggle()
                 } label: {
-                    Label(meetings.isRecording ? "Arrêter l'enregistrement" : "Enregistrer une réunion",
+                    Label(meetings.isRecording ? String(localized: "Arrêter l'enregistrement") : String(localized: "Enregistrer une réunion"),
                           systemImage: meetings.isRecording ? "stop.fill" : "record.circle")
                 }
                 .modifier(FocusButton(prominent: true))

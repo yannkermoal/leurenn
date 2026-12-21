@@ -59,8 +59,8 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         self.title = title ?? meeting.map { "Réunion \($0.name)" } ?? "Réunion"
         Task { @MainActor in
             guard await MicRecorder.permission() else {
-                Toast.show(icon: "mic.slash", title: "Micro non autorisé",
-                           message: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité.")
+                Toast.show(icon: "mic.slash", title: String(localized: "Micro non autorisé"),
+                           message: String(localized: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité."))
                 return
             }
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("reunion-\(UUID().uuidString)")
@@ -69,18 +69,18 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
             do {
                 try self.mic.start(to: dir.appendingPathComponent("moi.wav"))
             } catch {
-                Toast.show(icon: "mic.slash", title: "Enregistrement impossible", message: error.localizedDescription)
+                Toast.show(icon: "mic.slash", title: String(localized: "Enregistrement impossible"), message: error.localizedDescription)
                 return
             }
             self.isRecording = true
             self.startedAt = Date()
             self.changed()
             await self.startSystemAudio(into: dir.appendingPathComponent("participants.wav"))
-            Toast.show(icon: "record.circle", title: "Enregistrement de la réunion",
+            Toast.show(icon: "record.circle", title: String(localized: "Enregistrement de la réunion"),
                        message: self.systemAudioMissing
-                           ? "Seul votre micro est enregistré : autorisez « Enregistrement de l'écran » pour entendre les participants."
-                           : "Votre voix et celle des participants sont enregistrées sur ce Mac. ⌃⌥M pour arrêter.",
-                       primary: ("Arrêter", { [weak self] in self?.stop() }), autoHide: 6)
+                           ? String(localized: "Seul votre micro est enregistré : autorisez « Enregistrement de l'écran » pour entendre les participants.")
+                           : String(localized: "Votre voix et celle des participants sont enregistrées sur ce Mac. ⌃⌥M pour arrêter."),
+                       primary: (String(localized: "Arrêter"), { [weak self] in self?.stop() }), autoHide: 6)
         }
     }
 
@@ -140,7 +140,7 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         let stream = self.stream
         self.stream = nil
         isRecording = false
-        status = "Transcription de la réunion…"
+        status = String(localized: "Transcription de la réunion…")
         changed()
         let title = self.title, app = self.app, started = startedAt ?? Date()
         startedAt = nil
@@ -154,14 +154,14 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
                 self.status = nil
                 self.reloadNotes()
                 self.changed()
-                Toast.show(icon: "doc.text", title: "Compte rendu prêt", message: url.deletingPathExtension().lastPathComponent,
-                           primary: ("Ouvrir", { NSWorkspace.shared.open(url) }),
-                           secondary: ("Dossier", { MeetingRecorder.revealFolder() }), autoHide: 15)
+                Toast.show(icon: "doc.text", title: String(localized: "Compte rendu prêt"), message: url.deletingPathExtension().lastPathComponent,
+                           primary: (String(localized: "Ouvrir"), { NSWorkspace.shared.open(url) }),
+                           secondary: (String(localized: "Dossier"), { MeetingRecorder.revealFolder() }), autoHide: 15)
             } catch {
                 self.status = nil
                 self.changed()
-                Toast.show(icon: "exclamationmark.triangle", title: "Transcription impossible",
-                           message: error.localizedDescription + (Settings.shared.keepMeetingAudio ? " L'audio est gardé dans Réunions › Audio." : ""),
+                Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Transcription impossible"),
+                           message: error.localizedDescription + (Settings.shared.keepMeetingAudio ? " " + String(localized: "L'audio est gardé dans Réunions › Audio.") : ""),
                            autoHide: 12)
             }
             try? FileManager.default.removeItem(at: folder)
@@ -189,11 +189,11 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
             if (try? Self.mix([micURL] + (hasSystem ? [systemURL] : []), to: dest)) != nil { audioURL = dest }
         }
 
-        status = "Transcription de votre voix…"
+        status = String(localized: "Transcription de votre voix…")
         var lines = try await Transcriber.transcribe(micURL, model: model, timestamps: true)
             .map { Line(start: $0.start, speaker: "Moi", text: $0.text) }
         if hasSystem {
-            status = "Transcription des participants…"
+            status = String(localized: "Transcription des participants…")
             let others = (try? await Transcriber.transcribe(systemURL, model: model, timestamps: true)) ?? []
             lines += others.map { Line(start: $0.start, speaker: "Participants", text: $0.text) }
         }
@@ -214,12 +214,12 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         var summary: String?
         let plain = merged.map { "\($0.speaker) : \($0.text)" }.joined(separator: "\n")
         if Settings.shared.meetingSummary {
-            status = "Résumé avec Apple Intelligence…"
+            status = String(localized: "Résumé avec Apple Intelligence…")
             summary = await Self.summarize(plain)
         }
         // Sans Apple Intelligence : Claude ou Gemini, seulement si vous l'avez autorisé (la transcription est envoyée).
         if summary == nil, Settings.shared.meetingOnlineSummary, let provider = OnlineAI.title {
-            status = "Résumé avec \(provider)…"
+            status = String(localized: "Résumé avec \(provider)…")
             summary = try? await OnlineAI.complete(system: Self.summaryInstructions,
                                                    prompt: Self.summaryRequest + "\n\n" + String(plain.prefix(120_000)),
                                                    maxTokens: 2500)
@@ -259,7 +259,7 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         La transcription distingue « Moi » (la personne qui enregistre) et « Participants » (les autres).
         N'invente rien : ni nom, ni montant, ni date. Utilise seulement les noms cités dans la transcription,
         sinon « Moi » ou « Participants ».
-        """
+        """.inAppLanguage
     static let summaryRequest = """
         À partir de ce contenu de réunion, écris en Markdown, sans titre de premier niveau ni ligne « --- » :
         1. un court paragraphe de synthèse ;
@@ -433,10 +433,10 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         if !micBusy { promptedForCall = false; return }
         guard !promptedForCall, let meeting = Self.detectMeetingApp() else { return }
         promptedForCall = true
-        Toast.show(icon: "person.2.wave.2", title: "Appel détecté · \(meeting.name)",
-                   message: "Enregistrer et transcrire cette réunion ? Tout reste sur ce Mac.",
-                   primary: ("Enregistrer", { [weak self] in self?.start() }),
-                   secondary: ("Ignorer", {}), autoHide: 20)
+        Toast.show(icon: "person.2.wave.2", title: String(localized: "Appel détecté · \(meeting.name)"),
+                   message: String(localized: "Enregistrer et transcrire cette réunion ? Tout reste sur ce Mac."),
+                   primary: (String(localized: "Enregistrer la réunion", defaultValue: "Enregistrer"), { [weak self] in self?.start() }),
+                   secondary: (String(localized: "Ignorer"), {}), autoHide: 20)
     }
 }
 

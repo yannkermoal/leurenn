@@ -6,9 +6,9 @@ enum DashboardTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .day: return "Journée"
-        case .history: return "Historique"
-        case .projects: return "Projets"
+        case .day: return String(localized: "Journée")
+        case .history: return String(localized: "Historique")
+        case .projects: return String(localized: "Projets")
         }
     }
     var icon: String {
@@ -80,12 +80,12 @@ final class DashboardModel: ObservableObject {
     }
 
     var dayTitle: String {
-        if offset == 0 { return "Aujourd'hui" }
-        if offset == -1 { return "Hier" }
+        if offset == 0 { return String(localized: "Aujourd'hui") }
+        if offset == -1 { return String(localized: "Hier") }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "EEEE d MMMM"
-        return f.string(from: date).capitalized(with: Locale(identifier: "fr_FR"))
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
+        f.dateFormat = AppLanguage.isEnglish ? "EEEE, MMMM d" : "EEEE d MMMM"
+        return f.string(from: date).capitalized(with: f.locale)
     }
 
     func setCategory(_ category: ActivityCategory?, for key: ActivityKey) {
@@ -128,7 +128,7 @@ final class DashboardModel: ObservableObject {
     func saveDraft() {
         guard var project = draft else { return }
         project.name = project.name.trimmingCharacters(in: .whitespaces)
-        if project.name.isEmpty { project.name = "Projet sans nom" }
+        if project.name.isEmpty { project.name = String(localized: "Projet sans nom") }
         project.hourlyRate = Double(draftRate.replacingOccurrences(of: ",", with: ".")
             .trimmingCharacters(in: .whitespaces)) ?? 0
         let store = ProjectStore.shared
@@ -265,11 +265,11 @@ struct DashboardView: View {
                 GlassGroup(spacing: 6) {
                     HStack(spacing: 6) {
                         if model.draft == nil {
-                            NavButton(icon: "chevron.left", help: "Précédent") { step(-1) }
-                            NavButton(icon: "chevron.right", help: "Suivant") { step(1) }
+                            NavButton(icon: "chevron.left", help: String(localized: "Précédent")) { step(-1) }
+                            NavButton(icon: "chevron.right", help: String(localized: "Suivant")) { step(1) }
                                 .disabled(isCurrent).opacity(isCurrent ? 0.4 : 1)
                         }
-                        NavButton(icon: "xmark", help: "Fermer", action: onClose)
+                        NavButton(icon: "xmark", help: String(localized: "Fermer"), action: onClose)
                     }
                 }
             }
@@ -308,7 +308,7 @@ struct DashboardView: View {
         return Button { Settings.shared.trackTime.toggle() } label: {
             HStack(spacing: 5) {
                 Circle().fill(on ? Color.green : Color.orange).frame(width: 6, height: 6)
-                Text(on ? "Suivi actif" : "Suivi en pause")
+                Text(on ? String(localized: "Suivi actif") : String(localized: "Suivi en pause"))
             }
             .font(.system(size: 11, weight: .medium))
             .padding(.horizontal, 10)
@@ -316,7 +316,7 @@ struct DashboardView: View {
             .background(Capsule().fill(Color.white.opacity(0.08)))
         }
         .buttonStyle(.plain)
-        .help(on ? "Mettre le suivi en pause" : "Reprendre le suivi")
+        .help(on ? String(localized: "Mettre le suivi en pause") : String(localized: "Reprendre le suivi"))
     }
 }
 
@@ -332,7 +332,7 @@ private struct DayTab: View {
         let byProject = DayStats.byProject(stats.segments)
         tiles
         if model.isToday { focusCard }
-        Card(title: "Chronologie", icon: "calendar.day.timeline.left") {
+        Card(title: String(localized: "Chronologie"), icon: "calendar.day.timeline.left") {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("", selection: $model.colorByProject) {
                     Text("Catégories").tag(false)
@@ -362,18 +362,18 @@ private struct DayTab: View {
             ScoreTile(score: stats.score, hasData: stats.activeTime >= 300)
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
-                    StatTile(icon: "clock", color: .blue, title: "Temps actif", value: DayStats.format(stats.activeTime),
+                    StatTile(icon: "clock", color: .blue, title: String(localized: "Temps actif"), value: DayStats.format(stats.activeTime),
                              detail: goalText(stats.activeTime, Settings.shared.workGoalHours) ?? rangeText,
                              progress: goal(stats.activeTime, Settings.shared.workGoalHours))
-                    StatTile(icon: "scope", color: brandColor, title: "Concentration", value: DayStats.format(stats.focusTime),
-                             detail: goalText(stats.focusTime, Settings.shared.focusGoalHours) ?? (percent(stats.focusTime) + " du temps"),
+                    StatTile(icon: "scope", color: brandColor, title: String(localized: "Concentration"), value: DayStats.format(stats.focusTime),
+                             detail: goalText(stats.focusTime, Settings.shared.focusGoalHours) ?? String(localized: "\(percent(stats.focusTime)) du temps"),
                              progress: goal(stats.focusTime, Settings.shared.focusGoalHours))
                 }
                 HStack(spacing: 10) {
-                    StatTile(icon: "arrow.triangle.swap", color: .orange, title: "Changements",
-                             value: "\(stats.switches)", detail: "\(stats.switchesPerHour) par heure")
-                    StatTile(icon: "hand.raised", color: .pink, title: "Distractions",
-                             value: DayStats.format(stats.distractionTime), detail: percent(stats.distractionTime) + " du temps")
+                    StatTile(icon: "arrow.triangle.swap", color: .orange, title: String(localized: "Changements"),
+                             value: "\(stats.switches)", detail: String(localized: "\(stats.switchesPerHour) par heure"))
+                    StatTile(icon: "hand.raised", color: .pink, title: String(localized: "Distractions"),
+                             value: DayStats.format(stats.distractionTime), detail: String(localized: "\(percent(stats.distractionTime)) du temps"))
                 }
             }
         }
@@ -386,8 +386,8 @@ private struct DayTab: View {
 
     private func goalText(_ t: TimeInterval, _ hours: Double) -> String? {
         guard hours > 0 else { return nil }
-        let goal = hours.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(hours)) h" : String(format: "%.1f h", hours).replacingOccurrences(of: ".", with: ",")
-        return t >= hours * 3600 ? "Objectif de \(goal) atteint" : "\(Int(t / (hours * 36))) % de \(goal)"
+        let goal = hours.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(hours)) h" : String(format: "%.1f h", hours).replacingOccurrences(of: ".", with: AppLanguage.isEnglish ? "." : ",")
+        return t >= hours * 3600 ? String(localized: "Objectif de \(goal) atteint") : String(localized: "\(Int(t / (hours * 36))) % de \(goal)")
     }
 
     private func percent(_ t: TimeInterval) -> String {
@@ -426,7 +426,7 @@ private struct DayTab: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Session de concentration").font(.system(size: 13, weight: .semibold))
-                    Text(Settings.shared.blockDistractions ? "Les distractions seront interceptées" : "Minuteur dans la barre des menus")
+                    Text(Settings.shared.blockDistractions ? String(localized: "Les distractions seront interceptées") : String(localized: "Minuteur dans la barre des menus"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -443,8 +443,8 @@ private struct DayTab: View {
     // Chronologie détaillée, comme l'historique de Rize : blocs, fenêtres, projet de chaque bloc.
     private func entriesCard(_ entries: [TimeEntry]) -> some View {
         let shown = model.showAllEntries ? entries.reversed() : Array(entries.reversed().prefix(15))
-        return Card(title: "Historique détaillé", icon: "list.bullet.rectangle",
-                    trailing: "Cliquez sur un projet pour le changer") {
+        return Card(title: String(localized: "Historique détaillé"), icon: "list.bullet.rectangle",
+                    trailing: String(localized: "Cliquez sur un projet pour le changer")) {
             VStack(spacing: 2) {
                 ForEach(shown) { entry in
                     HStack(alignment: .top, spacing: 10) {
@@ -474,7 +474,7 @@ private struct DayTab: View {
                     Divider().opacity(0.4)
                 }
                 if entries.count > 15 {
-                    Button(model.showAllEntries ? "Afficher moins" : "Afficher les \(entries.count) blocs") {
+                    Button(model.showAllEntries ? String(localized: "Afficher moins") : String(localized: "Afficher les \(entries.count) blocs")) {
                         model.showAllEntries.toggle()
                     }
                     .buttonStyle(.borderless)
@@ -488,11 +488,11 @@ private struct DayTab: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "hourglass").font(.system(size: 26)).foregroundStyle(.secondary)
-            Text(model.isToday ? "La journée commence" : "Aucune activité ce jour-là")
+            Text(model.isToday ? String(localized: "La journée commence") : String(localized: "Aucune activité ce jour-là"))
                 .font(.system(size: 13, weight: .semibold))
             Text(model.isToday
-                 ? "Touch Present note automatiquement le temps passé dans chaque app. Revenez dans quelques minutes."
-                 : "Le suivi n'était pas actif.")
+                 ? String(localized: "Touch Present note automatiquement le temps passé dans chaque app. Revenez dans quelques minutes.")
+                 : String(localized: "Le suivi n'était pas actif."))
                 .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(24)
@@ -503,8 +503,8 @@ private struct DayTab: View {
         HStack(spacing: 6) {
             Image(systemName: "lock")
             Text(Settings.shared.dailySummary
-                 ? "Détails gardés sur ce Mac · synthèse dans \(NotesStorage.cloudName) › Journal"
-                 : "Tout reste sur ce Mac")
+                 ? String(localized: "Détails gardés sur ce Mac · synthèse dans \(NotesStorage.cloudName) › Journal")
+                 : String(localized: "Tout reste sur ce Mac"))
             Spacer()
             Button { model.exportSummary() } label: { Label("Synthèse Markdown", systemImage: "square.and.arrow.up") }
                 .buttonStyle(.borderless)
@@ -524,17 +524,17 @@ private struct HistoryTab: View {
     var body: some View {
         if let period = model.period {
             HStack(spacing: 10) {
-                StatTile(icon: "clock", color: .blue, title: "Temps actif", value: DayStats.format(period.activeTime),
+                StatTile(icon: "clock", color: .blue, title: String(localized: "Temps actif"), value: DayStats.format(period.activeTime),
                          detail: period.activeDays > 0
-                            ? "\(DayStats.format(period.activeTime / Double(period.activeDays))) par jour" : "—")
-                StatTile(icon: "scope", color: brandColor, title: "Concentration", value: DayStats.format(period.focusTime),
-                         detail: period.activeTime > 0 ? "\(Int(period.focusTime / period.activeTime * 100)) % du temps" : "—")
-                StatTile(icon: "gauge.with.dots.needle.67percent", color: .green, title: "Score moyen",
-                         value: period.score > 0 ? "\(period.score)" : "—", detail: "sur 100")
-                StatTile(icon: "calendar", color: .orange, title: "Jours actifs", value: "\(period.activeDays)",
-                         detail: "sur \(period.days.count)")
+                            ? String(localized: "\(DayStats.format(period.activeTime / Double(period.activeDays))) par jour") : "—")
+                StatTile(icon: "scope", color: brandColor, title: String(localized: "Concentration"), value: DayStats.format(period.focusTime),
+                         detail: period.activeTime > 0 ? String(localized: "\(Int(period.focusTime / period.activeTime * 100)) % du temps") : "—")
+                StatTile(icon: "gauge.with.dots.needle.67percent", color: .green, title: String(localized: "Score moyen"),
+                         value: period.score > 0 ? "\(period.score)" : "—", detail: String(localized: "sur 100"))
+                StatTile(icon: "calendar", color: .orange, title: String(localized: "Jours actifs"), value: "\(period.activeDays)",
+                         detail: String(localized: "sur \(period.days.count)"))
             }
-            Card(title: "Jour par jour", icon: "chart.bar", trailing: "Cliquez sur un jour pour l'ouvrir") {
+            Card(title: String(localized: "Jour par jour"), icon: "chart.bar", trailing: String(localized: "Cliquez sur un jour pour l'ouvrir")) {
                 DayBars(period: period) { model.open(day: $0) }
             }
             let segments = period.segments
@@ -561,7 +561,7 @@ private struct DayBars: View {
     var body: some View {
         let maxTime = max(3600, period.days.map(\.stats.activeTime).max() ?? 0)
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         f.dateFormat = period.kind == .week ? "EEE d" : "d"
         return HStack(alignment: .bottom, spacing: period.kind == .week ? 10 : 3) {
             ForEach(Array(period.days.enumerated()), id: \.offset) { _, day in
@@ -595,8 +595,8 @@ private struct DayBars: View {
         .padding(.bottom, 20)
         .overlay(alignment: .bottomLeading) {
             HStack(spacing: 12) {
-                Legend(color: brandColor, text: "Concentration")
-                Legend(color: Color.white.opacity(0.22), text: "Temps actif")
+                Legend(color: brandColor, text: String(localized: "Concentration"))
+                Legend(color: Color.white.opacity(0.22), text: String(localized: "Temps actif"))
             }
         }
     }
@@ -623,12 +623,12 @@ private struct ProjectsTab: View {
         let total = lines.reduce(0.0) { $0 + $1.amount }
         let billedTime = lines.filter { $0.project?.billable == true }.reduce(0.0) { $0 + $1.time }
         HStack(spacing: 10) {
-            StatTile(icon: "eurosign.circle", color: .green, title: "Facturable", value: Billing.money(total),
-                     detail: "sur la période")
-            StatTile(icon: "clock.badge.checkmark", color: brandColor, title: "Temps facturable",
-                     value: DayStats.format(billedTime), detail: "\(ProjectStore.shared.active.count) projet(s)")
-            StatTile(icon: "questionmark.folder", color: .orange, title: "Sans projet",
-                     value: DayStats.format(lines.first { $0.project == nil }?.time ?? 0), detail: "à attribuer")
+            StatTile(icon: "eurosign.circle", color: .green, title: String(localized: "Facturable"), value: Billing.money(total),
+                     detail: String(localized: "sur la période"))
+            StatTile(icon: "clock.badge.checkmark", color: brandColor, title: String(localized: "Temps facturable"),
+                     value: DayStats.format(billedTime), detail: String(localized: "\(ProjectStore.shared.active.count) projet(s)"))
+            StatTile(icon: "questionmark.folder", color: .orange, title: String(localized: "Sans projet"),
+                     value: DayStats.format(lines.first { $0.project == nil }?.time ?? 0), detail: String(localized: "à attribuer"))
         }
         let projects = ProjectStore.shared.projects
         if projects.isEmpty {
@@ -658,7 +658,7 @@ private struct ProjectsTab: View {
             }
         }
         if let unassigned = model.period.map({ suggestions($0) }), !unassigned.isEmpty, !projects.isEmpty {
-            Card(title: "Temps sans projet", icon: "questionmark.folder", trailing: "Attribuez un site ou une app à un projet") {
+            Card(title: String(localized: "Temps sans projet"), icon: "questionmark.folder", trailing: String(localized: "Attribuez un site ou une app à un projet")) {
                 VStack(spacing: 6) {
                     ForEach(unassigned.prefix(8), id: \.rule) { item in
                         HStack(spacing: 10) {
@@ -718,7 +718,7 @@ private struct ProjectRow: View {
                                 .background(Capsule().fill(Color.white.opacity(0.1)))
                         }
                     }
-                    Text(project.rules.isEmpty ? "Aucune règle : attribuez des blocs à la main"
+                    Text(project.rules.isEmpty ? String(localized: "Aucune règle : attribuez des blocs à la main")
                          : project.rules.map(ProjectStore.label(for:)).joined(separator: " · "))
                         .font(.system(size: 10.5)).foregroundStyle(.tertiary).lineLimit(1)
                 }
@@ -726,7 +726,7 @@ private struct ProjectRow: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(DayStats.format(line?.time ?? 0)).font(.system(size: 13, weight: .semibold).monospacedDigit())
                     Text(project.billable && project.hourlyRate > 0
-                         ? "\(Billing.money(line?.amount ?? 0)) · \(Billing.money(project.hourlyRate))/h" : "non facturé")
+                         ? "\(Billing.money(line?.amount ?? 0)) · \(Billing.money(project.hourlyRate))/h" : String(localized: "non facturé"))
                         .font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.tertiary)
@@ -753,16 +753,16 @@ private struct ProjectEditor: View {
                     Button { model.draft = nil } label: { Label("Projets", systemImage: "chevron.left") }
                         .buttonStyle(.borderless).font(.system(size: 12))
                     Spacer()
-                    Text(isNew ? "Nouveau projet" : "Modifier le projet").font(.system(size: 13, weight: .semibold))
+                    Text(isNew ? String(localized: "Nouveau projet") : String(localized: "Modifier le projet")).font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Button("Enregistrer") { model.saveDraft() }.modifier(FocusButton(prominent: true))
                         .keyboardShortcut(.defaultAction)
                 }
-                Card(title: "Projet", icon: "folder") {
+                Card(title: String(localized: "Projet"), icon: "folder") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Field(label: "Nom") { TextField("Site de Dupont & Fils", text: binding.name) }
-                        Field(label: "Client") { TextField("Dupont & Fils (facultatif)", text: binding.client) }
-                        Field(label: "Taux horaire") {
+                        Field(label: String(localized: "Nom")) { TextField("Site de Dupont & Fils", text: binding.name) }
+                        Field(label: String(localized: "Client")) { TextField("Dupont & Fils (facultatif)", text: binding.client) }
+                        Field(label: String(localized: "Taux horaire")) {
                             HStack(spacing: 4) {
                                 TextField("0", text: $model.draftRate).frame(width: 70)
                                 Text("€ / h").foregroundStyle(.secondary)
@@ -770,7 +770,7 @@ private struct ProjectEditor: View {
                                 Toggle("Facturable", isOn: binding.billable).toggleStyle(.switch).controlSize(.mini)
                             }
                         }
-                        Field(label: "Couleur") {
+                        Field(label: String(localized: "Couleur")) {
                             HStack(spacing: 8) {
                                 ForEach(Project.colors.indices, id: \.self) { i in
                                     Button { model.draft?.colorIndex = i } label: {
@@ -789,7 +789,7 @@ private struct ProjectEditor: View {
                 rulesCard(draft)
                 HStack {
                     if !isNew {
-                        Button(draft.archived ? "Désarchiver" : "Archiver") { model.draft?.archived.toggle() }
+                        Button(draft.archived ? String(localized: "Désarchiver") : String(localized: "Archiver")) { model.draft?.archived.toggle() }
                             .modifier(FocusButton(prominent: false))
                         Button("Supprimer le projet", role: .destructive) { model.deleteDraft() }
                             .buttonStyle(.borderless).font(.system(size: 12)).foregroundStyle(.red)
@@ -803,7 +803,7 @@ private struct ProjectEditor: View {
     }
 
     private func rulesCard(_ draft: Project) -> some View {
-        Card(title: "Ce qui compte pour ce projet", icon: "line.3.horizontal.decrease.circle") {
+        Card(title: String(localized: "Ce qui compte pour ce projet"), icon: "line.3.horizontal.decrease.circle") {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Un site (« github.com/dupont »), une app (« Figma ») ou un mot présent dans le titre de la fenêtre (nom du dossier, du dépôt, du document…).")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -834,8 +834,8 @@ private struct ProjectEditor: View {
                     FlowChips(items: suggestions) { model.addRuleToDraft($0) }
                 }
                 let matched = matchedTime(draft)
-                Text(matched > 0 ? "Ces règles correspondent à \(DayStats.format(matched)) sur les 30 derniers jours."
-                     : "Aucune activité ne correspond encore sur les 30 derniers jours.")
+                Text(matched > 0 ? String(localized: "Ces règles correspondent à \(DayStats.format(matched)) sur les 30 derniers jours.")
+                     : String(localized: "Aucune activité ne correspond encore sur les 30 derniers jours."))
                     .font(.system(size: 11)).foregroundStyle(matched > 0 ? Color.green : Color.secondary)
             }
         }
@@ -918,12 +918,12 @@ private struct ProjectsCard: View {
 
     var body: some View {
         let amount = lines.reduce(0.0) { $0 + $1.amount }
-        Card(title: "Projets", icon: "folder", trailing: amount > 0 ? "Facturable : \(Billing.money(amount))" : nil) {
+        Card(title: String(localized: "Projets"), icon: "folder", trailing: amount > 0 ? String(localized: "Facturable : \(Billing.money(amount))") : nil) {
             VStack(spacing: 8) {
                 ForEach(lines.filter { $0.time >= 60 }) { line in
                     HStack(spacing: 10) {
                         Circle().fill(line.project?.color ?? Color.white.opacity(0.25)).frame(width: 9, height: 9)
-                        Text(line.project?.name ?? "Sans projet").font(.system(size: 12, weight: .medium))
+                        Text(line.project?.name ?? String(localized: "Sans projet")).font(.system(size: 12, weight: .medium))
                             .foregroundStyle(line.project == nil ? .secondary : .primary)
                         if let client = line.project?.client, !client.isEmpty {
                             Text(client).font(.system(size: 10.5)).foregroundStyle(.tertiary)
@@ -956,7 +956,7 @@ private struct CategoriesCard: View {
     let total: TimeInterval
 
     var body: some View {
-        Card(title: "Catégories", icon: "square.stack.3d.up") {
+        Card(title: String(localized: "Catégories"), icon: "square.stack.3d.up") {
             VStack(alignment: .leading, spacing: 12) {
                 GeometryReader { geo in
                     HStack(spacing: 2) {
@@ -994,7 +994,7 @@ private struct AppsCard: View {
 
     var body: some View {
         let top = items.first?.time ?? 1
-        Card(title: "Apps et sites", icon: "app.badge", trailing: "Clic sur la catégorie : catégorie et projet") {
+        Card(title: String(localized: "Apps et sites"), icon: "app.badge", trailing: String(localized: "Clic sur la catégorie : catégorie et projet")) {
             VStack(spacing: 6) {
                 ForEach(items) { item in
                     HStack(spacing: 10) {
@@ -1078,7 +1078,7 @@ private struct ProjectChip: View {
         } label: {
             HStack(spacing: 4) {
                 Circle().fill(project?.color ?? Color.white.opacity(0.3)).frame(width: 6, height: 6)
-                Text(project?.name ?? "Projet ?").lineLimit(1)
+                Text(project?.name ?? String(localized: "Projet ?")).lineLimit(1)
                 if manual { Image(systemName: "hand.point.up.left.fill").font(.system(size: 7)) }
             }
             .font(.system(size: 10, weight: .semibold))
@@ -1187,7 +1187,7 @@ private struct ScoreTile: View {
         .frame(width: 150)
         .frame(maxHeight: .infinity)
         .modifier(GroupFill(cornerRadius: 18, color: Color.white.opacity(0.06)))
-        .help("Part du temps passé en blocs de concentration (60 %), peu de distractions (25 %), peu de changements d'app (15 %).")
+        .help(String(localized: "Part du temps passé en blocs de concentration (60 %), peu de distractions (25 %), peu de changements d'app (15 %)."))
     }
 }
 

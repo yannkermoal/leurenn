@@ -45,6 +45,8 @@ cp "$TRANSCRIBE"/lib/*.dylib "$APP/Contents/Frameworks/"
 cp -R "$TRANSCRIBE/licenses/" "$APP/Contents/Resources/Licences/transcribe.cpp/"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Langues : français (textes du code) et anglais (Localizable.strings, clé = texte français).
+for lproj in Resources/*.lproj; do cp -R "$lproj" "$APP/Contents/Resources/"; done
 
 if [ ! -f "$BUILD_DIR/AppIcon.icns" ]; then
   echo "→ Création de l'icône…"

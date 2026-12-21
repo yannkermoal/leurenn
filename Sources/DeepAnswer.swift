@@ -13,7 +13,7 @@ enum AnswerMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .simple: return "Simple"
-        case .extended: return "Étendu"
+        case .extended: return String(localized: "Étendu")
         case .expert: return "Expert"
         }
     }
@@ -27,9 +27,11 @@ enum DeepConfig {
 
     static func set(_ mode: AnswerMode) {
         UserDefaults.standard.set(mode.rawValue, forKey: "answerMode")
-        Toast.show(icon: "text.bubble", title: "Réponses : mode \(mode.title)",
-                   message: mode == .simple ? "Une réponse courte sur 8 passages."
-                       : "\(calls(mode)) appel\(calls(mode) > 1 ? "s" : "") à l'IA par question, sur \(passageCount) passages.",
+        let n = calls(mode)
+        Toast.show(icon: "text.bubble", title: String(localized: "Réponses : mode \(mode.title)"),
+                   message: mode == .simple ? String(localized: "Une réponse courte sur 8 passages.")
+                       : n > 1 ? String(localized: "\(n) appels à l'IA par question, sur \(passageCount) passages.")
+                       : String(localized: "\(n) appel à l'IA par question, sur \(passageCount) passages."),
                    autoHide: 3)
     }
 
@@ -85,7 +87,17 @@ enum AnswerAI {
 
 /// Une affirmation de l'analyste ou une objection du contradicteur, avec sa source et sa citation.
 struct Claim: Equatable {
-    enum Support: String { case yes = "oui", partial = "partiel", no = "non" }
+    enum Support: String {
+        case yes = "oui", partial = "partiel", no = "non"
+        /// Affiché dans le rapport (le rawValue est le mot attendu du vérificateur).
+        var title: String {
+            switch self {
+            case .yes: return String(localized: "oui")
+            case .partial: return String(localized: "partiel")
+            case .no: return String(localized: "non")
+            }
+        }
+    }
     var text: String
     /// Numéro du passage cité, à partir de 1.
     var source: Int?
@@ -121,7 +133,7 @@ enum DeepAnswer {
     MANQUE: ce que les passages ne permettent pas d'affirmer (facultatif, une ligne par manque)
     Si les passages ne répondent pas à la question, écris CONCLUSION: les documents ne répondent pas à cette question, \
     puis une ligne MANQUE. N'invente ni source, ni extrait, ni connaissance extérieure.
-    """
+    """.inAppLanguage
 
     static let contradictorInstructions = """
     Tu es le contradicteur. On te donne une question, la réponse de l'analyste et les mêmes passages numérotés. \
@@ -133,7 +145,7 @@ enum DeepAnswer {
     L'extrait vient toujours en fin de ligne, juste après le numéro.)
     VERDICT: solide, à nuancer ou fragile — une phrase qui justifie
     Si rien ne fragilise la réponse, écris seulement la ligne VERDICT. Ne t'appuie que sur les passages.
-    """
+    """.inAppLanguage
 
     static let verifierInstructions = """
     Tu es le vérificateur. Pour chaque affirmation numérotée, dis si le passage cité la soutient vraiment, \
@@ -148,9 +160,14 @@ enum DeepAnswer {
 
     // MARK: Passages
 
-    static func dateText(_ date: Date?) -> String {
+    static func dateText(_ date: Date?, shown: Bool = false) -> String {
         guard let date else { return "" }
         let f = DateFormatter()
+        if shown && AppLanguage.isEnglish {
+            f.locale = Locale(identifier: "en_US")
+            f.setLocalizedDateFormatFromTemplate("dMMMMyyyy")
+            return String(localized: ", fichier du \(f.string(from: date))")
+        }
         f.locale = Locale(identifier: "fr_FR")
         f.dateFormat = "d MMMM yyyy"
         return ", fichier du \(f.string(from: date))"
@@ -296,11 +313,13 @@ enum DeepAnswer {
 
     static func flags(_ c: Claim, count: Int) -> String {
         var notes: [String] = []
-        if let n = c.source, !(1...max(1, count)).contains(n) { notes.append("⚠︎ source inexistante") }
-        if c.quoteFound == false { notes.append("⚠︎ extrait introuvable dans la source") }
+        if let n = c.source, !(1...max(1, count)).contains(n) { notes.append(String(localized: "⚠︎ source inexistante")) }
+        if c.quoteFound == false { notes.append(String(localized: "⚠︎ extrait introuvable dans la source")) }
         switch c.support {
-        case .no?: notes.append("⚠︎ la source ne le dit pas" + (c.reason.isEmpty ? "" : " : \(c.reason)"))
-        case .partial?: notes.append("◐ en partie" + (c.reason.isEmpty ? "" : " : \(c.reason)"))
+        case .no?: notes.append(c.reason.isEmpty ? String(localized: "⚠︎ la source ne le dit pas")
+                                : String(localized: "⚠︎ la source ne le dit pas : \(c.reason)"))
+        case .partial?: notes.append(c.reason.isEmpty ? String(localized: "◐ en partie")
+                                     : String(localized: "◐ en partie : \(c.reason)"))
         default: break
         }
         return notes.isEmpty ? "" : " — _\(notes.joined(separator: " ; "))_"
@@ -312,18 +331,19 @@ enum DeepAnswer {
     }
 
     static func display(_ r: DeepResult, count: Int) -> String {
-        var out = "**Conclusion.** \(r.conclusion)"
+        var out = "**" + String(localized: "Conclusion.") + "** \(r.conclusion)"
         if !r.arguments.isEmpty {
-            out += "\n\n**Arguments**\n" + r.arguments.map { line($0, count: count) }.joined(separator: "\n")
+            out += "\n\n**" + String(localized: "Arguments") + "**\n" + r.arguments.map { line($0, count: count) }.joined(separator: "\n")
         }
         if !r.gaps.isEmpty {
-            out += "\n\n**Ce que les documents ne disent pas**\n" + r.gaps.map { "• \($0)" }.joined(separator: "\n")
+            out += "\n\n**" + String(localized: "Ce que les documents ne disent pas") + "**\n"
+                + r.gaps.map { "• \($0)" }.joined(separator: "\n")
         }
         if r.verdict != nil || !r.objections.isEmpty {
-            out += "\n\n**Contradicteur**" + (r.verdict.map { " — \($0)" } ?? "")
+            out += "\n\n**" + String(localized: "Contradicteur") + "**" + (r.verdict.map { " — \($0)" } ?? "")
             if !r.objections.isEmpty { out += "\n" + r.objections.map { line($0, count: count) }.joined(separator: "\n") }
         }
-        if let summary = summary(r) { out += "\n\n**Vérification.** \(summary)" }
+        if let summary = summary(r) { out += "\n\n**" + String(localized: "Vérification.") + "** \(summary)" }
         return out
     }
 
@@ -334,18 +354,20 @@ enum DeepAnswer {
         let checked = all.filter { $0.quoteFound != nil }
         if !checked.isEmpty {
             let found = checked.filter { $0.quoteFound == true }.count
-            parts.append("\(found) extrait\(found > 1 ? "s" : "") retrouvé\(found > 1 ? "s" : "") mot pour mot sur \(checked.count)")
+            parts.append(found > 1 ? String(localized: "\(found) extraits retrouvés mot pour mot sur \(checked.count)")
+                         : String(localized: "\(found) extrait retrouvé mot pour mot sur \(checked.count)"))
         }
         let judged = all.filter { $0.support != nil }
         if !judged.isEmpty {
             let yes = judged.filter { $0.support == .yes }.count, partial = judged.filter { $0.support == .partial }.count
             let no = judged.count - yes - partial
-            var s = "\(yes) affirmation\(yes > 1 ? "s" : "") soutenue\(yes > 1 ? "s" : "") par sa source"
-            if partial > 0 { s += ", \(partial) en partie" }
-            if no > 0 { s += ", \(no) non" }
+            var s = yes > 1 ? String(localized: "\(yes) affirmations soutenues par sa source")
+                : String(localized: "\(yes) affirmation soutenue par sa source")
+            if partial > 0 { s += String(localized: ", \(partial) en partie") }
+            if no > 0 { s += String(localized: ", \(no) non") }
             parts.append(s)
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " ; ") + "."
+        return parts.isEmpty ? nil : parts.joined(separator: String(localized: " ; ")) + "."
     }
 
     // MARK: Déroulé
@@ -358,19 +380,19 @@ enum DeepAnswer {
         let dates = store.modificationDates(Set(passages.map(\.path)))
         let context = numbered(passages, texts: texts, dates: dates)
 
-        await stage("Analyste : construction des arguments sur \(passages.count) passages…")
+        await stage(String(localized: "Analyste : construction des arguments sur \(passages.count) passages…"))
         let raw = try await AnswerAI.complete(system: analystInstructions,
                                               prompt: "Passages :\n\n\(context)\n\nQuestion : \(question)")
         try Task.checkCancellation()
         var result = analysis(raw)
-        result.steps.append("Analyste")
+        result.steps.append(String(localized: "Analyste"))
         if DeepConfig.checksQuotes(mode) {
             checkQuotes(&result.arguments, texts: texts)
-            result.steps.append("Extraits contrôlés")
+            result.steps.append(String(localized: "Extraits contrôlés"))
         }
 
         if DeepConfig.contradicts(mode), !result.arguments.isEmpty {
-            await stage("Contradicteur : recherche des faiblesses…")
+            await stage(String(localized: "Contradicteur : recherche des faiblesses…"))
             let answer = (["CONCLUSION: \(result.conclusion)"] + result.arguments.map {
                 "ARGUMENT: \($0.text)" + ($0.source.map { " [\($0)]" } ?? "")
             }).joined(separator: "\n")
@@ -381,13 +403,13 @@ enum DeepAnswer {
             result.objections = parsed.objections
             result.verdict = parsed.verdict
             if DeepConfig.checksQuotes(mode) { checkQuotes(&result.objections, texts: texts) }
-            result.steps.append("Contradicteur")
+            result.steps.append(String(localized: "Contradicteur"))
         }
 
         if DeepConfig.verifiesWithAI(mode) {
             let claims = result.arguments + result.objections
             if claims.contains(where: { $0.source.map { texts.indices.contains($0 - 1) } ?? false }) {
-                await stage("Vérification : chaque affirmation relue avec sa source…")
+                await stage(String(localized: "Vérification : chaque affirmation relue avec sa source…"))
                 let rawChecks = try await AnswerAI.complete(system: verifierInstructions,
                     prompt: verifierPrompt(question: question, claims: claims, objectionsFrom: result.arguments.count, texts: texts),
                     maxTokens: 2000)
@@ -402,7 +424,7 @@ enum DeepAnswer {
                         result.objections[i - result.arguments.count].reason = reason
                     }
                 }
-                result.steps.append("Affirmations vérifiées")
+                result.steps.append(String(localized: "Affirmations vérifiées"))
             }
         }
         result.display = display(result, count: passages.count)
@@ -424,36 +446,56 @@ enum DeepAnswer {
 
     static func report(_ r: DeepResult, question: String, passages: [PassageHit], model: String, date: Date = Date()) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "d MMMM yyyy 'à' HH:mm"
+        if AppLanguage.isEnglish {
+            f.locale = Locale(identifier: "en_US")
+            f.setLocalizedDateFormatFromTemplate("dMMMMyyyyjmm")
+        } else {
+            f.locale = Locale(identifier: "fr_FR")
+            f.dateFormat = "d MMMM yyyy 'à' HH:mm"
+        }
         let dates = LibraryStore.shared.modificationDates(Set(passages.map(\.path)))
         // Même numérotation que le lanceur : ordre de première citation.
         let order = citationOrder(r, count: passages.count)
         func ref(_ n: Int?) -> String { n.flatMap { order.firstIndex(of: $0) }.map { " [\($0 + 1)]" } ?? "" }
         func block(_ c: Claim) -> String {
             var s = "- \(c.text)\(ref(c.source))"
-            if let q = c.quote { s += "\n  > « \(q) »" + (c.quoteFound == false ? " — extrait introuvable dans la source" : "") }
-            if let support = c.support { s += "\n  Vérification : \(support.rawValue)" + (c.reason.isEmpty ? "" : " — \(c.reason)") }
+            if let q = c.quote {
+                s += "\n  > " + String(localized: "« \(q) »")
+                    + (c.quoteFound == false ? " — " + String(localized: "extrait introuvable dans la source") : "")
+            }
+            if let support = c.support {
+                s += "\n  " + String(localized: "Vérification : \(support.title)") + (c.reason.isEmpty ? "" : " — \(c.reason)")
+            }
             return s
         }
-        var out = "# \(question)\n\n_\(f.string(from: date)) · \(model) · étapes : \(r.steps.joined(separator: ", "))_\n\n"
-        out += "## Conclusion\n\n\(r.conclusion)\n"
-        if !r.arguments.isEmpty { out += "\n## Arguments\n\n" + r.arguments.map(block).joined(separator: "\n") + "\n" }
-        if !r.gaps.isEmpty { out += "\n## Ce que les documents ne disent pas\n\n" + r.gaps.map { "- \($0)" }.joined(separator: "\n") + "\n" }
+        let steps = String(localized: "étapes : \(r.steps.joined(separator: ", "))")
+        var out = "# \(question)\n\n_\(f.string(from: date)) · \(model) · \(steps)_\n\n"
+        out += "## " + String(localized: "Conclusion") + "\n\n\(r.conclusion)\n"
+        if !r.arguments.isEmpty {
+            out += "\n## " + String(localized: "Arguments") + "\n\n" + r.arguments.map(block).joined(separator: "\n") + "\n"
+        }
+        if !r.gaps.isEmpty {
+            out += "\n## " + String(localized: "Ce que les documents ne disent pas") + "\n\n"
+                + r.gaps.map { "- \($0)" }.joined(separator: "\n") + "\n"
+        }
         if r.verdict != nil || !r.objections.isEmpty {
-            out += "\n## Contradicteur\n\n" + (r.verdict.map { "**Verdict** : \($0)\n\n" } ?? "")
+            out += "\n## " + String(localized: "Contradicteur") + "\n\n"
+                + (r.verdict.map { String(localized: "**Verdict** : \($0)") + "\n\n" } ?? "")
             out += r.objections.map(block).joined(separator: "\n") + "\n"
         }
-        if let s = summary(r) { out += "\n## Vérification\n\n\(s)\n" }
-        out += "\n## Sources\n\n"
+        if let s = summary(r) { out += "\n## " + String(localized: "Vérification") + "\n\n\(s)\n" }
+        out += "\n## " + String(localized: "Sources") + "\n\n"
         for (k, n) in order.enumerated() {
             let hit = passages[n - 1]
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             let link = URL(fileURLWithPath: hit.path).absoluteString
-            out += "\(k + 1). \(hit.title) — [\(hit.fileName)\(page)](\(link))\(dateText(dates[hit.path]))\n"
+            out += "\(k + 1). \(hit.title) — [\(hit.fileName)\(page)](\(link))\(dateText(dates[hit.path], shown: true))\n"
         }
         let unused = passages.count - order.count
-        if unused > 0 { out += "\n_\(unused) autre\(unused > 1 ? "s" : "") passage\(unused > 1 ? "s" : "") lu\(unused > 1 ? "s" : "") sans être cité\(unused > 1 ? "s" : "")._\n" }
+        if unused > 0 {
+            out += "\n_" + (unused > 1 ? String(localized: "\(unused) autres passages lus sans être cités.")
+                             : String(localized: "\(unused) autre passage lu sans être cité.")) + "_\n"
+        }
         return out
     }
 

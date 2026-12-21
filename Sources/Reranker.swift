@@ -28,7 +28,7 @@ enum RerankConfig {
 
     static var title: String {
         switch provider {
-        case .off: return "aucun"
+        case .off: return String(localized: "aucun")
         case .local: return localModel
         case .voyage: return "Voyage " + voyageModel
         }
@@ -40,9 +40,9 @@ enum Reranker {
         case unreachable(String), http(Int, String), format
         var errorDescription: String? {
             switch self {
-            case .unreachable(let url): return "Le reranker ne répond pas à \(url)."
-            case .http(let code, let detail): return "Reranker : erreur \(code)\(detail.isEmpty ? "" : " (\(detail))")."
-            case .format: return "Réponse du reranker illisible : est-ce bien un serveur de reranking (/rerank) ?"
+            case .unreachable(let url): return String(localized: "Le reranker ne répond pas à \(url).")
+            case .http(let code, let detail): return String(localized: "Reranker : erreur \(code)\(detail.isEmpty ? "" : " (\(detail))").")
+            case .format: return String(localized: "Réponse du reranker illisible : est-ce bien un serveur de reranking (/rerank) ?")
             }
         }
     }
@@ -134,9 +134,9 @@ enum Reranker {
             let s = try await scores(query: "Pourquoi ma requête fetch vers une autre API est-elle bloquée (CORS) ?", texts: texts)
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             guard s.count == 3, s[1] > s[0], s[1] > s[2] else {
-                return (false, "Le reranker répond, mais classe mal un exemple évident : est-ce bien un modèle de reranking ?")
+                return (false, String(localized: "Le reranker répond, mais classe mal un exemple évident : est-ce bien un modèle de reranking ?"))
             }
-            return (true, "\(RerankConfig.title) répond et classe juste, en \(ms) ms.")
+            return (true, String(localized: "\(RerankConfig.title) répond et classe juste, en \(ms) ms."))
         } catch {
             return (false, error.localizedDescription)
         }

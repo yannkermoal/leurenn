@@ -21,7 +21,7 @@ final class SystemMonitor: ObservableObject {
         /// Octets par seconde.
         var download: Double = 0, upload: Double = 0
     }
-    struct Disk { var name = "Disque", total: Double = 0, used: Double = 0 }
+    struct Disk { var name = String(localized: "Disque"), total: Double = 0, used: Double = 0 }
 
     @Published private(set) var memory = Memory()
     @Published private(set) var cores: [Core] = []
@@ -94,7 +94,7 @@ final class SystemMonitor: ObservableObject {
             let text = data.map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
             DispatchQueue.main.async {
                 self?.fetchingPublicIP = false
-                self?.publicIP = (text?.isEmpty == false && text!.count < 60) ? text : "indisponible"
+                self?.publicIP = (text?.isEmpty == false && text!.count < 60) ? text : String(localized: "indisponible")
             }
         }.resume()
     }
@@ -161,7 +161,7 @@ final class SystemMonitor: ObservableObject {
         guard let store = SCDynamicStoreCreate(nil, "TouchPresent" as CFString, nil, nil),
               let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any],
               let primary = global["PrimaryInterface"] as? String else {
-            result.connection = "Hors ligne"
+            result.connection = String(localized: "Hors ligne")
             previousBytes = nil
             return result
         }
@@ -225,7 +225,7 @@ final class SystemMonitor: ObservableObject {
         guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys),
               let total = values.volumeTotalCapacity else { return Disk() }
         let free = Double(values.volumeAvailableCapacityForImportantUsage ?? 0)
-        return Disk(name: values.volumeLocalizedName ?? "Disque", total: Double(total), used: max(0, Double(total) - free))
+        return Disk(name: values.volumeLocalizedName ?? String(localized: "Disque"), total: Double(total), used: max(0, Double(total) - free))
     }
 
     // MARK: Formats
@@ -233,7 +233,7 @@ final class SystemMonitor: ObservableObject {
     /// « 8,33 Go » (mémoire en base 1024, disque en base 1000, comme macOS).
     static func bytes(_ value: Double, binary: Bool = false) -> String {
         let unit: Double = binary ? 1024 : 1000
-        let names = ["o", "Ko", "Mo", "Go", "To"]
+        let names = [String(localized: "o"), String(localized: "Ko"), String(localized: "Mo"), String(localized: "Go"), String(localized: "To")]
         var v = value, i = 0
         while v >= unit && i < names.count - 1 { v /= unit; i += 1 }
         let digits = i == 0 ? 0 : (v < 10 ? 2 : v < 100 ? 1 : 0)
@@ -245,10 +245,10 @@ final class SystemMonitor: ObservableObject {
         return (String(parts[0]), String(parts[1]) + "/s")
     }
 
-    static func percent(_ fraction: Double) -> String { number(fraction * 100, 1) + " %" }
+    static func percent(_ fraction: Double) -> String { number(fraction * 100, 1) + (AppLanguage.isEnglish ? "%" : " %") }
 
     static func number(_ value: Double, _ digits: Int) -> String {
-        String(format: "%.\(digits)f", value).replacingOccurrences(of: ".", with: ",")
+        String(format: "%.\(digits)f", value).replacingOccurrences(of: ".", with: AppLanguage.isEnglish ? "." : ",")
     }
 }
 
@@ -280,15 +280,15 @@ struct SystemMonitorView: View {
 
     private var memoryCard: some View {
         let m = monitor.memory
-        return card("memorychip", "Mémoire") {
+        return card("memorychip", String(localized: "Mémoire")) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     big(m.total > 0 ? SystemMonitor.percent(m.used / m.total) : "—")
                     detail(SystemMonitor.bytes(m.used, binary: true) + " / " + SystemMonitor.bytes(m.total, binary: true))
                     Spacer(minLength: 6)
                     HStack(spacing: 6) {
-                        chip("gauge.with.dots.needle.33percent", SystemMonitor.number(m.pressure, 0) + " %", help: "Pression mémoire")
-                        chip("arrow.left.arrow.right", SystemMonitor.bytes(m.swap, binary: true), help: "Mémoire d'échange (swap)")
+                        chip("gauge.with.dots.needle.33percent", SystemMonitor.number(m.pressure, 0) + (AppLanguage.isEnglish ? "%" : " %"), help: String(localized: "Pression mémoire"))
+                        chip("arrow.left.arrow.right", SystemMonitor.bytes(m.swap, binary: true), help: String(localized: "Mémoire d'échange (swap)"))
                     }
                 }
                 Spacer()
@@ -303,12 +303,12 @@ struct SystemMonitorView: View {
         let cores = monitor.cores
         let user = cores.isEmpty ? 0 : cores.reduce(0) { $0 + $1.user } / Double(cores.count)
         let system = cores.isEmpty ? 0 : cores.reduce(0) { $0 + $1.system } / Double(cores.count)
-        return card("cpu", "Processeur") {
+        return card("cpu", String(localized: "Processeur")) {
             VStack(alignment: .leading, spacing: 4) {
                 big(SystemMonitor.percent(user + system))
                 HStack(spacing: 10) {
-                    legend(Self.app, "Utilisateur " + SystemMonitor.number(user * 100, 0) + " %")
-                    legend(Self.wired, "Système " + SystemMonitor.number(system * 100, 0) + " %")
+                    legend(Self.app, String(localized: "Utilisateur \(SystemMonitor.number(user * 100, 0)) %"))
+                    legend(Self.wired, String(localized: "Système \(SystemMonitor.number(system * 100, 0)) %"))
                 }
                 Spacer(minLength: 6)
                 HStack(alignment: .bottom, spacing: 4) {
@@ -334,10 +334,10 @@ struct SystemMonitorView: View {
     private var networkCard: some View {
         let n = monitor.network
         let down = SystemMonitor.rate(n.download), up = SystemMonitor.rate(n.upload)
-        return card("network", "Réseau") {
+        return card("network", String(localized: "Réseau")) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    detail("Connexion")
+                    detail(String(localized: "Connexion"))
                     Text(n.connection).font(Nacre.display(15, .semibold))
                 }
                 Spacer()
@@ -353,7 +353,7 @@ struct SystemMonitorView: View {
                     Label(ip, systemImage: "globe").help("Adresse publique")
                 } else {
                     Button { monitor.fetchPublicIP() } label: {
-                        Label(monitor.fetchingPublicIP ? "…" : "IP publique", systemImage: "globe")
+                        Label(monitor.fetchingPublicIP ? "…" : String(localized: "IP publique"), systemImage: "globe")
                     }
                     .buttonStyle(.plain)
                     .help("Demande l'adresse publique au service ipify.org (une requête, sur demande seulement).")
@@ -367,13 +367,13 @@ struct SystemMonitorView: View {
 
     private var diskCard: some View {
         let d = monitor.disk
-        return card("internaldrive", "Disque") {
+        return card("internaldrive", String(localized: "Disque")) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     big(d.total > 0 ? SystemMonitor.percent(d.used / d.total) : "—")
                     detail(SystemMonitor.bytes(d.used) + " / " + SystemMonitor.bytes(d.total))
                     Spacer(minLength: 6)
-                    chip("internaldrive.fill", d.name, help: "Disque de démarrage")
+                    chip("internaldrive.fill", d.name, help: String(localized: "Disque de démarrage"))
                 }
                 Spacer()
                 Donut(parts: d.total > 0 ? [(d.used / d.total, Self.app)] : [])

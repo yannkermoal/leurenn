@@ -27,7 +27,8 @@ struct ClipItem: Codable, Identifiable, Equatable {
         case .image: return "Image" + (imageSize.map { " \(Int($0.width)) × \(Int($0.height))" } ?? "")
         case .files:
             let names = text.split(separator: "\n").map { URL(fileURLWithPath: String($0)).lastPathComponent }
-            return names.count == 1 ? names[0] : "\(names[0]) et \(names.count - 1) autre\(names.count > 2 ? "s" : "")"
+            return names.count == 1 ? names[0]
+                : names.count == 2 ? String(localized: "\(names[0]) et \(names.count - 1) autre") : String(localized: "\(names[0]) et \(names.count - 1) autres")
         default:
             let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
             return line.trimmingCharacters(in: .whitespaces).prefix(120).description
@@ -162,8 +163,8 @@ final class ClipboardHistory: ObservableObject {
         copy(item)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             if !Paster.sendCommandV() {
-                Toast.show(icon: "doc.on.clipboard", title: "Copié",
-                           message: "Autorisez Touch Present dans « Accessibilité » pour coller directement.", autoHide: 6)
+                Toast.show(icon: "doc.on.clipboard", title: String(localized: "Copié"),
+                           message: String(localized: "Autorisez Touch Present dans « Accessibilité » pour coller directement."), autoHide: 6)
             }
         }
     }
@@ -248,13 +249,16 @@ struct KeyCombo: Equatable {
     init?(string: String) {
         let parts = string.split(separator: ":", maxSplits: 2).map(String.init)
         guard parts.count == 3, let code = Int(parts[0]), let mods = UInt32(parts[1]) else { return nil }
-        self.init(keyCode: code, modifiers: mods, display: parts[2])
+        // « Espace » est enregistré dans la langue du moment : on l'affiche dans celle d'aujourd'hui.
+        let display = parts[2].replacingOccurrences(of: "Espace", with: "Space")
+            .replacingOccurrences(of: "Space", with: String(localized: "Espace"))
+        self.init(keyCode: code, modifiers: mods, display: display)
     }
 
     var string: String { "\(keyCode):\(modifiers):\(display)" }
 
     private static let named: [Int: String] = [
-        49: "Espace", 36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦", 53: "⎋", 123: "←", 124: "→", 125: "↓", 126: "↑",
+        49: String(localized: "Espace"), 36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦", 53: "⎋", 123: "←", 124: "→", 125: "↓", 126: "↑",
         115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10",
         103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19",

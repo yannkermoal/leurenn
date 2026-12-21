@@ -24,6 +24,9 @@ struct LauncherItem: Identifiable {
     /// Ne ferme pas le lanceur (ex. : ouvrir l'historique du presse-papiers).
     var keepsOpen = false
     let run: () -> Void
+
+    /// Type affiché à droite : `kind` reste l'identifiant français (comparé dans le code), traduit seulement à l'affichage.
+    var kindLabel: String { Bundle.main.localizedString(forKey: kind, value: nil, table: nil) }
 }
 
 struct LauncherSection: Identifiable {
@@ -78,44 +81,44 @@ enum LauncherSources {
         let panes: [(String, String, String, Color, [String])] = [
             ("Wi-Fi", "com.apple.wifi-settings-extension", "wifi", .blue, ["internet", "réseau sans fil"]),
             ("Bluetooth", "com.apple.BluetoothSettings", "dot.radiowaves.left.and.right", .blue, ["casque", "airpods"]),
-            ("Réseau", "com.apple.Network-Settings.extension", "network", .blue, ["vpn", "ethernet", "network"]),
-            ("Notifications", "com.apple.Notifications-Settings.extension", "bell.badge.fill", .red, []),
-            ("Son", "com.apple.Sound-Settings.extension", "speaker.wave.2.fill", .pink, ["volume", "micro", "sortie audio"]),
-            ("Concentration", "com.apple.Focus-Settings.extension", "moon.fill", .indigo, ["ne pas déranger", "focus"]),
-            ("Temps d'écran", "com.apple.Screen-Time-Settings.extension", "hourglass", .indigo, []),
-            ("Général", "com.apple.systempreferences.GeneralSettings", "gearshape.fill", .gray, ["general"]),
-            ("Apparence", "com.apple.Appearance-Settings.extension", "circle.lefthalf.filled", .gray, ["mode sombre", "dark mode", "couleur d'accentuation"]),
-            ("Accessibilité", "com.apple.Accessibility-Settings.extension", "accessibility", .blue, ["zoom", "voiceover"]),
-            ("Centre de contrôle", "com.apple.ControlCenter-Settings.extension", "switch.2", .gray, ["barre des menus"]),
-            ("Siri et Spotlight", "com.apple.Siri-Settings.extension", "magnifyingglass", .purple, ["siri", "apple intelligence"]),
-            ("Confidentialité et sécurité", "com.apple.settings.PrivacySecurity.extension", "hand.raised.fill", .blue, ["autorisations", "privacy", "ouvrir quand même"]),
-            ("Bureau et Dock", "com.apple.Desktop-Settings.extension", "dock.rectangle", .gray, ["dock", "mission control", "coins actifs"]),
-            ("Moniteurs", "com.apple.Displays-Settings.extension", "display", .blue, ["écran", "résolution", "luminosité", "night shift"]),
-            ("Fond d'écran", "com.apple.Wallpaper-Settings.extension", "photo.fill", .cyan, ["wallpaper"]),
-            ("Économiseur d'écran", "com.apple.ScreenSaver-Settings.extension", "sparkles.tv", .cyan, []),
-            ("Batterie", "com.apple.Battery-Settings.extension", "battery.75percent", .green, ["énergie", "économie d'énergie"]),
-            ("Écran verrouillé", "com.apple.Lock-Screen-Settings.extension", "lock.fill", .gray, ["veille"]),
-            ("Touch ID et mot de passe", "com.apple.Touch-ID-Settings.extension", "touchid", .red, ["empreinte"]),
-            ("Utilisateurs et groupes", "com.apple.Users-Groups-Settings.extension", "person.2.fill", .gray, ["compte"]),
-            ("Mots de passe", "com.apple.Passwords-Settings.extension", "key.fill", .gray, []),
-            ("Comptes Internet", "com.apple.Internet-Accounts-Settings.extension", "at", .blue, ["mail", "google"]),
-            ("Clavier", "com.apple.Keyboard-Settings.extension", "keyboard.fill", .gray, ["raccourcis", "dictée", "keyboard"]),
-            ("Souris", "com.apple.Mouse-Settings.extension", "computermouse.fill", .gray, []),
+            (String(localized: "Réseau"), "com.apple.Network-Settings.extension", "network", .blue, ["vpn", "ethernet", "network"]),
+            (String(localized: "Notifications"), "com.apple.Notifications-Settings.extension", "bell.badge.fill", .red, []),
+            (String(localized: "Son"), "com.apple.Sound-Settings.extension", "speaker.wave.2.fill", .pink, ["volume", "micro", "sortie audio"]),
+            (String(localized: "Concentration"), "com.apple.Focus-Settings.extension", "moon.fill", .indigo, ["ne pas déranger", "focus"]),
+            (String(localized: "Temps d'écran"), "com.apple.Screen-Time-Settings.extension", "hourglass", .indigo, []),
+            (String(localized: "Général"), "com.apple.systempreferences.GeneralSettings", "gearshape.fill", .gray, ["general"]),
+            (String(localized: "Apparence"), "com.apple.Appearance-Settings.extension", "circle.lefthalf.filled", .gray, ["mode sombre", "dark mode", "couleur d'accentuation"]),
+            (String(localized: "Accessibilité"), "com.apple.Accessibility-Settings.extension", "accessibility", .blue, ["zoom", "voiceover"]),
+            (String(localized: "Centre de contrôle"), "com.apple.ControlCenter-Settings.extension", "switch.2", .gray, ["barre des menus"]),
+            (String(localized: "Siri et Spotlight"), "com.apple.Siri-Settings.extension", "magnifyingglass", .purple, ["siri", "apple intelligence"]),
+            (String(localized: "Confidentialité et sécurité"), "com.apple.settings.PrivacySecurity.extension", "hand.raised.fill", .blue, ["autorisations", "privacy", "ouvrir quand même"]),
+            (String(localized: "Bureau et Dock"), "com.apple.Desktop-Settings.extension", "dock.rectangle", .gray, ["dock", "mission control", "coins actifs"]),
+            (String(localized: "Moniteurs"), "com.apple.Displays-Settings.extension", "display", .blue, ["écran", "résolution", "luminosité", "night shift"]),
+            (String(localized: "Fond d'écran"), "com.apple.Wallpaper-Settings.extension", "photo.fill", .cyan, ["wallpaper"]),
+            (String(localized: "Économiseur d'écran"), "com.apple.ScreenSaver-Settings.extension", "sparkles.tv", .cyan, []),
+            (String(localized: "Batterie"), "com.apple.Battery-Settings.extension", "battery.75percent", .green, ["énergie", "économie d'énergie"]),
+            (String(localized: "Écran verrouillé"), "com.apple.Lock-Screen-Settings.extension", "lock.fill", .gray, ["veille"]),
+            (String(localized: "Touch ID et mot de passe"), "com.apple.Touch-ID-Settings.extension", "touchid", .red, ["empreinte"]),
+            (String(localized: "Utilisateurs et groupes"), "com.apple.Users-Groups-Settings.extension", "person.2.fill", .gray, ["compte"]),
+            (String(localized: "Mots de passe"), "com.apple.Passwords-Settings.extension", "key.fill", .gray, []),
+            (String(localized: "Comptes Internet"), "com.apple.Internet-Accounts-Settings.extension", "at", .blue, ["mail", "google"]),
+            (String(localized: "Clavier"), "com.apple.Keyboard-Settings.extension", "keyboard.fill", .gray, ["raccourcis", "dictée", "keyboard"]),
+            (String(localized: "Souris"), "com.apple.Mouse-Settings.extension", "computermouse.fill", .gray, []),
             ("Trackpad", "com.apple.Trackpad-Settings.extension", "rectangle.and.hand.point.up.left.fill", .gray, ["gestes"]),
-            ("Imprimantes et scanners", "com.apple.Print-Scanner-Settings.extension", "printer.fill", .gray, ["imprimante"]),
-            ("Mise à jour de logiciels", "com.apple.Software-Update-Settings.extension", "arrow.triangle.2.circlepath", .gray, ["macos", "update"]),
-            ("Stockage", "com.apple.settings.Storage", "internaldrive.fill", .gray, ["disque", "espace"]),
-            ("Date et heure", "com.apple.Date-Time-Settings.extension", "clock.fill", .gray, ["fuseau"]),
-            ("Partage", "com.apple.Sharing-Settings.extension", "square.and.arrow.up.fill", .gray, ["airdrop", "partage d'écran"]),
-            ("Ouverture", "com.apple.LoginItems-Settings.extension", "power", .gray, ["éléments de connexion", "démarrage"]),
-            ("Autorisations : Accessibilité", "com.apple.preference.security?Privacy_Accessibility", "hand.raised.fill", .blue, []),
-            ("Autorisations : Enregistrement de l'écran", "com.apple.preference.security?Privacy_ScreenCapture", "hand.raised.fill", .blue, ["capture"]),
-            ("Autorisations : Micro", "com.apple.preference.security?Privacy_Microphone", "hand.raised.fill", .blue, ["microphone"]),
-            ("Autorisations : Surveillance de l'entrée", "com.apple.preference.security?Privacy_ListenEvent", "hand.raised.fill", .blue, ["clavier"]),
+            (String(localized: "Imprimantes et scanners"), "com.apple.Print-Scanner-Settings.extension", "printer.fill", .gray, ["imprimante"]),
+            (String(localized: "Mise à jour de logiciels"), "com.apple.Software-Update-Settings.extension", "arrow.triangle.2.circlepath", .gray, ["macos", "update"]),
+            (String(localized: "Stockage"), "com.apple.settings.Storage", "internaldrive.fill", .gray, ["disque", "espace"]),
+            (String(localized: "Date et heure"), "com.apple.Date-Time-Settings.extension", "clock.fill", .gray, ["fuseau"]),
+            (String(localized: "Partage"), "com.apple.Sharing-Settings.extension", "square.and.arrow.up.fill", .gray, ["airdrop", "partage d'écran"]),
+            (String(localized: "Ouverture"), "com.apple.LoginItems-Settings.extension", "power", .gray, ["éléments de connexion", "démarrage"]),
+            (String(localized: "Autorisations : Accessibilité"), "com.apple.preference.security?Privacy_Accessibility", "hand.raised.fill", .blue, []),
+            (String(localized: "Autorisations : Enregistrement de l'écran"), "com.apple.preference.security?Privacy_ScreenCapture", "hand.raised.fill", .blue, ["capture"]),
+            (String(localized: "Autorisations : Micro"), "com.apple.preference.security?Privacy_Microphone", "hand.raised.fill", .blue, ["microphone"]),
+            (String(localized: "Autorisations : Surveillance de l'entrée"), "com.apple.preference.security?Privacy_ListenEvent", "hand.raised.fill", .blue, ["clavier"]),
         ]
         return panes.map { title, pane, symbol, color, keywords in
-            LauncherItem(id: "pref:" + pane, title: title, subtitle: "Réglages Système", kind: "Réglage",
-                         icon: .symbol(symbol, color), keywords: keywords + ["réglages", "préférences"]) {
+            LauncherItem(id: "pref:" + pane, title: title, subtitle: String(localized: "Réglages Système"), kind: "Réglage",
+                         icon: .symbol(symbol, color), keywords: keywords + ["réglages", "préférences", "settings", "preferences"]) {
                 if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
             }
         }
@@ -124,14 +127,14 @@ enum LauncherSources {
     /// Dossiers courants.
     static func folders() -> [LauncherItem] {
         let fm = FileManager.default
-        var list: [(String, URL)] = [("Notes de Touch Present", NotesStorage.folder)]
-        for (name, dir) in [("Bureau", FileManager.SearchPathDirectory.desktopDirectory), ("Documents", .documentDirectory),
-                            ("Téléchargements", .downloadsDirectory), ("Images", .picturesDirectory), ("Vidéos", .moviesDirectory),
-                            ("Musique", .musicDirectory)] {
+        var list: [(String, URL)] = [(String(localized: "Notes de Touch Present"), NotesStorage.folder)]
+        for (name, dir) in [(String(localized: "Bureau"), FileManager.SearchPathDirectory.desktopDirectory), ("Documents", .documentDirectory),
+                            (String(localized: "Téléchargements"), .downloadsDirectory), (String(localized: "Images"), .picturesDirectory), (String(localized: "Vidéos"), .moviesDirectory),
+                            (String(localized: "Musique"), .musicDirectory)] {
             if let url = fm.urls(for: dir, in: .userDomainMask).first { list.append((name, url)) }
         }
         list.append(("Applications", URL(fileURLWithPath: "/Applications")))
-        list.append(("Dossier de départ", fm.homeDirectoryForCurrentUser))
+        list.append((String(localized: "Dossier de départ"), fm.homeDirectoryForCurrentUser))
         list.append(("iCloud Drive", fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")))
         return list.filter { fm.fileExists(atPath: $0.1.path) }.map { name, url in
             LauncherItem(id: "folder:" + url.path, title: name, subtitle: url.path.replacingOccurrences(of: fm.homeDirectoryForCurrentUser.path, with: "~"),
@@ -150,15 +153,15 @@ enum LauncherSources {
         // Agents de code installés : ouverts dans l'app Terminal, dans le dossier courant du terminal du lanceur.
         let agents = CodingAgent.installed.map { agent in
             LauncherItem(id: "agent:" + agent.command, title: agent.title,
-                         subtitle: "Dans " + ShellSession.abbreviate(ShellSession.shared.directory) + " · Terminal",
+                         subtitle: String(localized: "Dans \(ShellSession.abbreviate(ShellSession.shared.directory)) · Terminal"),
                          kind: "Commande", icon: .symbol(agent.symbol, .orange), keywords: agent.keywords) {
                 ShellSession.shared.openInTerminal(agent.command)
             }
         }
         // Chaque post-it peut devenir un diaporama plein écran.
         let slideShows = PostItController.shared.notes.filter { !$0.isEmpty }.map { note in
-            LauncherItem(id: "slides:" + note.url.path, title: "Présenter : " + note.headline,
-                         subtitle: "Diaporama plein écran depuis le post-it", kind: "Commande",
+            LauncherItem(id: "slides:" + note.url.path, title: String(localized: "Présenter : \(note.headline)"),
+                         subtitle: String(localized: "Diaporama plein écran depuis le post-it"), kind: "Commande",
                          icon: .symbol("play.rectangle.fill", .yellow),
                          keywords: ["présenter", "diaporama", "slides", "présentation", "keynote", "post-it"]) {
                 SlideShow.shared.present(note.text)
@@ -168,141 +171,141 @@ enum LauncherSources {
         let captions = LiveCaptions.shared.showsCaptions
         let recording = ScreenRecorder.shared.isRecording
         var list = agents + slideShows + [
-            cmd("fixError", "Corriger l'erreur à l'écran avec un agent de code", "ant.fill", .orange, nil,
+            cmd("fixError", String(localized: "Corriger l'erreur à l'écran avec un agent de code"), "ant.fill", .orange, nil,
                 ["erreur", "bug", "corriger", "fix", "agent", "claude", "codex", "capture", "debug", "terminal"]) {
                 ScreenAgent.start()
             },
-            cmd("answerSimple", "Réponses : mode Simple (rapide)", "text.bubble", .orange, nil,
+            cmd("answerSimple", String(localized: "Réponses : mode Simple (rapide)"), "text.bubble", .orange, nil,
                 ["mode", "réponse", "simple", "rapide", "ia"]) { DeepConfig.set(.simple) },
-            cmd("answerExtended", "Réponses : mode Étendu (arguments et extraits contrôlés)", "text.badge.checkmark", .orange, nil,
+            cmd("answerExtended", String(localized: "Réponses : mode Étendu (arguments et extraits contrôlés)"), "text.badge.checkmark", .orange, nil,
                 ["mode", "réponse", "étendu", "arguments", "ia"]) { DeepConfig.set(.extended) },
-            cmd("answerExpert", "Réponses : mode Expert (contradicteur, vérification, rapport)", "checkmark.seal", .orange, nil,
+            cmd("answerExpert", String(localized: "Réponses : mode Expert (contradicteur, vérification, rapport)"), "checkmark.seal", .orange, nil,
                 ["mode", "réponse", "expert", "contradicteur", "rapport", "vérification", "ia"]) { DeepConfig.set(.expert) },
-            cmd("searchBench", "Mesurer la recherche des bibliothèques", "gauge.with.dots.needle.50percent", .teal, nil,
+            cmd("searchBench", String(localized: "Mesurer la recherche des bibliothèques"), "gauge.with.dots.needle.50percent", .teal, nil,
                 ["mesure", "évaluer", "rag", "recherche", "qualité", "reranker", "bibliothèque", "test"]) {
                 SearchBench.choose()
             },
-            cmd("screenMemory", "Mémoire de l'écran : retrouver un texte vu", "brain.head.profile", .indigo, nil,
+            cmd("screenMemory", String(localized: "Mémoire de l'écran : retrouver un texte vu"), "brain.head.profile", .indigo, nil,
                 ["mémoire", "retrouver", "vu", "écran", "historique", "recherche", "rewind", "souvenir"]) {
                 ScreenMemory.shared.showSearch()
             },
-            cmd("audience", "Questions du public (QR code)", "person.3.sequence.fill", .cyan, nil,
+            cmd("audience", String(localized: "Questions du public (QR code)"), "person.3.sequence.fill", .cyan, nil,
                 ["questions", "public", "audience", "q&a", "sondage", "voter", "salle"]) {
                 RemoteControl.shared.start(audience: true)
             },
-            cmd("coach", LiveCoach.shared.isOn ? "Arrêter le coach en direct" : "Coach en direct (débit, « euh », temps)",
+            cmd("coach", LiveCoach.shared.isOn ? String(localized: "Arrêter le coach en direct") : String(localized: "Coach en direct (débit, « euh », temps)"),
                 "gauge.with.needle.fill", .mint, nil, ["coach", "débit", "direct", "présentation", "parler", "euh", "live"]) {
                 LiveCoach.shared.toggle()
             },
-            cmd("voiceFollow", VoiceFollow.shared.isOn ? "Ne plus suivre ma voix" : "Diapos qui suivent ma voix",
+            cmd("voiceFollow", VoiceFollow.shared.isOn ? String(localized: "Ne plus suivre ma voix") : String(localized: "Diapos qui suivent ma voix"),
                 "waveform.and.mic", .purple, nil, ["voix", "diapo", "automatique", "suivre", "mains libres", "diaporama"]) {
                 VoiceFollow.shared.toggle()
             },
-            cmd("record", recording ? "Arrêter l'enregistrement vidéo" : "Enregistrer l'écran en vidéo",
+            cmd("record", recording ? String(localized: "Arrêter l'enregistrement vidéo") : String(localized: "Enregistrer l'écran en vidéo"),
                 recording ? "stop.circle.fill" : "record.circle", .red, nil,
                 ["vidéo", "enregistrer", "filmer", "screencast", "record", "tuto", "démo", "mp4"]) {
                 ScreenRecorder.shared.toggle()
             },
-            cmd("recordCamera", "Enregistrer l'écran avec ma caméra", "person.crop.circle.badge.plus", .red, nil,
+            cmd("recordCamera", String(localized: "Enregistrer l'écran avec ma caméra"), "person.crop.circle.badge.plus", .red, nil,
                 ["vidéo", "caméra", "webcam", "bulle", "enregistrer", "filmer", "loom", "screencast"]) {
                 ScreenRecorder.shared.toggle(camera: true)
             },
-            cmd("remote", RemoteControl.shared.isOn ? "Télécommande iPhone (QR code)" : "Télécommande sur iPhone",
+            cmd("remote", RemoteControl.shared.isOn ? String(localized: "Télécommande iPhone (QR code)") : String(localized: "Télécommande sur iPhone"),
                 "iphone.radiowaves.left.and.right", .cyan, nil,
                 ["télécommande", "remote", "iphone", "téléphone", "android", "qr", "diapo", "keynote", "powerpoint"]) {
                 RemoteControl.shared.start()
             },
-            cmd("captions", captions ? "Arrêter les sous-titres en direct" : "Sous-titres en direct",
+            cmd("captions", captions ? String(localized: "Arrêter les sous-titres en direct") : String(localized: "Sous-titres en direct"),
                 "captions.bubble.fill", .blue, nil,
                 ["sous-titres", "captions", "transcription", "direct", "live", "accessibilité", "malentendant"]) {
                 LiveCaptions.shared.toggle()
             },
-            cmd("rehearsal", rehearsal ? "Arrêter la répétition et voir le bilan" : "Répéter ma présentation (coach)",
+            cmd("rehearsal", rehearsal ? String(localized: "Arrêter la répétition et voir le bilan") : String(localized: "Répéter ma présentation (coach)"),
                 rehearsal ? "stop.circle.fill" : "waveform.badge.mic", .mint, nil,
                 ["répéter", "répétition", "coach", "entraîner", "débit", "oral", "euh", "rehearse"]) {
                 RehearsalCoach.shared.toggle()
             },
-            cmd("clipboard", "Historique du presse-papiers", "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
+            cmd("clipboard", String(localized: "Historique du presse-papiers"), "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
                 keepsOpen: true) { model.enterClipboard() },
-            cmd("servers", "Serveurs localhost", "server.rack", .green, nil,
+            cmd("servers", String(localized: "Serveurs localhost"), "server.rack", .green, nil,
                 ["localhost", "port", "ports", "serveur", "dev", "server", "next", "vite", "docker", "écoute", "lsof"],
                 keepsOpen: true) { model.enterServers() },
-            cmd("monitor", "Moniteur système", "gauge.with.dots.needle.67percent", .indigo, nil,
+            cmd("monitor", String(localized: "Moniteur système"), "gauge.with.dots.needle.67percent", .indigo, nil,
                 ["mémoire", "ram", "cpu", "processeur", "réseau", "débit", "disque", "stockage", "ip", "stats", "charge"],
                 keepsOpen: true) { model.enterMonitor() },
-            cmd("processes", "Arrêter un processus", "xmark.octagon.fill", .red, nil,
+            cmd("processes", String(localized: "Arrêter un processus"), "xmark.octagon.fill", .red, nil,
                 ["kill", "process", "processus", "tuer", "forcer", "quitter", "pid", "bloqué", "moniteur"],
                 keepsOpen: true) { model.enterProcesses() },
-            cmd("diskAccess", "Accès complet au disque pour le terminal", "lock.open.fill", .green, nil,
+            cmd("diskAccess", String(localized: "Accès complet au disque pour le terminal"), "lock.open.fill", .green, nil,
                 ["accès", "disque", "permission", "droits", "operation not permitted", "confidentialité"]) {
                 ShellCommands.openFullDiskAccessSettings()
             },
-            cmd("terminal", "Terminal : exécuter une commande", "terminal.fill", .green, ">", ["shell", "zsh", "commande", "bash", "console"],
+            cmd("terminal", String(localized: "Terminal : exécuter une commande"), "terminal.fill", .green, ">", ["shell", "zsh", "commande", "bash", "console"],
                 keepsOpen: true) { model.enterTerminal() },
-            cmd("library", "Chercher dans mes bibliothèques", "books.vertical.fill", .green, "?",
+            cmd("library", String(localized: "Chercher dans mes bibliothèques"), "books.vertical.fill", .green, "?",
                 ["bibliothèque", "cours", "documentation", "doc", "rag", "notes"],
                 keepsOpen: true) { model.enterLibrary(nil) },
-            cmd("draw", "Dessiner sur l'écran", "pencil.tip", brandColor, "⌃⌥D", ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
-            cmd("clear", "Effacer les dessins", "eraser.fill", brandColor, "⌃⌥X") { OverlayManager.shared.clearDrawings() },
-            cmd("captureZone", "Capturer une zone", "camera.viewfinder", .teal, "⌃⌥R", ["capture", "screenshot", "copie d'écran"]) {
+            cmd("draw", String(localized: "Dessiner sur l'écran"), "pencil.tip", brandColor, "⌃⌥D", ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
+            cmd("clear", String(localized: "Effacer les dessins"), "eraser.fill", brandColor, "⌃⌥X") { OverlayManager.shared.clearDrawings() },
+            cmd("captureZone", String(localized: "Capturer une zone"), "camera.viewfinder", .teal, "⌃⌥R", ["capture", "screenshot", "copie d'écran"]) {
                 OverlayManager.shared.captureSelection()
             },
-            cmd("captureScreen", "Capturer l'écran", "camera.fill", .teal, "⌃⌥P", ["capture", "screenshot"]) { OverlayManager.shared.captureScreen() },
-            cmd("spotlight", "Projecteur", "flashlight.on.fill", .orange, "⌃⌥S", ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
-            cmd("magnifier", "Loupe", "plus.magnifyingglass", .orange, "⌃⌥L", ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
-            cmd("timer", "Minuteur de présentation", "timer", .orange, "⌃⌥T", ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
-            cmd("prompter", PrompterController.shared.isVisible ? "Fermer le prompteur" : "Prompteur", "text.alignleft", .orange, "⌃⌥E",
+            cmd("captureScreen", String(localized: "Capturer l'écran"), "camera.fill", .teal, "⌃⌥P", ["capture", "screenshot"]) { OverlayManager.shared.captureScreen() },
+            cmd("spotlight", String(localized: "Projecteur"), "flashlight.on.fill", .orange, "⌃⌥S", ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
+            cmd("magnifier", String(localized: "Loupe"), "plus.magnifyingglass", .orange, "⌃⌥L", ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
+            cmd("timer", String(localized: "Minuteur de présentation"), "timer", .orange, "⌃⌥T", ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
+            cmd("prompter", PrompterController.shared.isVisible ? String(localized: "Fermer le prompteur") : String(localized: "Prompteur"), "text.alignleft", .orange, "⌃⌥E",
                 ["notes", "teleprompter", "texte", "discours"]) { PrompterController.shared.toggle() },
-            cmd("prompterQuestions", "Prompteur : préparer les questions probables", "sparkles", .orange, nil,
+            cmd("prompterQuestions", String(localized: "Prompteur : préparer les questions probables"), "sparkles", .orange, nil,
                 ["questions", "réponses", "anticiper", "q&a", "faq", "ia"]) {
                 PrompterController.shared.show()
                 PrompterModel.shared.prepareQuestions()
             },
-            cmd("demo", DemoMode.shared.isOn ? "Quitter le mode Démo" : "Mode Démo", "play.rectangle.fill", .orange, "⌃⌥G",
+            cmd("demo", DemoMode.shared.isOn ? String(localized: "Quitter le mode Démo") : String(localized: "Mode Démo"), "play.rectangle.fill", .orange, "⌃⌥G",
                 ["présentation", "partage d'écran", "démo", "presenter"]) { DemoMode.shared.toggle() },
-            cmd("captureAI", "Capture → IA : montrer une zone de l'écran", "camera.viewfinder", .purple, nil,
+            cmd("captureAI", String(localized: "Capture → IA : montrer une zone de l'écran"), "camera.viewfinder", .purple, nil,
                 ["capture", "image", "vision", "claude", "expliquer", "ocr"]) {
                 DispatchQueue.main.async { model.captureForAI() }
             },
-            cmd("postit", "Nouveau post-it", "note.text.badge.plus", .yellow, "⌃⌥N", ["note", "post it"]) { PostItController.shared.newNote() },
-            cmd("postits", PostItController.shared.areVisible ? "Masquer les post-it" : "Afficher les post-it", "note.text", .yellow, nil,
+            cmd("postit", String(localized: "Nouveau post-it"), "note.text.badge.plus", .yellow, "⌃⌥N", ["note", "post it"]) { PostItController.shared.newNote() },
+            cmd("postits", PostItController.shared.areVisible ? String(localized: "Masquer les post-it") : String(localized: "Afficher les post-it"), "note.text", .yellow, nil,
                 ["post it"]) { PostItController.shared.toggleAll() },
-            cmd("alignPostits", "Aligner les post-it", "rectangle.grid.1x2.fill", .yellow, nil, ["ranger", "post it"]) {
+            cmd("alignPostits", String(localized: "Aligner les post-it"), "rectangle.grid.1x2.fill", .yellow, nil, ["ranger", "post it"]) {
                 PostItController.shared.alignAll()
             },
-            cmd("todo", "Liste de tâches", "checklist", .green, "⌃⌥O", ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
-            cmd("focus", "Session de concentration", "scope", .indigo, "⌃⌥F", ["pomodoro", "focus", "concentration"]) {
+            cmd("todo", String(localized: "Liste de tâches"), "checklist", .green, "⌃⌥O", ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
+            cmd("focus", String(localized: "Session de concentration"), "scope", .indigo, "⌃⌥F", ["pomodoro", "focus", "concentration"]) {
                 FocusController.shared.toggleSession()
             },
-            cmd("day", "Ma journée", "chart.bar.fill", .blue, "⌃⌥J", ["temps", "rize", "statistiques"]) { DashboardController.shared.show() },
-            cmd("projects", "Projets et facturation", "briefcase.fill", .green, nil, ["factures", "clients", "heures"]) {
+            cmd("day", String(localized: "Ma journée"), "chart.bar.fill", .blue, "⌃⌥J", ["temps", "rize", "statistiques"]) { DashboardController.shared.show() },
+            cmd("projects", String(localized: "Projets et facturation"), "briefcase.fill", .green, nil, ["factures", "clients", "heures"]) {
                 DashboardController.shared.show()
                 DashboardModel.shared.tab = .projects
             },
-            cmd("meeting", MeetingRecorder.shared.isRecording ? "Arrêter l'enregistrement de la réunion" : "Enregistrer une réunion",
+            cmd("meeting", MeetingRecorder.shared.isRecording ? String(localized: "Arrêter l'enregistrement de la réunion") : String(localized: "Enregistrer une réunion"),
                 "record.circle", .red, "⌃⌥M", ["appel", "visio", "zoom", "meet", "transcription"]) { MeetingRecorder.shared.toggle() },
-            cmd("dictations", "Historique des dictées", "waveform", .purple, nil, ["dictée", "transcription"]) {
+            cmd("dictations", String(localized: "Historique des dictées"), "waveform", .purple, nil, ["dictée", "transcription"]) {
                 DictationHistoryController.shared.show(tab: 0)
             },
-            cmd("meetings", "Comptes rendus de réunion", "doc.text.fill", .red, nil, ["réunions", "résumés"]) {
+            cmd("meetings", String(localized: "Comptes rendus de réunion"), "doc.text.fill", .red, nil, ["réunions", "résumés"]) {
                 DictationHistoryController.shared.show(tab: 1)
             },
-            cmd("keys", s.showKeys ? "Masquer les touches" : "Afficher les touches", "keyboard.fill", .indigo, "⌃⌥K") {
+            cmd("keys", s.showKeys ? String(localized: "Masquer les touches") : String(localized: "Afficher les touches"), "keyboard.fill", .indigo, "⌃⌥K") {
                 Settings.shared.showKeys.toggle()
             },
-            cmd("cursor", s.highlightCursor ? "Ne plus surligner le curseur" : "Surligner le curseur", "cursorarrow.rays", .cyan, "⌃⌥C") {
+            cmd("cursor", s.highlightCursor ? String(localized: "Ne plus surligner le curseur") : String(localized: "Surligner le curseur"), "cursorarrow.rays", .cyan, "⌃⌥C") {
                 Settings.shared.highlightCursor.toggle()
             },
-            cmd("settings", "Réglages de Touch Present", "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
+            cmd("settings", String(localized: "Réglages de Touch Present"), "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
                 SettingsWindowController.shared.show()
             },
-            cmd("updates", "Rechercher les mises à jour", "arrow.down.circle.fill", .blue, nil, ["update", "version"]) {
+            cmd("updates", String(localized: "Rechercher les mises à jour"), "arrow.down.circle.fill", .blue, nil, ["update", "version"]) {
                 Updater.shared.check(manual: true)
             },
-            cmd("quit", "Quitter Touch Present", "power", .gray, nil, ["fermer"]) { NSApp.terminate(nil) },
+            cmd("quit", String(localized: "Quitter Touch Present"), "power", .gray, nil, ["fermer"]) { NSApp.terminate(nil) },
         ]
         for pane in SettingsPane.allCases {
-            list.append(cmd("settings." + pane.rawValue, "Réglages : \(pane.title)", pane.icon, pane.color, nil, ["préférences"]) {
+            list.append(cmd("settings." + pane.rawValue, String(localized: "Réglages : \(pane.title)"), pane.icon, pane.color, nil, ["préférences"]) {
                 SettingsWindowController.shared.show(pane)
             })
         }
@@ -422,9 +425,9 @@ final class LauncherModel: ObservableObject {
     /// Capture à montrer à l'IA (mode « Capture »).
     @Published private(set) var shot: CGImage?
     /// Question proposée quand on valide sans rien écrire.
-    static let defaultVisionQuestion = "Explique ce que montre cette capture."
-    static let visionSuggestions = ["Explique ce que montre cette capture.", "Retranscris le texte de la capture.",
-                                    "Trouve l'erreur et propose une correction.", "Résume en trois points."]
+    static let defaultVisionQuestion = String(localized: "Explique ce que montre cette capture.")
+    static let visionSuggestions = [String(localized: "Explique ce que montre cette capture."), String(localized: "Retranscris le texte de la capture."),
+                                    String(localized: "Trouve l'erreur et propose une correction."), String(localized: "Résume en trois points.")]
     /// Recherche par le sens : en attente du vecteur de la question, ou mêlée aux mots.
     enum Semantic { case off, pending, merged, failed }
     @Published private(set) var semantic: Semantic = .off
@@ -602,8 +605,8 @@ final class LauncherModel: ObservableObject {
         guard ClaudeConfig.visionProvider != nil else {
             close()
             SettingsWindowController.shared.show(.ai)
-            Toast.show(icon: "key.fill", title: "Capture → IA",
-                       message: "Ajoutez une clé API (Claude ou Gemini) dans Capture d'écran.", autoHide: 4)
+            Toast.show(icon: "key.fill", title: String(localized: "Capture → IA"),
+                       message: String(localized: "Ajoutez une clé API (Claude ou Gemini) dans Capture d'écran."), autoHide: 4)
             return
         }
         close()
@@ -727,8 +730,8 @@ final class LauncherModel: ObservableObject {
                                                                            server.isDev ? .green : .gray),
                                     keepsOpen: true) { LocalServers.open(server) }
             }
-            sections = [LauncherSection(title: "Projets et serveurs de dev", items: shown.filter(\.isDev).map(row)),
-                        LauncherSection(title: "Apps à l'écoute", items: shown.filter { !$0.isDev }.map(row))]
+            sections = [LauncherSection(title: String(localized: "Projets et serveurs de dev"), items: shown.filter(\.isDev).map(row)),
+                        LauncherSection(title: String(localized: "Apps à l'écoute"), items: shown.filter { !$0.isDev }.map(row))]
                 .filter { !$0.items.isEmpty }
             let items = flat
             selection = selected.flatMap { id in items.firstIndex { $0.id == id } } ?? min(selection, max(0, items.count - 1))
@@ -749,8 +752,8 @@ final class LauncherModel: ObservableObject {
             }
             let apps = shown.filter(\.isApp).map(row)
             let others = shown.filter { !$0.isApp }.prefix(120).map(row)
-            sections = [LauncherSection(title: "Applications", items: apps),
-                        LauncherSection(title: "Processus", items: Array(others))].filter { !$0.items.isEmpty }
+            sections = [LauncherSection(title: String(localized: "Applications"), items: apps),
+                        LauncherSection(title: String(localized: "Processus"), items: Array(others))].filter { !$0.items.isEmpty }
             let items = flat
             selection = selected.flatMap { id in items.firstIndex { $0.id == id } } ?? min(selection, max(0, items.count - 1))
             return
@@ -773,19 +776,19 @@ final class LauncherModel: ObservableObject {
             let defaults = ["cmd:clipboard", "cmd:postit", "cmd:captureZone", "cmd:draw", "cmd:day", "cmd:focus"]
             let fallback = defaults.compactMap { id in index.first { $0.id == id } }
             let top = suggested.isEmpty ? fallback : Array(suggested)
-            result.append(LauncherSection(title: "Suggestions", items: top))
+            result.append(LauncherSection(title: String(localized: "Suggestions"), items: top))
             let topIDs = Set(top.map(\.id))
-            result.append(LauncherSection(title: "Commandes", items: index.filter {
+            result.append(LauncherSection(title: String(localized: "Commandes"), items: index.filter {
                 $0.kind == "Commande" && !$0.id.hasPrefix("cmd:settings.") && !topIDs.contains($0.id)
             }))
         } else {
             if let calc = Calculator.evaluate(query) {
-                result.append(LauncherSection(title: "Calcul", items: [LauncherItem(
+                result.append(LauncherSection(title: String(localized: "Calcul"), items: [LauncherItem(
                     id: "calc", title: calc.value, kind: "Calcul", icon: .symbol("function", .orange), calculation: calc) {
                     guard !calc.copy.isEmpty else { return }
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(calc.copy, forType: .string)
-                    Toast.show(icon: "doc.on.doc", title: "Copié", message: calc.copy, autoHide: 2.5)
+                    Toast.show(icon: "doc.on.doc", title: String(localized: "Copié"), message: calc.copy, autoHide: 2.5)
                 }]))
             }
             let kindBonus: [String: Double] = ["Application": 3, "Commande": 2, "Dossier": 1, "Réglage": 0]
@@ -799,19 +802,19 @@ final class LauncherModel: ObservableObject {
             .prefix(14).map(\.0)
             let text = query.trimmingCharacters(in: .whitespaces)
             // Toute saisie peut s'exécuter dans le terminal, sans « > » : en tête si elle ressemble à une commande.
-            let shell = LauncherSection(title: "Terminal", items: [LauncherItem(
-                id: "terminal:run", title: "Exécuter « \(text) » dans le terminal", subtitle: ShellSession.abbreviate(ShellSession.shared.directory),
+            let shell = LauncherSection(title: String(localized: "Terminal"), items: [LauncherItem(
+                id: "terminal:run", title: String(localized: "Exécuter « \(text) » dans le terminal"), subtitle: ShellSession.abbreviate(ShellSession.shared.directory),
                 kind: "Terminal", icon: .symbol("terminal.fill", .green), accessory: "⇥", keepsOpen: true) { [weak self] in
                 self?.runInTerminal(text)
             }])
             // Un mot seul (« cal », « open ») reste derrière les apps trouvées : on tape peut-être « Calendrier ».
             let commandFirst = ShellCommands.looksLikeCommand(text) && (text.contains(" ") || ranked.isEmpty)
             if commandFirst { result.insert(shell, at: 0) }
-            if !ranked.isEmpty { result.append(LauncherSection(title: "Résultats", items: ranked)) }
-            if !files.isEmpty { result.append(LauncherSection(title: "Fichiers", items: files)) }
+            if !ranked.isEmpty { result.append(LauncherSection(title: String(localized: "Résultats"), items: ranked)) }
+            if !files.isEmpty { result.append(LauncherSection(title: String(localized: "Fichiers"), items: files)) }
             if !commandFirst { result.append(shell) }
-            result.append(LauncherSection(title: "Sur le Web", items: [LauncherItem(
-                id: "web:google", title: "Rechercher « \(text) » sur Google", kind: "Web", icon: .symbol("globe", .blue)) {
+            result.append(LauncherSection(title: String(localized: "Sur le Web"), items: [LauncherItem(
+                id: "web:google", title: String(localized: "Rechercher « \(text) » sur Google"), kind: "Web", icon: .symbol("globe", .blue)) {
                 var c = URLComponents(string: "https://www.google.com/search")!
                 c.queryItems = [URLQueryItem(name: "q", value: text)]
                 if let url = c.url { NSWorkspace.shared.open(url) }
@@ -901,7 +904,7 @@ final class LauncherModel: ObservableObject {
                 if action == .alternate || action == .primary {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(answer.plainText, forType: .string)
-                    Toast.show(icon: "doc.on.doc", title: "Réponse copiée", message: answer.question, autoHide: 2.5)
+                    Toast.show(icon: "doc.on.doc", title: String(localized: "Réponse copiée"), message: answer.question, autoHide: 2.5)
                 }
             } else {
                 askVision()
@@ -915,7 +918,7 @@ final class LauncherModel: ObservableObject {
             case .alternate:
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(answer.plainText, forType: .string)
-                Toast.show(icon: "doc.on.doc", title: "Réponse copiée", message: answer.question, autoHide: 2.5)
+                Toast.show(icon: "doc.on.doc", title: String(localized: "Réponse copiée"), message: answer.question, autoHide: 2.5)
             }
             return
         }
@@ -932,7 +935,7 @@ final class LauncherModel: ObservableObject {
             case .alternate:
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(LibraryStore.shared.body(of: hit), forType: .string)
-                Toast.show(icon: "doc.on.doc", title: "Passage copié", message: hit.title, autoHide: 2.5)
+                Toast.show(icon: "doc.on.doc", title: String(localized: "Passage copié"), message: hit.title, autoHide: 2.5)
             }
             return
         }
@@ -983,7 +986,7 @@ final class LauncherModel: ObservableObject {
             close()
             if action == .secondary {
                 ClipboardHistory.shared.copy(clip)
-                Toast.show(icon: "doc.on.doc", title: "Copié", message: clip.title, autoHide: 2.5)
+                Toast.show(icon: "doc.on.doc", title: String(localized: "Copié"), message: clip.title, autoHide: 2.5)
             } else {
                 ClipboardHistory.shared.paste(clip)
             }
@@ -1030,16 +1033,16 @@ final class LauncherModel: ObservableObject {
         switch mode {
         case .library:
             if answering {
-                add("copy", "Copier la réponse", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+                add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
                 if let url = answer.reportURL {
-                    add("report", "Ouvrir le rapport", "doc.richtext") { [weak self] in self?.close(); NSWorkspace.shared.open(url) }
+                    add("report", String(localized: "Ouvrir le rapport"), "doc.richtext") { [weak self] in self?.close(); NSWorkspace.shared.open(url) }
                 }
                 if !answer.cited.isEmpty {
-                    add("source", "Ouvrir la 1re source", "doc.text.magnifyingglass", "↩") { [weak self] in self?.openSource(0) }
+                    add("source", String(localized: "Ouvrir la 1re source"), "doc.text.magnifyingglass", "↩") { [weak self] in self?.openSource(0) }
                 }
                 if ClaudeConfig.enabled, !hits.isEmpty {
                     for m in AnswerMode.allCases where m != answer.mode {
-                        add("again-\(m.rawValue)", "Reposer la question en mode \(m.title)", "arrow.clockwise") { [weak self] in
+                        add("again-\(m.rawValue)", String(localized: "Reposer la question en mode \(m.title)"), "arrow.clockwise") { [weak self] in
                             self?.stopAnswer(); self?.askClaude(mode: m)
                         }
                     }
@@ -1047,61 +1050,61 @@ final class LauncherModel: ObservableObject {
             } else if hits.indices.contains(selection) {
                 if ClaudeConfig.enabled {
                     let current = DeepConfig.mode
-                    add("ask", "Demander à \(ClaudeConfig.providerTitle) · \(current.title)", "sparkles", "⇥") { [weak self] in self?.askClaude() }
+                    add("ask", String(localized: "Demander à \(ClaudeConfig.providerTitle) · \(current.title)"), "sparkles", "⇥") { [weak self] in self?.askClaude() }
                     for m in AnswerMode.allCases where m != current {
-                        add("ask-\(m.rawValue)", "Demander en mode \(m.title)", "sparkles") { [weak self] in self?.askClaude(mode: m) }
+                        add("ask-\(m.rawValue)", String(localized: "Demander en mode \(m.title)"), "sparkles") { [weak self] in self?.askClaude(mode: m) }
                     }
                 }
                 let hit = hits[selection]
-                add("open", hit.page > 0 ? "Ouvrir à la page \(hit.page)" : "Ouvrir", "doc.text", "↩") { [weak self] in self?.perform(.primary) }
-                add("finder", "Afficher dans le Finder", "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
-                add("copy", "Copier le passage", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
-                add("path", "Copier le chemin du fichier", "link") { LauncherAction.copy(hit.path, title: "Chemin copié") }
+                add("open", hit.page > 0 ? String(localized: "Ouvrir à la page \(hit.page)") : String(localized: "Ouvrir"), "doc.text", "↩") { [weak self] in self?.perform(.primary) }
+                add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
+                add("copy", String(localized: "Copier le passage"), "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+                add("path", String(localized: "Copier le chemin du fichier"), "link") { LauncherAction.copy(hit.path, title: String(localized: "Chemin copié")) }
             }
         case .clipboard:
             guard clips.indices.contains(selection) else { break }
-            add("paste", "Coller", "doc.on.clipboard", "↩") { [weak self] in self?.perform(.primary) }
-            add("copy", "Copier", "doc.on.doc", "⌘↩") { [weak self] in self?.perform(.secondary) }
-            add("pin", clips[selection].pinned ? "Désépingler" : "Épingler", "pin", "⌘P") { [weak self] in self?.togglePin() }
-            add("delete", "Supprimer de l'historique", "trash", "⌘⌫") { [weak self] in self?.deleteSelectedClip() }
+            add("paste", String(localized: "Coller"), "doc.on.clipboard", "↩") { [weak self] in self?.perform(.primary) }
+            add("copy", String(localized: "Copier"), "doc.on.doc", "⌘↩") { [weak self] in self?.perform(.secondary) }
+            add("pin", clips[selection].pinned ? String(localized: "Désépingler") : String(localized: "Épingler"), "pin", "⌘P") { [weak self] in self?.togglePin() }
+            add("delete", String(localized: "Supprimer de l'historique"), "trash", "⌘⌫") { [weak self] in self?.deleteSelectedClip() }
         case .servers:
             guard selectedServer() != nil else { break }
-            add("open", "Ouvrir dans le navigateur", "safari", "↩") { [weak self] in self?.perform(.primary) }
-            add("copy", "Copier l'adresse", "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
-            add("stop", "Arrêter le serveur", "stop.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
+            add("open", String(localized: "Ouvrir dans le navigateur"), "safari", "↩") { [weak self] in self?.perform(.primary) }
+            add("copy", String(localized: "Copier l'adresse"), "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+            add("stop", String(localized: "Arrêter le serveur"), "stop.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
         case .processes:
             guard flat.indices.contains(selection) else { break }
-            add("quit", "Quitter", "xmark.circle", "↩") { [weak self] in self?.perform(.primary) }
-            add("force", "Forcer l'arrêt", "bolt.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
+            add("quit", String(localized: "Quitter"), "xmark.circle", "↩") { [weak self] in self?.perform(.primary) }
+            add("force", String(localized: "Forcer l'arrêt"), "bolt.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
         case .vision:
-            if answering { add("copy", "Copier la réponse", "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) } }
+            if answering { add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) } }
         case .terminal, .monitor:
             break
         case .search:
             if !text.isEmpty {
-                add("terminal", "Exécuter « \(text) » dans le terminal", "terminal", "⇥") { [weak self] in self?.runInTerminal(text) }
+                add("terminal", String(localized: "Exécuter « \(text) » dans le terminal"), "terminal", "⇥") { [weak self] in self?.runInTerminal(text) }
             }
             // La ligne « Exécuter dans le terminal » est déjà la première action.
             if flat.indices.contains(selection), flat[selection].id != "terminal:run" {
                 let item = flat[selection]
                 if let calc = item.calculation {
-                    add("open", "Copier le résultat", "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
-                    if !calc.copy.isEmpty { add("paste", "Coller le résultat", "doc.on.clipboard", "⇧↩") { [weak self] in self?.perform(.alternate) } }
+                    add("open", String(localized: "Copier le résultat"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
+                    if !calc.copy.isEmpty { add("paste", String(localized: "Coller le résultat"), "doc.on.clipboard", "⇧↩") { [weak self] in self?.perform(.alternate) } }
                 } else {
-                    add("open", item.kind == "Commande" ? "Lancer « \(item.title) »" : "Ouvrir « \(item.title) »", "arrow.up.forward.app", "↩") {
+                    add("open", item.kind == "Commande" ? String(localized: "Lancer « \(item.title) »") : String(localized: "Ouvrir « \(item.title) »"), "arrow.up.forward.app", "↩") {
                         [weak self] in self?.perform(.primary)
                     }
                 }
                 if let path = item.path {
-                    add("finder", "Afficher dans le Finder", "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
-                    add("path", "Copier le chemin", "link") { LauncherAction.copy(path, title: "Chemin copié") }
-                    add("terminal-here", "Ouvrir un terminal ici", "apple.terminal") {
+                    add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
+                    add("path", String(localized: "Copier le chemin"), "link") { LauncherAction.copy(path, title: String(localized: "Chemin copié")) }
+                    add("terminal-here", String(localized: "Ouvrir un terminal ici"), "apple.terminal") {
                         [weak self] in self?.close(); LauncherAction.openTerminal(at: path)
                     }
                 }
             }
             if !text.isEmpty, !LibraryStore.shared.enabled.isEmpty {
-                add("library", "Chercher « \(text) » dans les bibliothèques", "books.vertical") { [weak self] in
+                add("library", String(localized: "Chercher « \(text) » dans les bibliothèques"), "books.vertical") { [weak self] in
                     self?.enterLibrary(nil, query: text)
                 }
             }
@@ -1206,9 +1209,9 @@ final class LauncherController: NSObject, NSWindowDelegate {
         hotkey = HotKeyCenter.shared.register(keyCode: combo.keyCode, modifiers: combo.modifiers,
                                               onPress: { [weak self] in self?.toggle(mode: .search) })
         if hotkey == nil {
-            Toast.show(icon: "keyboard", title: "Raccourci du lanceur déjà pris",
-                       message: "\(combo.display) est utilisé par une autre app. Choisissez-en un autre dans les réglages.",
-                       primary: ("Réglages", { SettingsWindowController.shared.show(.launcher) }), autoHide: 10)
+            Toast.show(icon: "keyboard", title: String(localized: "Raccourci du lanceur déjà pris"),
+                       message: String(localized: "\(combo.display) est utilisé par une autre app. Choisissez-en un autre dans les réglages."),
+                       primary: (String(localized: "Réglages"), { SettingsWindowController.shared.show(.launcher) }), autoHide: 10)
         }
     }
 
@@ -1232,7 +1235,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
     }
 
-    var shortcutTitle: String { KeyCombo(string: Settings.shared.launcherShortcut)?.display ?? "aucun" }
+    var shortcutTitle: String { KeyCombo(string: Settings.shared.launcherShortcut)?.display ?? String(localized: "aucun") }
 
     /// Ouvre directement la liste « Arrêter un processus ».
     func showProcesses() {
@@ -1471,18 +1474,18 @@ struct LauncherView: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
             }
             LauncherField(model: model,
-                          placeholder: model.mode == .clipboard ? "Rechercher dans le presse-papiers…"
-                                     : model.mode == .terminal ? "Commande à exécuter…"
-                                     : model.mode == .library ? "Votre question, un mot, une notion…"
-                                     : model.mode == .vision ? "Question sur la capture…"
-                                     : model.mode == .processes ? "Nom ou PID du processus…"
-                                     : model.mode == .monitor ? "Moniteur système"
-                                     : model.mode == .servers ? "Port, projet ou framework…"
-                                     : "Rechercher des apps, des commandes, calculer… (> pour le terminal)")
+                          placeholder: model.mode == .clipboard ? String(localized: "Rechercher dans le presse-papiers…")
+                                     : model.mode == .terminal ? String(localized: "Commande à exécuter…")
+                                     : model.mode == .library ? String(localized: "Votre question, un mot, une notion…")
+                                     : model.mode == .vision ? String(localized: "Question sur la capture…")
+                                     : model.mode == .processes ? String(localized: "Nom ou PID du processus…")
+                                     : model.mode == .monitor ? String(localized: "Moniteur système")
+                                     : model.mode == .servers ? String(localized: "Port, projet ou framework…")
+                                     : String(localized: "Rechercher des apps, des commandes, calculer… (> pour le terminal)"))
             if model.mode == .library {
                 HStack(spacing: 6) {
                     Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
-                    Text(model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? "Bibliothèques")
+                    Text(model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques"))
                         .lineLimit(1)
                 }
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
@@ -1609,15 +1612,7 @@ struct LauncherView: View {
     private var footer: some View {
         HStack(spacing: 14) {
             Circle().fill(Nacre.glow).frame(width: 7, height: 7).shadow(color: Nacre.glow, radius: 5)
-            Text(model.mode == .clipboard ? "\(model.clips.count) élément\(model.clips.count > 1 ? "s" : "")"
-                 : model.mode == .terminal ? "zsh"
-                 : model.mode == .processes ? "\(model.flat.count) processus · mis à jour toutes les 3 s"
-                 : model.mode == .monitor ? "Mis à jour toutes les 1,5 s"
-                 : model.mode == .servers ? "\(model.flat.count) port\(model.flat.count > 1 ? "s" : "") à l'écoute"
-                 : model.mode == .vision ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)" : "Capture prête")
-                 : model.mode == .library ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)"
-                    : "\(model.hits.count) passage\(model.hits.count > 1 ? "s" : "")"
-                      + (model.semantic == .merged ? " · mots et sens" : model.semantic == .pending ? " · sens…" : "")) : "Touch Present")
+            Text(footerText)
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -1634,45 +1629,72 @@ struct LauncherView: View {
         .nacreGlass(Capsule())
     }
 
+    private var footerText: String {
+        switch model.mode {
+        case .clipboard:
+            let n = model.clips.count
+            return n > 1 ? String(localized: "\(n) éléments") : String(localized: "\(n) élément")
+        case .terminal:
+            return "zsh"
+        case .processes:
+            return String(localized: "\(model.flat.count) processus · mis à jour toutes les 3 s")
+        case .monitor:
+            return String(localized: "Mis à jour toutes les 1,5 s")
+        case .servers:
+            let n = model.flat.count
+            return n > 1 ? String(localized: "\(n) ports à l'écoute") : String(localized: "\(n) port à l'écoute")
+        case .vision:
+            return model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)" : String(localized: "Capture prête")
+        case .library:
+            if model.answering { return "\(model.answer.providerTitle) · \(model.answer.modelName)" }
+            let n = model.hits.count
+            let count = n > 1 ? String(localized: "\(n) passages") : String(localized: "\(n) passage")
+            return count + (model.semantic == .merged ? String(localized: " · mots et sens")
+                            : model.semantic == .pending ? String(localized: " · sens…") : "")
+        case .search:
+            return "Touch Present"
+        }
+    }
+
     private var hints: [(String, String)] {
         if model.mode == .clipboard {
-            return [("Coller", "↩"), ("Copier", "⌘↩"), ("Épingler", "⌘P"), ("Supprimer", "⌘⌫")]
+            return [(String(localized: "Coller"), "↩"), (String(localized: "Copier"), "⌘↩"), (String(localized: "Épingler"), "⌘P"), (String(localized: "Supprimer"), "⌘⌫")]
         }
         if model.mode == .library {
             if model.answering {
-                return [("Ouvrir la 1re source", "↩"), ("Source", "⌘1–9"), ("Actions", "⇥"), ("Revenir", "⎋")]
+                return [(String(localized: "Ouvrir la 1re source"), "↩"), (String(localized: "Source"), "⌘1–9"), (String(localized: "Actions"), "⇥"), (String(localized: "Revenir"), "⎋")]
             }
-            if model.hits.isEmpty { return [("Revenir", "⌫")] }
+            if model.hits.isEmpty { return [(String(localized: "Revenir"), "⌫")] }
             let mode = DeepConfig.mode == .simple ? "" : " · \(DeepConfig.mode.title)"
             return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥⇥")] : [])
-                + [("Ouvrir à la page", "↩"), ("Actions", "⇥")]
+                + [(String(localized: "Ouvrir à la page"), "↩"), (String(localized: "Actions"), "⇥")]
         }
         if model.mode == .vision {
-            if model.answering { return [("Copier la réponse", "↩"), ("Nouvelle question", "⎋")] }
-            return [("Envoyer", "↩"), ("Suggestion", "⌘1–4"), ("Revenir", "⎋")]
+            if model.answering { return [(String(localized: "Copier la réponse"), "↩"), (String(localized: "Nouvelle question"), "⎋")] }
+            return [(String(localized: "Envoyer"), "↩"), (String(localized: "Suggestion"), "⌘1–4"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .servers {
-            return model.flat.isEmpty ? [("Revenir", "⌫")]
-                : [("Ouvrir", "↩"), ("Copier l'adresse", "⇧↩"), ("Arrêter", "⌘↩"), ("Revenir", "⎋")]
+            return model.flat.isEmpty ? [(String(localized: "Revenir"), "⌫")]
+                : [(String(localized: "Ouvrir"), "↩"), (String(localized: "Copier l'adresse"), "⇧↩"), (String(localized: "Arrêter"), "⌘↩"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .monitor {
-            return [("Processus", "↩"), ("Moniteur d'activité", "⌘↩"), ("Revenir", "⎋")]
+            return [(String(localized: "Processus"), "↩"), (String(localized: "Moniteur d'activité"), "⌘↩"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .processes {
-            return model.flat.isEmpty ? [("Revenir", "⌫")] : [("Quitter", "↩"), ("Forcer l'arrêt", "⌘↩"), ("Revenir", "⎋")]
+            return model.flat.isEmpty ? [(String(localized: "Revenir"), "⌫")] : [(String(localized: "Quitter"), "↩"), (String(localized: "Forcer l'arrêt"), "⌘↩"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .terminal {
-            return ShellSession.shared.isRunning ? [("Arrêter", "⌃C")]
-                : [("Exécuter", "↩"), ("Dans Terminal", "⌘↩"), ("Historique", "↑"), ("Effacer", "⌘K")]
+            return ShellSession.shared.isRunning ? [(String(localized: "Arrêter"), "⌃C")]
+                : [(String(localized: "Exécuter"), "↩"), (String(localized: "Dans Terminal"), "⌘↩"), (String(localized: "Historique"), "↑"), (String(localized: "Effacer"), "⌘K")]
         }
         let flat = model.flat
-        guard flat.indices.contains(model.selection) else { return [("Réglages", "⌘,")] }
+        guard flat.indices.contains(model.selection) else { return [(String(localized: "Réglages"), "⌘,")] }
         let item = flat[model.selection]
-        if item.calculation != nil { return [("Copier", "↩"), ("Coller", "⇧↩")] }
-        var list = [(item.kind == "Application" ? "Ouvrir" : item.kind == "Commande" ? "Lancer" : "Ouvrir", "↩")]
-        if item.path != nil { list.append(("Afficher dans le Finder", "⌘↩")) }
-        list.append(("Actions", "⇥"))
-        list.append(("Réglages", "⌘,"))
+        if item.calculation != nil { return [(String(localized: "Copier"), "↩"), (String(localized: "Coller"), "⇧↩")] }
+        var list = [(item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
+        if item.path != nil { list.append((String(localized: "Afficher dans le Finder"), "⌘↩")) }
+        list.append((String(localized: "Actions"), "⇥"))
+        list.append((String(localized: "Réglages"), "⌘,"))
         return list
     }
 }
@@ -1713,7 +1735,7 @@ private struct LauncherRow: View {
             }
             Spacer(minLength: 8)
             if let accessory = item.accessory { KeyCap(text: accessory, strong: selected) }
-            Text(item.kind).font(.system(size: 11.5)).foregroundStyle(.tertiary)
+            Text(item.kindLabel).font(.system(size: 11.5)).foregroundStyle(.tertiary)
             if let shortcut { Text(shortcut).font(Nacre.keys(10.5)).foregroundStyle(.tertiary).frame(width: 26) }
         }
         .padding(.leading, 8).padding(.trailing, 14)
@@ -1760,8 +1782,8 @@ private struct ClipboardBrowser: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1) {
                         if model.clips.isEmpty {
-                            Text(Settings.shared.clipboardHistory ? "Rien pour le moment. Copiez du texte, un lien ou une image."
-                                                                  : "L'historique est désactivé dans les réglages.")
+                            Text(Settings.shared.clipboardHistory ? String(localized: "Rien pour le moment. Copiez du texte, un lien ou une image.")
+                                                                  : String(localized: "L'historique est désactivé dans les réglages."))
                                 .font(.system(size: 12)).foregroundStyle(.secondary).padding(14)
                         }
                         ForEach(Array(model.clips.enumerated()), id: \.element.id) { index, clip in
@@ -1861,11 +1883,11 @@ private struct ClipPreview: View {
             }
             Divider().opacity(0.3)
             VStack(spacing: 5) {
-                info("Type", ["text": "Texte", "link": "Lien", "image": "Image", "files": "Fichiers"][clip.kind.rawValue] ?? "")
-                if let app = clip.app { info("Copié depuis", AppNames.name(app)) }
-                info("Copié", Self.relative(clip.date))
+                info(String(localized: "Type"), ["text": String(localized: "Texte"), "link": String(localized: "Lien"), "image": String(localized: "Image"), "files": String(localized: "Fichiers")][clip.kind.rawValue] ?? "")
+                if let app = clip.app { info(String(localized: "Copié depuis"), AppNames.name(app)) }
+                info(String(localized: "Copié"), Self.relative(clip.date))
                 if clip.kind == .text || clip.kind == .link {
-                    info("Caractères", Calculator.format(Double(clip.text.count)))
+                    info(String(localized: "Caractères"), Calculator.format(Double(clip.text.count)))
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
@@ -1883,7 +1905,7 @@ private struct ClipPreview: View {
 
     static func relative(_ date: Date) -> String {
         let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         return f.localizedString(for: date, relativeTo: Date())
     }
 }
@@ -1963,8 +1985,8 @@ private struct VisionBrowser: View {
                 }
                 Spacer(minLength: 0)
                 Text(ClaudeConfig.visionProvider == .gemini
-                     ? "L'image part vers Google AI Studio (Gemini). En offre gratuite, Google peut s'en servir pour améliorer ses produits : évitez d'y envoyer des données confidentielles."
-                     : "L'image part vers l'API d'Anthropic (Claude) ; elle n'est pas enregistrée sur le disque.")
+                     ? String(localized: "L'image part vers Google AI Studio (Gemini). En offre gratuite, Google peut s'en servir pour améliorer ses produits : évitez d'y envoyer des données confidentielles.")
+                     : String(localized: "L'image part vers l'API d'Anthropic (Claude) ; elle n'est pas enregistrée sur le disque."))
                     .font(.system(size: 11)).foregroundStyle(.tertiary)
             }
             .padding(18)

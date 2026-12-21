@@ -36,7 +36,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
-                    throw Transcriber.Failure.unavailable("Écran introuvable.")
+                    throw Transcriber.Failure.unavailable(String(localized: "Écran introuvable."))
                 }
                 let withMic: Bool
                 if #available(macOS 15.0, *) { withMic = await MicRecorder.permission() } else { withMic = false }
@@ -45,8 +45,8 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
                 RecordingTracker.shared.start(screenFrame: screen.frame)
             } catch {
                 CameraBubble.shared.hide()
-                Toast.show(icon: "record.circle", title: "Enregistrement impossible",
-                           message: "Autorisez « Enregistrement de l'écran » pour Touch Present dans Réglages Système › Confidentialité. (\(error.localizedDescription))",
+                Toast.show(icon: "record.circle", title: String(localized: "Enregistrement impossible"),
+                           message: String(localized: "Autorisez « Enregistrement de l'écran » pour Touch Present dans Réglages Système › Confidentialité. (\(error.localizedDescription))"),
                            autoHide: 8)
             }
         }
@@ -155,28 +155,28 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
             guard let writer, self.sessionStarted else {
                 writer?.cancelWriting()
                 if let url { try? FileManager.default.removeItem(at: url) }
-                Toast.show(icon: "record.circle", title: "Enregistrement vide", message: "Aucune image n'a été reçue.", autoHide: 5)
+                Toast.show(icon: "record.circle", title: String(localized: "Enregistrement vide"), message: String(localized: "Aucune image n'a été reçue."), autoHide: 5)
                 return
             }
             await writer.finishWriting()
             guard writer.status == .completed, let url else {
-                Toast.show(icon: "exclamationmark.triangle", title: "Vidéo non enregistrée",
-                           message: writer.error?.localizedDescription ?? "Erreur inconnue.", autoHide: 8)
+                Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Vidéo non enregistrée"),
+                           message: writer.error?.localizedDescription ?? String(localized: "Erreur inconnue."), autoHide: 8)
                 return
             }
             // Clics et curseur à côté de la vidéo : zoom automatique et version verticale.
             track.save(for: url)
-            Toast.show(icon: "film", title: "Vidéo enregistrée", message: url.deletingPathExtension().lastPathComponent,
-                       primary: ("Ouvrir", { NSWorkspace.shared.open(url) }),
-                       secondary: track.clicks.isEmpty ? ("Afficher", { NSWorkspace.shared.activateFileViewerSelecting([url]) })
-                                                       : ("Zoom auto", { VideoStudio.makeZoom(url) }), autoHide: 12)
+            Toast.show(icon: "film", title: String(localized: "Vidéo enregistrée"), message: url.deletingPathExtension().lastPathComponent,
+                       primary: (String(localized: "Ouvrir"), { NSWorkspace.shared.open(url) }),
+                       secondary: track.clicks.isEmpty ? (String(localized: "Afficher"), { NSWorkspace.shared.activateFileViewerSelecting([url]) })
+                                                       : (String(localized: "Zoom auto"), { VideoStudio.makeZoom(url) }), autoHide: 12)
         }
     }
 
     private func fail(_ error: Error) {
         guard isRecording else { return }
         stop()
-        Toast.show(icon: "exclamationmark.triangle", title: "Enregistrement interrompu", message: error.localizedDescription, autoHide: 8)
+        Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Enregistrement interrompu"), message: error.localizedDescription, autoHide: 8)
     }
 
     // MARK: SCStreamOutput
@@ -272,8 +272,8 @@ final class CameraBubble {
         }
         guard granted, let device = AVCaptureDevice.default(for: .video),
               let input = try? AVCaptureDeviceInput(device: device) else {
-            Toast.show(icon: "video.slash", title: "Caméra indisponible",
-                       message: "Autorisez la caméra pour Touch Present dans Réglages Système › Confidentialité.", autoHide: 6)
+            Toast.show(icon: "video.slash", title: String(localized: "Caméra indisponible"),
+                       message: String(localized: "Autorisez la caméra pour Touch Present dans Réglages Système › Confidentialité."), autoHide: 6)
             return
         }
         let session = AVCaptureSession()

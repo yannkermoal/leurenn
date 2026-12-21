@@ -15,47 +15,47 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: return "Général"
-        case .updates: return "Mises à jour"
-        case .launcher: return "Lanceur"
-        case .libraries: return "Bibliothèques"
-        case .ai: return "IA"
-        case .clipboard: return "Presse-papiers"
-        case .keys: return "Touches"
-        case .cursor: return "Curseur et clics"
-        case .drawing: return "Dessin"
-        case .effects: return "Projecteur, loupe, minuteur"
-        case .notes: return "Post-it et tâches"
-        case .dictation: return "Dictée"
-        case .meetings: return "Réunions"
-        case .tracking: return "Suivi du temps"
-        case .focus: return "Concentration et pauses"
-        case .categories: return "Catégories"
-        case .projects: return "Projets et facturation"
-        case .privacy: return "Confidentialité et données"
+        case .general: return String(localized: "Général")
+        case .updates: return String(localized: "Mises à jour")
+        case .launcher: return String(localized: "Lanceur")
+        case .libraries: return String(localized: "Bibliothèques")
+        case .ai: return String(localized: "IA")
+        case .clipboard: return String(localized: "Presse-papiers")
+        case .keys: return String(localized: "Touches")
+        case .cursor: return String(localized: "Curseur et clics")
+        case .drawing: return String(localized: "Dessin")
+        case .effects: return String(localized: "Projecteur, loupe, minuteur")
+        case .notes: return String(localized: "Post-it et tâches")
+        case .dictation: return String(localized: "Dictée")
+        case .meetings: return String(localized: "Réunions")
+        case .tracking: return String(localized: "Suivi du temps")
+        case .focus: return String(localized: "Concentration et pauses")
+        case .categories: return String(localized: "Catégories")
+        case .projects: return String(localized: "Projets et facturation")
+        case .privacy: return String(localized: "Confidentialité et données")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .general: return "Démarrage, raccourcis et dossier de vos notes."
-        case .updates: return "Touch Present se tient à jour tout seul et vous montre les nouveautés."
-        case .launcher: return "Ouvrez les apps, lancez les commandes et calculez, au clavier, comme avec Raycast."
-        case .ai: return "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif et désactivé par défaut."
-        case .libraries: return "Vos dossiers de cours, de documentation ou de notes, consultables depuis le lanceur. L'index reste sur ce Mac."
-        case .clipboard: return "Retrouvez tout ce que vous avez copié : texte, liens, images et fichiers."
-        case .keys: return "Les touches tapées, affichées à l'écran pendant une présentation."
-        case .cursor: return "Un halo autour du curseur et les clics bien visibles."
-        case .drawing: return "Le comportement des dessins sur l'écran."
-        case .effects: return "Les outils pour guider le regard du public."
-        case .notes: return "Où sont enregistrés vos post-it et votre liste de tâches."
-        case .dictation: return "Maintenez un raccourci, parlez, relâchez : le texte est collé là où vous écrivez."
-        case .meetings: return "Enregistrez et transcrivez vos appels, avec un compte rendu résumé."
-        case .tracking: return "Ce qui est compté dans Ma journée, et quand."
-        case .focus: return "Sessions de concentration, pauses et écran anti-distraction."
-        case .categories: return "Ce qui compte comme travail ou comme distraction."
-        case .projects: return "Le temps passé par projet et client, prêt à facturer."
-        case .privacy: return "Ce qui est enregistré, où, et comment l'effacer."
+        case .general: return String(localized: "Démarrage, raccourcis et dossier de vos notes.")
+        case .updates: return String(localized: "Touch Present se tient à jour tout seul et vous montre les nouveautés.")
+        case .launcher: return String(localized: "Ouvrez les apps, lancez les commandes et calculez, au clavier, comme avec Raycast.")
+        case .ai: return String(localized: "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif et désactivé par défaut.")
+        case .libraries: return String(localized: "Vos dossiers de cours, de documentation ou de notes, consultables depuis le lanceur. L'index reste sur ce Mac.")
+        case .clipboard: return String(localized: "Retrouvez tout ce que vous avez copié : texte, liens, images et fichiers.")
+        case .keys: return String(localized: "Les touches tapées, affichées à l'écran pendant une présentation.")
+        case .cursor: return String(localized: "Un halo autour du curseur et les clics bien visibles.")
+        case .drawing: return String(localized: "Le comportement des dessins sur l'écran.")
+        case .effects: return String(localized: "Les outils pour guider le regard du public.")
+        case .notes: return String(localized: "Où sont enregistrés vos post-it et votre liste de tâches.")
+        case .dictation: return String(localized: "Maintenez un raccourci, parlez, relâchez : le texte est collé là où vous écrivez.")
+        case .meetings: return String(localized: "Enregistrez et transcrivez vos appels, avec un compte rendu résumé.")
+        case .tracking: return String(localized: "Ce qui est compté dans Ma journée, et quand.")
+        case .focus: return String(localized: "Sessions de concentration, pauses et écran anti-distraction.")
+        case .categories: return String(localized: "Ce qui compte comme travail ou comme distraction.")
+        case .projects: return String(localized: "Le temps passé par projet et client, prêt à facturer.")
+        case .privacy: return String(localized: "Ce qui est enregistré, où, et comment l'effacer.")
         }
     }
 
@@ -107,9 +107,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     static let groups: [(title: String, panes: [SettingsPane])] = [
         ("Touch Present", [.general, .launcher, .libraries, .ai, .clipboard, .updates]),
-        ("Présentation", [.keys, .cursor, .drawing, .effects]),
-        ("Notes et voix", [.notes, .dictation, .meetings]),
-        ("Temps et concentration", [.tracking, .focus, .categories, .projects, .privacy]),
+        (String(localized: "Présentation"), [.keys, .cursor, .drawing, .effects]),
+        (String(localized: "Notes et voix"), [.notes, .dictation, .meetings]),
+        (String(localized: "Temps et concentration"), [.tracking, .focus, .categories, .projects, .privacy]),
     ]
 }
 
@@ -151,7 +151,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
-            w.title = "Réglages de Touch Present"
+            w.title = String(localized: "Réglages de Touch Present")
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
@@ -328,7 +328,7 @@ extension Section where Header == EmptyView, Footer == EmptyView {
 }
 
 extension Section where Header == Text, Footer == EmptyView {
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
     }
 }
@@ -394,7 +394,7 @@ private struct NacreSwitchStyle: ToggleStyle {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(configuration.isOn ? "activé" : "désactivé")
+            .accessibilityValue(configuration.isOn ? String(localized: "activé") : String(localized: "désactivé"))
         }
     }
 }
@@ -483,6 +483,7 @@ private struct SettingsDetail: View {
     // MARK: Touch Present
 
     @ViewBuilder private var general: some View {
+        Section("Langue") { LanguageSetting() }
         Section("Démarrage") {
             Toggle("Ouvrir Touch Present au démarrage du Mac", isOn: Binding(
                 get: { SMAppService.mainApp.status == .enabled },
@@ -496,6 +497,12 @@ private struct SettingsDetail: View {
         Section {
             IrisSetting()
             Toggle("Dock Îlots au bord droit de l'écran (⌃⌥B)", isOn: bind(\.dockEnabled))
+            Toggle("Masquer le dock automatiquement", isOn: bind(\.dockAutoHide))
+                .disabled(!Settings.shared.dockEnabled)
+            if Settings.shared.dockEnabled && Settings.shared.dockAutoHide {
+                Text("Le dock rentre dans le bord de l'écran et laisse une fine barre irisée. Poussez la souris contre la barre pour le faire revenir.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
         } header: {
             Text("Apparence")
         } footer: {
@@ -527,8 +534,10 @@ private struct SettingsDetail: View {
         Section {
             LabeledContent("Version installée", value: Updater.currentVersion)
             Toggle("Rechercher les mises à jour automatiquement", isOn: bind(\.autoCheckUpdates))
+            Toggle("Installer les mises à jour au redémarrage du Mac", isOn: bind(\.autoInstallUpdates))
+                .disabled(!Settings.shared.autoCheckUpdates)
             HStack {
-                Button(updater.isChecking ? "Recherche…" : "Rechercher maintenant") { updater.check(manual: true) }
+                Button(updater.isChecking ? String(localized: "Recherche…") : String(localized: "Rechercher maintenant")) { updater.check(manual: true) }
                     .disabled(updater.isChecking)
                 Spacer()
                 Text(updater.statusText).font(.system(size: 11)).foregroundStyle(.secondary)
@@ -536,7 +545,7 @@ private struct SettingsDetail: View {
         }
         if let release = updater.available {
             Section("Touch Present \(release.version) est disponible") {
-                ReleaseNotesView(markdown: release.notes)
+                ReleaseNotesView(markdown: AppLanguage.notes(release.notes))
                     .frame(maxHeight: 260)
                 Button("Installer et relancer") { updater.install(release) }
                     .buttonStyle(NacreButtonStyle(prominent: true))
@@ -622,7 +631,8 @@ private struct SettingsDetail: View {
             HStack {
                 Button("Ouvrir l'historique (⌃⌥V)") { LauncherController.shared.show(mode: .clipboard) }
                 Spacer()
-                Text("\(history.items.count) élément\(history.items.count > 1 ? "s" : "")").foregroundStyle(.secondary)
+                (history.items.count > 1 ? Text("\(history.items.count) éléments") : Text("\(history.items.count) élément"))
+                    .foregroundStyle(.secondary)
             }
         } footer: {
             Text("L'historique reste sur ce Mac. Les mots de passe copiés depuis un gestionnaire de mots de passe ne sont jamais enregistrés. Les éléments épinglés (⌘P) sont gardés pour toujours.")
@@ -668,10 +678,10 @@ private struct SettingsDetail: View {
                     Spacer()
                     Button("Tout effacer…", role: .destructive) {
                         let alert = NSAlert()
-                        alert.messageText = "Effacer la mémoire de l'écran ?"
-                        alert.informativeText = "Tout le texte gardé est supprimé de ce Mac. Cette action est définitive."
-                        alert.addButton(withTitle: "Effacer")
-                        alert.addButton(withTitle: "Annuler")
+                        alert.messageText = String(localized: "Effacer la mémoire de l'écran ?")
+                        alert.informativeText = String(localized: "Tout le texte gardé est supprimé de ce Mac. Cette action est définitive.")
+                        alert.addButton(withTitle: String(localized: "Effacer"))
+                        alert.addButton(withTitle: String(localized: "Annuler"))
                         alert.buttons.first?.hasDestructiveAction = true
                         if alert.runModal() == .alertFirstButtonReturn { ScreenMemory.shared.eraseAll() }
                     }
@@ -701,10 +711,10 @@ private struct SettingsDetail: View {
         Section {
             Button("Effacer l'historique (sauf les éléments épinglés)…", role: .destructive) {
                 let alert = NSAlert()
-                alert.messageText = "Effacer l'historique du presse-papiers ?"
-                alert.informativeText = "Les éléments épinglés sont gardés. Cette action est définitive."
-                alert.addButton(withTitle: "Effacer")
-                alert.addButton(withTitle: "Annuler")
+                alert.messageText = String(localized: "Effacer l'historique du presse-papiers ?")
+                alert.informativeText = String(localized: "Les éléments épinglés sont gardés. Cette action est définitive.")
+                alert.addButton(withTitle: String(localized: "Effacer"))
+                alert.addButton(withTitle: String(localized: "Annuler"))
                 alert.buttons.first?.hasDestructiveAction = true
                 if alert.runModal() == .alertFirstButtonReturn { history.clear() }
             }
@@ -715,7 +725,7 @@ private struct SettingsDetail: View {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.application]
-        panel.prompt = "Choisir"
+        panel.prompt = String(localized: "Choisir")
         guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
         var all = s.appHotkeys
         if all[id] == nil { all[id] = "" }
@@ -1116,7 +1126,7 @@ private struct SettingsDetail: View {
     @ViewBuilder private var privacy: some View {
         Section {
             Toggle("Historique détaillé (titres des fenêtres et adresses)", isOn: bind(\.recordTitles))
-            LabeledContent("Historique", value: "Sur ce Mac uniquement")
+            LabeledContent("Historique", value: String(localized: "Sur ce Mac uniquement"))
             Button("Afficher les fichiers d'historique") {
                 NSWorkspace.shared.activateFileViewerSelecting([ActivityStore.folder])
             }
@@ -1150,8 +1160,8 @@ private struct SettingsDetail: View {
     }
 
     private func hours(_ h: Double) -> String {
-        if h == 0 { return "Aucun" }
-        return h.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(h)) h" : "\(Int(h)) h 30"
+        if h == 0 { return String(localized: "Aucun") }
+        return h.truncatingRemainder(dividingBy: 1) == 0 ? String(localized: "\(Int(h)) h") : String(localized: "\(Int(h)) h 30")
     }
 
     private func kindID(_ kind: ActivityCategory.Kind) -> String {
@@ -1170,8 +1180,8 @@ private struct SettingsDetail: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Utiliser ce dossier"
-        panel.message = "Choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…)"
+        panel.prompt = String(localized: "Utiliser ce dossier")
+        panel.message = String(localized: "Choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…)")
         panel.directoryURL = NotesStorage.folder.deletingLastPathComponent()
         if panel.runModal() == .OK, let url = panel.url {
             s.notesFolder = url.path
@@ -1186,10 +1196,10 @@ private struct SettingsDetail: View {
 
     private func confirmErase() {
         let alert = NSAlert()
-        alert.messageText = "Effacer l'historique du temps ?"
-        alert.informativeText = "Toutes les journées enregistrées sur ce Mac vont dans la corbeille. Les résumés Markdown déjà écrits ne sont pas touchés."
-        alert.addButton(withTitle: "Effacer")
-        alert.addButton(withTitle: "Annuler")
+        alert.messageText = String(localized: "Effacer l'historique du temps ?")
+        alert.informativeText = String(localized: "Toutes les journées enregistrées sur ce Mac vont dans la corbeille. Les résumés Markdown déjà écrits ne sont pas touchés.")
+        alert.addButton(withTitle: String(localized: "Effacer"))
+        alert.addButton(withTitle: String(localized: "Annuler"))
         alert.buttons.first?.hasDestructiveAction = true
         if alert.runModal() == .alertFirstButtonReturn { ActivityTracker.shared.eraseHistory() }
     }
@@ -1199,7 +1209,7 @@ private struct SettingsDetail: View {
 
 private struct ShortcutLine: View {
     let keys: String
-    let text: String
+    let text: LocalizedStringKey
     var body: some View {
         HStack {
             Text(text)
@@ -1212,7 +1222,10 @@ private struct ShortcutLine: View {
 /// Jours de la semaine, du lundi au dimanche, en pastilles.
 private struct WeekdayPicker: View {
     @Binding var days: [Int]
-    private let order: [(Int, String)] = [(2, "L"), (3, "M"), (4, "M"), (5, "J"), (6, "V"), (7, "S"), (1, "D")]
+    /// Initiales des jours (lundi → dimanche) : « M » sert deux fois en français, d'où deux listes plutôt qu'une traduction.
+    private let order: [(Int, String)] = AppLanguage.isEnglish
+        ? [(2, "M"), (3, "T"), (4, "W"), (5, "T"), (6, "F"), (7, "S"), (1, "S")]
+        : [(2, "L"), (3, "M"), (4, "M"), (5, "J"), (6, "V"), (7, "S"), (1, "D")]
 
     var body: some View {
         HStack(spacing: 5) {
@@ -1306,15 +1319,15 @@ enum AppNames {
             return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         }
         let known = ["com.1password.1password": "1Password", "com.agilebits.onepassword7": "1Password 7",
-                     "com.bitwarden.desktop": "Bitwarden", "com.apple.keychainaccess": "Trousseaux d'accès",
-                     "com.apple.Passwords": "Mots de passe"]
+                     "com.bitwarden.desktop": "Bitwarden", "com.apple.keychainaccess": String(localized: "Trousseaux d'accès"),
+                     "com.apple.Passwords": String(localized: "Mots de passe")]
         return known[bundleID] ?? bundleID
     }
 }
 
 /// Menu des apps ouvertes, pour en ajouter une à une liste.
 private struct RunningAppMenu: View {
-    let title: String
+    let title: LocalizedStringKey
     let exclude: [String]
     let add: (String) -> Void
 
@@ -1345,7 +1358,7 @@ struct KeyRecorder: View {
                 if let new { value = new.string } else if allowEmpty { value = "" }
             }
         } label: {
-            Text(state.recording ? "Tapez le raccourci…" : combo?.display ?? "Enregistrer un raccourci")
+            Text(state.recording ? String(localized: "Tapez le raccourci…") : combo?.display ?? String(localized: "Enregistrer un raccourci"))
                 .font(.system(size: 12, weight: .medium).monospaced())
                 .foregroundStyle(state.recording ? brandColor : combo == nil ? Color.secondary : Color.primary)
                 .frame(minWidth: 150)
@@ -1397,11 +1410,11 @@ enum HistoryExport {
             let v = (s ?? "").replacingOccurrences(of: "\"", with: "\"\"")
             return v.contains(";") || v.contains("\"") || v.contains("\n") ? "\"\(v)\"" : v
         }
-        var lines = ["date;début;fin;minutes;app;site;titre;adresse;catégorie;type;projet"]
+        var lines = [String(localized: "date;début;fin;minutes;app;site;titre;adresse;catégorie;type;projet")]
         for seg in segments {
             let category = seg.key.category
             let kind: String
-            switch category.kind { case .work: kind = "travail"; case .neutral: kind = "neutre"; case .distraction: kind = "distraction" }
+            switch category.kind { case .work: kind = String(localized: "travail"); case .neutral: kind = String(localized: "neutre"); case .distraction: kind = String(localized: "distraction") }
             lines.append([day.string(from: seg.start), time.string(from: seg.start), time.string(from: seg.end),
                           String(format: "%.1f", seg.duration / 60).replacingOccurrences(of: ".", with: ","),
                           field(seg.app), field(seg.site), field(seg.title), field(seg.url ?? seg.domain),
@@ -1541,8 +1554,8 @@ private struct LibrariesSettings: View {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.allowsMultipleSelection = false
-            panel.prompt = "Choisir"
-            panel.message = "Choisissez le dossier à rendre consultable depuis le lanceur."
+            panel.prompt = String(localized: "Choisir")
+            panel.message = String(localized: "Choisissez le dossier à rendre consultable depuis le lanceur.")
             if panel.runModal() == .OK, let url = panel.url { draft.choose(url) }
         }
     }
@@ -1615,14 +1628,14 @@ final class KeyDraft: ObservableObject {
     func save() {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         if provider == .claude, !trimmed.hasPrefix("sk-ant-") {
-            error = "Une clé API Claude commence par « sk-ant- »."
+            error = String(localized: "Une clé API Claude commence par « sk-ant- ».")
             return
         }
-        guard trimmed.count >= (provider == .local ? 4 : 20) else { error = "Cette clé paraît incomplète."; return }
+        guard trimmed.count >= (provider == .local ? 4 : 20) else { error = String(localized: "Cette clé paraît incomplète."); return }
         if let stored = KeyVault.save(trimmed, for: provider) {
             mask(trimmed); key = ""; location = stored; replacing = false; error = nil
         } else {
-            error = "Le Trousseau n'a pas accepté la clé."
+            error = String(localized: "Le Trousseau n'a pas accepté la clé.")
         }
     }
 
@@ -1658,12 +1671,12 @@ private struct KeyField: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(optional ? "Clé (facultative)" : "Clé API")
+                Text(optional ? String(localized: "Clé (facultative)") : String(localized: "Clé API"))
                 Group {
                     if let error = draft.error {
                         Text(error).foregroundStyle(.orange)
                     } else if let location = draft.location {
-                        Label(location == .icloud ? "Trousseau iCloud" : "Trousseau de ce Mac",
+                        Label(location == .icloud ? String(localized: "Trousseau iCloud") : String(localized: "Trousseau de ce Mac"),
                               systemImage: location == .icloud ? "icloud.fill" : "key.fill")
                             .foregroundStyle(.secondary)
                     } else {
@@ -1692,8 +1705,8 @@ final class ProviderTest: ObservableObject {
 }
 
 private struct TestRow: View {
-    let title: String
-    let hint: String
+    let title: LocalizedStringKey
+    let hint: LocalizedStringKey
     @ObservedObject var test: ProviderTest
     let action: () -> Void
 
@@ -1723,15 +1736,16 @@ final class LocalModels: ObservableObject {
     init(base: @escaping () -> String) { self.base = base }
 
     func refresh() {
-        status = "Connexion…"
+        status = String(localized: "Connexion…")
         let base = base()
         Task {
             do {
                 let found = try await LocalServer.models(base: base)
                 await MainActor.run {
                     self.names = found; self.ok = true
-                    self.status = found.isEmpty ? "Serveur joignable, mais aucun modèle installé."
-                        : "Serveur joignable · \(found.count) modèle\(found.count > 1 ? "s" : "")"
+                    self.status = found.isEmpty ? String(localized: "Serveur joignable, mais aucun modèle installé.")
+                        : found.count > 1 ? String(localized: "Serveur joignable · \(found.count) modèles")
+                        : String(localized: "Serveur joignable · \(found.count) modèle")
                 }
             } catch {
                 await MainActor.run { self.names = []; self.ok = false; self.status = error.localizedDescription }
@@ -1808,10 +1822,10 @@ private struct AISettings: View {
             Text("Réponses")
         } footer: {
             Text(answerProvider == "gemini"
-                 ? "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à Gemini par Google AI Studio : il rédige une réponse courte et cite ses sources par leur numéro. L'offre gratuite suffit ; Google peut alors utiliser les passages envoyés pour améliorer ses produits : préférez Claude ou un modèle local pour des documents confidentiels."
+                 ? String(localized: "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à Gemini par Google AI Studio : il rédige une réponse courte et cite ses sources par leur numéro. L'offre gratuite suffit ; Google peut alors utiliser les passages envoyés pour améliorer ses produits : préférez Claude ou un modèle local pour des documents confidentiels.")
                  : answerProvider == "claude"
-                 ? "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude."
-                 : "Dans le lanceur, ⇥ fait rédiger la réponse par un modèle local (par exemple qwen3:8b), à partir des \(ClaudeConfig.passageCount) meilleurs passages numérotés. Gratuit et privé ; plus lent et moins précis que Claude sur un Mac portable. Adresse : Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), llama.cpp ou vLLM, sur ce Mac ou une machine de votre réseau.")
+                 ? String(localized: "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude.")
+                 : String(localized: "Dans le lanceur, ⇥ fait rédiger la réponse par un modèle local (par exemple qwen3:8b), à partir des \(ClaudeConfig.passageCount) meilleurs passages numérotés. Gratuit et privé ; plus lent et moins précis que Claude sur un Mac portable. Adresse : Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), llama.cpp ou vLLM, sur ce Mac ou une machine de votre réseau."))
         }
         .onAppear {
             if local.status == nil { local.refresh() }
@@ -1834,8 +1848,8 @@ private struct AISettings: View {
             case "gemini": KeyField(.google)
             default:
                 LabeledContent("Utilisé") {
-                    Text(KeyVault.has(.claude) ? "Claude" : KeyVault.has(.google) ? "Gemini (pas de clé Claude)"
-                         : "Aucun : ajoutez une clé Claude ou Gemini")
+                    Text(KeyVault.has(.claude) ? "Claude" : KeyVault.has(.google) ? String(localized: "Gemini (pas de clé Claude)")
+                         : String(localized: "Aucun : ajoutez une clé Claude ou Gemini"))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1911,10 +1925,10 @@ private struct AISettings: View {
             Text("Recherche par le sens")
         } footer: {
             Text(embeddingProvider == "google"
-                 ? "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à la Gemini API de Google pour calculer son vecteur, puis seule votre question part. Avec l'offre gratuite d'AI Studio, Google peut utiliser ces textes pour améliorer ses produits et limite le nombre de demandes par minute (la vectorisation patiente puis reprend) : n'y mettez pas de documents confidentiels. L'offre payante n'a pas cette clause."
+                 ? String(localized: "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à la Gemini API de Google pour calculer son vecteur, puis seule votre question part. Avec l'offre gratuite d'AI Studio, Google peut utiliser ces textes pour améliorer ses produits et limite le nombre de demandes par minute (la vectorisation patiente puis reprend) : n'y mettez pas de documents confidentiels. L'offre payante n'a pas cette clause.")
                  : embeddingProvider == "voyage"
-                 ? "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à Voyage AI (MongoDB) pour calculer son vecteur, puis seule votre question part, à chaque recherche. Les vecteurs restent sur ce Mac ; facturé sur votre compte Atlas."
-                 : "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses.")
+                 ? String(localized: "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à Voyage AI (MongoDB) pour calculer son vecteur, puis seule votre question part, à chaque recherche. Les vecteurs restent sur ce Mac ; facturé sur votre compte Atlas.")
+                 : String(localized: "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses."))
         }
 
         Section {
@@ -1948,8 +1962,8 @@ private struct AISettings: View {
             Text("Reclasser les meilleurs passages")
         } footer: {
             Text(rerankProvider == "voyage"
-                 ? "Voyage relit la question avec les \(RerankConfig.candidates) premiers passages et garde les plus pertinents pour la réponse. Seuls ces extraits et la question partent, à chaque recherche ; facturé sur votre compte Atlas."
-                 : "Un reranker relit la question avec chacun des \(RerankConfig.candidates) premiers passages et les reclasse : la réponse s'appuie sur les plus pertinents, même sans recherche par le sens. Pour du français, bge-reranker-v2-m3 avec un serveur TEI sur une machine du réseau. Si le reranker ne répond pas, le classement habituel reste.")
+                 ? String(localized: "Voyage relit la question avec les \(RerankConfig.candidates) premiers passages et garde les plus pertinents pour la réponse. Seuls ces extraits et la question partent, à chaque recherche ; facturé sur votre compte Atlas.")
+                 : String(localized: "Un reranker relit la question avec chacun des \(RerankConfig.candidates) premiers passages et les reclasse : la réponse s'appuie sur les plus pertinents, même sans recherche par le sens. Pour du français, bge-reranker-v2-m3 avec un serveur TEI sur une machine du réseau. Si le reranker ne répond pas, le classement habituel reste."))
         }
 
         Section {
@@ -1981,12 +1995,14 @@ private struct AISettings: View {
             Text("Mode de réponse")
         } footer: {
             Text(mode == .simple
-                 ? "Une réponse courte sur les \(ClaudeConfig.passageCount) meilleurs passages, en un seul appel. Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle."
-                 : "\(DeepConfig.calls(mode)) appel\(DeepConfig.calls(mode) > 1 ? "s" : "") à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle.")
+                 ? String(localized: "Une réponse courte sur les \(ClaudeConfig.passageCount) meilleurs passages, en un seul appel. Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle.")
+                 : DeepConfig.calls(mode) > 1
+                 ? String(localized: "\(DeepConfig.calls(mode)) appels à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle.")
+                 : String(localized: "\(DeepConfig.calls(mode)) appel à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle."))
         }
     }
 
-    private func step(_ title: String, _ detail: String, on: Binding<Bool>, fixed: Bool = false) -> some View {
+    private func step(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, on: Binding<Bool>, fixed: Bool = false) -> some View {
         Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -2008,7 +2024,7 @@ private struct AISettings: View {
     /// Seulement quand le serveur ne répond pas : le bouton Tester dit le reste.
     @ViewBuilder
     private func serverProblem(_ server: LocalModels) -> some View {
-        if !server.ok, let status = server.status, status != "Connexion…" {
+        if !server.ok, let status = server.status, status != String(localized: "Connexion…") {
             Label(status, systemImage: "exclamationmark.triangle.fill")
                 .font(.system(size: 12)).foregroundStyle(.orange)
         }
@@ -2035,13 +2051,13 @@ private struct AISettings: View {
     private var status: String {
         if !EmbeddingConfig.ready {
             switch embeddingProvider {
-            case "voyage": return "Ajoutez d'abord une clé Voyage AI."
-            case "google": return "Ajoutez d'abord une clé Google AI Studio."
-            default: return "Indiquez l'adresse du serveur local."
+            case "voyage": return String(localized: "Ajoutez d'abord une clé Voyage AI.")
+            case "google": return String(localized: "Ajoutez d'abord une clé Google AI Studio.")
+            default: return String(localized: "Indiquez l'adresse du serveur local.")
             }
         }
-        if let p = vectors.progress { return "Vectorisation : \(p.done) passages sur \(p.total)…" }
-        if vectors.passageCount == 0 && vectors.vectorCount == 0 { return "Prêt : les passages seront vectorisés au prochain passage." }
-        return "\(vectors.vectorCount) passages vectorisés sur \(vectors.passageCount) · \(EmbeddingConfig.modelName)"
+        if let p = vectors.progress { return String(localized: "Vectorisation : \(p.done) passages sur \(p.total)…") }
+        if vectors.passageCount == 0 && vectors.vectorCount == 0 { return String(localized: "Prêt : les passages seront vectorisés au prochain passage.") }
+        return String(localized: "\(vectors.vectorCount) passages vectorisés sur \(vectors.passageCount) · \(EmbeddingConfig.modelName)")
     }
 }

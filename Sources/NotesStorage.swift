@@ -41,7 +41,7 @@ enum NotesStorage {
         if path.contains("com~apple~CloudDocs") { return "iCloud Drive" }
         if path.contains("/Dropbox") { return "Dropbox" }
         if path.contains("/OneDrive") { return "OneDrive" }
-        return "ce Mac"
+        return String(localized: "ce Mac")
     }
 
     /// Chemin court pour l'affichage (ex. « Google Drive › Touch Present »).

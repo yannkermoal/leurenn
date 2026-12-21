@@ -27,7 +27,7 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
         case .cohere2Nano: return "Cohere Transcribe 2 Nano"
         case .parakeetV3: return "Parakeet v3"
         case .apple: return "Apple · Transcription"
-        case .appleClassic: return "Apple · Dictée"
+        case .appleClassic: return String(localized: "Apple · Dictée")
         case .whisperTiny: return "Whisper Tiny"
         case .whisperBase: return "Whisper Base"
         case .whisperSmall: return "Whisper Small"
@@ -38,31 +38,31 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .parakeetUltra: return "740 Mo · très rapide et précis, 25 langues européennes (Moondream, d'après NVIDIA Parakeet, CC BY 4.0)"
-        case .cohere2: return "2,35 Go · le plus précis, 14 langues, un peu plus lent (Cohere, Apache 2.0)"
-        case .cohere2Nano: return "528 Mo · précis et léger, 14 langues (Cohere, Apache 2.0)"
-        case .parakeetV3: return "740 Mo · le Parakeet d'origine, 25 langues européennes (NVIDIA, CC BY 4.0)"
-        case .apple: return "Rapide, sans téléchargement, géré par macOS (macOS 26)"
-        case .appleClassic: return "Compatible avec tous les Mac, plus simple"
-        case .whisperTiny: return "75 Mo · très rapide, moins précis"
-        case .whisperBase: return "142 Mo · rapide"
-        case .whisperSmall: return "466 Mo · bon équilibre"
-        case .whisperTurbo: return "574 Mo · précis"
-        case .whisperLarge: return "1,1 Go · précis, plus lent"
+        case .parakeetUltra: return String(localized: "740 Mo · très rapide et précis, 25 langues européennes (Moondream, d'après NVIDIA Parakeet, CC BY 4.0)")
+        case .cohere2: return String(localized: "2,35 Go · le plus précis, 14 langues, un peu plus lent (Cohere, Apache 2.0)")
+        case .cohere2Nano: return String(localized: "528 Mo · précis et léger, 14 langues (Cohere, Apache 2.0)")
+        case .parakeetV3: return String(localized: "740 Mo · le Parakeet d'origine, 25 langues européennes (NVIDIA, CC BY 4.0)")
+        case .apple: return String(localized: "Rapide, sans téléchargement, géré par macOS (macOS 26)")
+        case .appleClassic: return String(localized: "Compatible avec tous les Mac, plus simple")
+        case .whisperTiny: return String(localized: "75 Mo · très rapide, moins précis")
+        case .whisperBase: return String(localized: "142 Mo · rapide")
+        case .whisperSmall: return String(localized: "466 Mo · bon équilibre")
+        case .whisperTurbo: return String(localized: "574 Mo · précis")
+        case .whisperLarge: return String(localized: "1,1 Go · précis, plus lent")
         }
     }
 
     /// Taille du téléchargement, pour les boutons.
     var downloadSize: String {
         switch self {
-        case .parakeetUltra, .parakeetV3: return "740 Mo"
-        case .cohere2: return "2,35 Go"
-        case .cohere2Nano: return "528 Mo"
-        case .whisperTiny: return "75 Mo"
-        case .whisperBase: return "142 Mo"
-        case .whisperSmall: return "466 Mo"
-        case .whisperTurbo: return "574 Mo"
-        case .whisperLarge: return "1,1 Go"
+        case .parakeetUltra, .parakeetV3: return String(localized: "740 Mo")
+        case .cohere2: return String(localized: "2,35 Go")
+        case .cohere2Nano: return String(localized: "528 Mo")
+        case .whisperTiny: return String(localized: "75 Mo")
+        case .whisperBase: return String(localized: "142 Mo")
+        case .whisperSmall: return String(localized: "466 Mo")
+        case .whisperTurbo: return String(localized: "574 Mo")
+        case .whisperLarge: return String(localized: "1,1 Go")
         default: return ""
         }
     }
@@ -184,7 +184,7 @@ enum Transcriber {
         var errorDescription: String? {
             switch self {
             case .unavailable(let why): return why
-            case .empty: return "Aucune parole reconnue."
+            case .empty: return String(localized: "Aucune parole reconnue.")
             }
         }
     }
@@ -209,7 +209,7 @@ enum Transcriber {
             pieces = try await appleClassic(url)
         case _ where model.isGGUF:
             guard let file = model.modelFile else {
-                throw Failure.unavailable("Téléchargez d'abord le modèle \(model.title) dans les réglages.")
+                throw Failure.unavailable(String(localized: "Téléchargez d'abord le modèle \(model.title) dans les réglages."))
             }
             let id = Settings.shared.dictationLanguage
             pieces = try await GGUFEngine.shared.transcribe(file: url, modelPath: file.path,
@@ -238,7 +238,7 @@ enum Transcriber {
     @available(macOS 26.0, *)
     private static func appleAnalyzer(_ url: URL, timestamps: Bool) async throws -> [TranscriptPiece] {
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Self.locale) else {
-            throw Failure.unavailable("La langue \(Self.locale.identifier) n'est pas prise en charge par Apple.")
+            throw Failure.unavailable(String(localized: "La langue \(Self.locale.identifier) n'est pas prise en charge par Apple."))
         }
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [],
                                             attributeOptions: timestamps ? [.audioTimeRange] : [])
@@ -273,10 +273,10 @@ enum Transcriber {
             SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
         }
         guard status == .authorized else {
-            throw Failure.unavailable("Autorisez la reconnaissance vocale dans Réglages Système › Confidentialité.")
+            throw Failure.unavailable(String(localized: "Autorisez la reconnaissance vocale dans Réglages Système › Confidentialité."))
         }
         guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
-            throw Failure.unavailable("La dictée Apple n'est pas disponible pour \(Self.locale.identifier).")
+            throw Failure.unavailable(String(localized: "La dictée Apple n'est pas disponible pour \(Self.locale.identifier)."))
         }
         let request = SFSpeechURLRecognitionRequest(url: url)
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
@@ -323,10 +323,10 @@ enum Transcriber {
 
     private static func whisper(_ url: URL, model: TranscriptionModel, timestamps: Bool) async throws -> [TranscriptPiece] {
         guard let cli = WhisperCLI.path else {
-            throw Failure.unavailable("Installez whisper.cpp : brew install whisper-cpp")
+            throw Failure.unavailable(String(localized: "Installez whisper.cpp : brew install whisper-cpp"))
         }
         guard let modelFile = model.modelFile else {
-            throw Failure.unavailable("Téléchargez d'abord le modèle \(model.title) dans les réglages.")
+            throw Failure.unavailable(String(localized: "Téléchargez d'abord le modèle \(model.title) dans les réglages."))
         }
         let language = Settings.shared.dictationLanguage == "auto"
             ? "auto" : String(Self.locale.identifier.prefix(2))
@@ -399,7 +399,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let model = tasks[downloadTask.taskIdentifier], let name = model.fileName else { return }
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            errors[model.rawValue] = "Échec du téléchargement (\(status))"
+            errors[model.rawValue] = String(localized: "Échec du téléchargement (\(status))")
             return
         }
         let folder = TranscriptionModel.modelsFolder
@@ -417,8 +417,8 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         if let error, (error as NSError).code != NSURLErrorCancelled { errors[model.rawValue] = error.localizedDescription }
         if error == nil, errors[model.rawValue] == nil, model.modelFile != nil {
             Settings.shared.dictationModel = model.rawValue
-            Toast.show(icon: "checkmark.circle", title: "\(model.title) est prêt",
-                       message: "La dictée et les réunions l'utilisent maintenant.", autoHide: 6)
+            Toast.show(icon: "checkmark.circle", title: String(localized: "\(model.title) est prêt"),
+                       message: String(localized: "La dictée et les réunions l'utilisent maintenant."), autoHide: 6)
         }
         NotificationCenter.default.post(name: .settingsChanged, object: nil)
     }
@@ -509,7 +509,7 @@ final class MicRecorder {
     func start(to url: URL) throws {
         let input = engine.inputNode
         let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0 else { throw Transcriber.Failure.unavailable("Aucun micro disponible.") }
+        guard inFormat.sampleRate > 0 else { throw Transcriber.Failure.unavailable(String(localized: "Aucun micro disponible.")) }
         let sink = try AudioSink(url: url)
         sink.onLevel = { [weak self] in self?.onLevel?($0) }
         self.sink = sink

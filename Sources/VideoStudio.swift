@@ -195,11 +195,11 @@ enum VideoStudio {
     /// Vidéo zoomée sur les clics : « … (zoom).mp4 ».
     static func zoomed(_ video: URL, zoom: Double = 1.8) async throws -> URL {
         guard let track = RecordingTrack.load(for: video), !track.clicks.isEmpty else {
-            throw Failure.message("Aucun clic noté pour cette vidéo : le zoom suit les clics faits pendant l'enregistrement.")
+            throw Failure.message(String(localized: "Aucun clic noté pour cette vidéo : le zoom suit les clics faits pendant l'enregistrement."))
         }
         let asset = AVURLAsset(url: video)
         let duration = try await asset.load(.duration)
-        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.message("Pas d'image dans la vidéo.") }
+        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.message(String(localized: "Pas d'image dans la vidéo.")) }
         let size = try await videoTrack.load(.naturalSize)
         let keys = AutoZoom.keys(clicks: track.clicks, duration: duration.seconds, zoom: zoom)
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
@@ -213,11 +213,11 @@ enum VideoStudio {
     static func vertical(_ video: URL) async throws -> URL {
         let asset = AVURLAsset(url: video)
         let duration = try await asset.load(.duration)
-        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.message("Pas d'image dans la vidéo.") }
+        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.message(String(localized: "Pas d'image dans la vidéo.")) }
         let size = try await videoTrack.load(.naturalSize)
         var cropWidth = (size.height * 9 / 16).rounded()
         cropWidth -= cropWidth.truncatingRemainder(dividingBy: 2)
-        guard size.width > cropWidth else { throw Failure.message("La vidéo est déjà verticale.") }
+        guard size.width > cropWidth else { throw Failure.message(String(localized: "La vidéo est déjà verticale.")) }
         let cursor = RecordingTrack.load(for: video)?.cursor ?? []
         let keys = AutoZoom.verticalKeys(cursor: cursor, duration: duration.seconds, sourceWidth: size.width, cropWidth: cropWidth)
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
@@ -247,7 +247,7 @@ enum VideoStudio {
         composition.frameDuration = CMTime(value: 1, timescale: 30)
         composition.instructions = [instruction]
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
-            throw Failure.message("Export vidéo indisponible.")
+            throw Failure.message(String(localized: "Export vidéo indisponible."))
         }
         try? FileManager.default.removeItem(at: output)
         session.outputURL = output
@@ -255,7 +255,7 @@ enum VideoStudio {
         session.videoComposition = composition
         await session.export()
         guard session.status == .completed else {
-            throw session.error ?? Failure.message("L'export de la vidéo a échoué.")
+            throw session.error ?? Failure.message(String(localized: "L'export de la vidéo a échoué."))
         }
     }
 
@@ -265,7 +265,7 @@ enum VideoStudio {
     static func extractAudio(_ video: URL, to wav: URL) async throws {
         let asset = AVURLAsset(url: video)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
-        guard !tracks.isEmpty else { throw Failure.message("Cette vidéo n'a pas de son.") }
+        guard !tracks.isEmpty else { throw Failure.message(String(localized: "Cette vidéo n'a pas de son.")) }
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
@@ -273,7 +273,7 @@ enum VideoStudio {
             AVLinearPCMIsNonInterleaved: false,
         ])
         reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? Failure.message("Lecture du son impossible.") }
+        guard reader.startReading() else { throw reader.error ?? Failure.message(String(localized: "Lecture du son impossible.")) }
         var pcm = Data()
         while let buffer = output.copyNextSampleBuffer() {
             guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
@@ -284,7 +284,7 @@ enum VideoStudio {
             }
             pcm.append(chunk)
         }
-        guard reader.status == .completed else { throw reader.error ?? Failure.message("Lecture du son interrompue.") }
+        guard reader.status == .completed else { throw reader.error ?? Failure.message(String(localized: "Lecture du son interrompue.")) }
         try wavFile(pcm16: pcm, sampleRate: 16000).write(to: wav)
     }
 
@@ -343,7 +343,7 @@ enum VideoStudio {
         pieces.map { "[\(timestamp($0.start, srt: false))] \($0.text)" }.joined(separator: "\n")
     }
 
-    static let chapterInstructions = "Tu découpes des vidéos en chapitres clairs. Réponds en français, en Markdown, sans phrase d'introduction."
+    static var chapterInstructions: String { "Tu découpes des vidéos en chapitres clairs. Réponds en français, en Markdown, sans phrase d'introduction.".inAppLanguage }
 
     static func chapterRequest(_ transcript: String) -> String {
         """
@@ -420,10 +420,10 @@ enum VideoStudio {
 
     static func run(_ title: String, icon: String, video: URL? = nil, _ work: @escaping (URL) async throws -> Void) {
         guard let video = video ?? latestRecording else {
-            Toast.show(icon: icon, title: title, message: "Enregistrez d'abord l'écran en vidéo (lanceur › « Enregistrer l'écran »).", autoHide: 5)
+            Toast.show(icon: icon, title: title, message: String(localized: "Enregistrez d'abord l'écran en vidéo (lanceur › « Enregistrer l'écran »)."), autoHide: 5)
             return
         }
-        Toast.show(icon: icon, title: title, message: "\(video.deletingPathExtension().lastPathComponent)… (quelques instants)", autoHide: 4)
+        Toast.show(icon: icon, title: title, message: String(localized: "\(video.deletingPathExtension().lastPathComponent)… (quelques instants)"), autoHide: 4)
         Task { @MainActor in
             do { try await work(video) } catch {
                 Toast.show(icon: "exclamationmark.triangle", title: title, message: error.localizedDescription, autoHide: 8)
@@ -433,26 +433,26 @@ enum VideoStudio {
 
     static func showResult(_ url: URL, title: String) {
         Toast.show(icon: "film", title: title, message: url.lastPathComponent,
-                   primary: ("Ouvrir", { NSWorkspace.shared.open(url) }),
-                   secondary: ("Afficher", { NSWorkspace.shared.activateFileViewerSelecting([url]) }), autoHide: 12)
+                   primary: (String(localized: "Ouvrir"), { NSWorkspace.shared.open(url) }),
+                   secondary: (String(localized: "Afficher"), { NSWorkspace.shared.activateFileViewerSelecting([url]) }), autoHide: 12)
     }
 
     static func makeZoom(_ video: URL? = nil) {
-        run("Zoom automatique", icon: "plus.magnifyingglass", video: video) { showResult(try await zoomed($0), title: "Vidéo zoomée prête") }
+        run(String(localized: "Zoom automatique"), icon: "plus.magnifyingglass", video: video) { showResult(try await zoomed($0), title: String(localized: "Vidéo zoomée prête")) }
     }
 
     static func makeVertical(_ video: URL? = nil) {
-        run("Version verticale", icon: "rectangle.portrait", video: video) { showResult(try await vertical($0), title: "Vidéo verticale prête") }
+        run(String(localized: "Version verticale"), icon: "rectangle.portrait", video: video) { showResult(try await vertical($0), title: String(localized: "Vidéo verticale prête")) }
     }
 
     static func makeChapters(_ video: URL? = nil) {
-        run("Chapitres et sous-titres", icon: "list.bullet.rectangle", video: video) { video in
+        run(String(localized: "Chapitres et sous-titres"), icon: "list.bullet.rectangle", video: video) { video in
             let result = try await describe(video)
             let chapterLines = result.chapters
-            Toast.show(icon: "list.bullet.rectangle", title: "Chapitres et sous-titres prêts",
-                       message: "\(result.notes.lastPathComponent) et \(result.srt.lastPathComponent)",
-                       primary: ("Ouvrir", { NSWorkspace.shared.open(result.notes) }),
-                       secondary: ("Copier les chapitres", {
+            Toast.show(icon: "list.bullet.rectangle", title: String(localized: "Chapitres et sous-titres prêts"),
+                       message: String(localized: "\(result.notes.lastPathComponent) et \(result.srt.lastPathComponent)"),
+                       primary: (String(localized: "Ouvrir"), { NSWorkspace.shared.open(result.notes) }),
+                       secondary: (String(localized: "Copier les chapitres"), {
                            NSPasteboard.general.clearContents()
                            NSPasteboard.general.setString(chapterLines, forType: .string)
                        }), autoHide: 14)
@@ -461,20 +461,20 @@ enum VideoStudio {
 
     static var launcherItems: [LauncherItem] {
         [
-            LauncherItem(id: "video.zoom", title: "Vidéo : zoom automatique sur les clics", subtitle: "Dernier enregistrement de l'écran",
-                         kind: "Vidéo", icon: .symbol("plus.magnifyingglass", .pink), keywords: ["zoom", "vidéo", "montage", "clics", "screen studio", "enregistrement"]) {
+            LauncherItem(id: "video.zoom", title: String(localized: "Vidéo : zoom automatique sur les clics"), subtitle: String(localized: "Dernier enregistrement de l'écran"),
+                         kind: "Vidéo", icon: .symbol("plus.magnifyingglass", .pink), keywords: ["zoom", "vidéo", "montage", "clics", "screen studio", "enregistrement", "video", "editing", "clicks", "recording"]) {
                 makeZoom()
             },
-            LauncherItem(id: "video.vertical", title: "Vidéo : version verticale (9:16)", subtitle: "Suit le curseur, pour les réseaux sociaux",
-                         kind: "Vidéo", icon: .symbol("rectangle.portrait", .pink), keywords: ["vertical", "vidéo", "réseaux", "shorts", "reels", "tiktok", "9:16"]) {
+            LauncherItem(id: "video.vertical", title: String(localized: "Vidéo : version verticale (9:16)"), subtitle: String(localized: "Suit le curseur, pour les réseaux sociaux"),
+                         kind: "Vidéo", icon: .symbol("rectangle.portrait", .pink), keywords: ["vertical", "vidéo", "réseaux", "shorts", "reels", "tiktok", "9:16", "video", "social", "portrait"]) {
                 makeVertical()
             },
-            LauncherItem(id: "video.share", title: "Page de partage de la session", subtitle: "Vidéo, sous-titres, chapitres, diapos et répétition",
-                         kind: "Vidéo", icon: .symbol("square.and.arrow.up", .pink), keywords: ["partage", "page", "web", "session", "html", "envoyer", "publier"]) {
+            LauncherItem(id: "video.share", title: String(localized: "Page de partage de la session"), subtitle: String(localized: "Vidéo, sous-titres, chapitres, diapos et répétition"),
+                         kind: "Vidéo", icon: .symbol("square.and.arrow.up", .pink), keywords: ["partage", "page", "web", "session", "html", "envoyer", "publier", "share", "send", "publish"]) {
                 SharePage.create()
             },
-            LauncherItem(id: "video.chapters", title: "Vidéo : chapitres, résumé et sous-titres", subtitle: "Transcrit sur ce Mac · fichier .srt",
-                         kind: "Vidéo", icon: .symbol("list.bullet.rectangle", .pink), keywords: ["chapitres", "sous-titres", "srt", "résumé", "youtube", "vidéo", "transcription"]) {
+            LauncherItem(id: "video.chapters", title: String(localized: "Vidéo : chapitres, résumé et sous-titres"), subtitle: String(localized: "Transcrit sur ce Mac · fichier .srt"),
+                         kind: "Vidéo", icon: .symbol("list.bullet.rectangle", .pink), keywords: ["chapitres", "sous-titres", "srt", "résumé", "youtube", "vidéo", "transcription", "chapters", "subtitles", "captions", "summary", "video"]) {
                 makeChapters()
             },
         ]

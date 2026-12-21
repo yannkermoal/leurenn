@@ -180,10 +180,17 @@ struct DockView: View {
             }
             .padding(.trailing, DockController.edgeMargin)
             .padding(.vertical, 8)
+            // Masquage automatique : la colonne glisse hors de l'écran, la souris sur la barre la fait revenir.
+            .modifier(DockAutoHiding(model: model))
             .offset(y: model.offset + model.drag + postItMagnifier.shift + toolsMagnifier.shift)
         }
         // Au milieu du bord droit ; la poignée du haut le fait monter ou descendre.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .overlay(alignment: .trailing) {
+            if DockAutoHide.shared.enabled {
+                DockEdgeBar(model: model).offset(y: model.offset + model.drag)
+            }
+        }
     }
 
     // Activité en direct : enregistrement, minuteur, session de concentration, dictée.
@@ -191,7 +198,7 @@ struct DockView: View {
         VStack(spacing: 8) {
             if MeetingRecorder.shared.isRecording {
                 let elapsed = Int(Date().timeIntervalSince(MeetingRecorder.shared.startedAt ?? Date()))
-                DockLiveButton(help: "Réunion en cours d'enregistrement : cliquez pour arrêter",
+                DockLiveButton(help: String(localized: "Réunion en cours d'enregistrement : cliquez pour arrêter"),
                                action: { MeetingRecorder.shared.toggle() }) {
                     VStack(spacing: 2) {
                         Circle().fill(Color.red).frame(width: 9, height: 9).shadow(color: .red, radius: 4)
@@ -203,7 +210,7 @@ struct DockView: View {
                 DockTimerBubble(timer: timer, model: model)
             }
             if let text = FocusController.shared.menuBarText {
-                DockLiveButton(help: "Session de concentration : ouvrir Ma journée",
+                DockLiveButton(help: String(localized: "Session de concentration : ouvrir Ma journée"),
                                action: { DashboardController.shared.toggle() }) {
                     VStack(spacing: 1) {
                         Image(systemName: "scope").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.teal)
@@ -212,7 +219,7 @@ struct DockView: View {
                 }
             }
             if DictationController.shared.isActive {
-                DockLiveButton(help: "Dictée en cours", action: { DictationController.shared.toggleHandsFree() }) {
+                DockLiveButton(help: String(localized: "Dictée en cours"), action: { DictationController.shared.toggleHandsFree() }) {
                     Image(systemName: "waveform").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.red)
                 }
             }
@@ -240,7 +247,7 @@ struct DockView: View {
                 .help("Afficher tous les post-it")
                 .dockMagnified(shown.count, postItMagnifier, space: "dockPostIts", grows: false)
             }
-            DockToolButton(symbol: "plus", color: .yellow, help: "Nouveau post-it (⌃⌥N)", active: false) {
+            DockToolButton(symbol: "plus", color: .yellow, help: String(localized: "Nouveau post-it (⌃⌥N)"), active: false) {
                 PostItController.shared.newNote()
             }
             .dockMagnified(shown.count + 1, postItMagnifier, space: "dockPostIts")
@@ -253,14 +260,14 @@ struct DockView: View {
 
     private var toolsIsland: some View {
         VStack(spacing: 8) {
-            DockToolButton(symbol: "pencil", color: brandColor, help: "Dessiner sur l'écran (⌃⌥D)",
+            DockToolButton(symbol: "pencil", color: brandColor, help: String(localized: "Dessiner sur l'écran (⌃⌥D)"),
                            active: OverlayManager.shared.isDrawing) { OverlayManager.shared.toggleDrawing() }
                 .dockMagnified(0, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: "Capturer une zone (⌃⌥R)", active: false) {
+            DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: String(localized: "Capturer une zone (⌃⌥R)"), active: false) {
                 OverlayManager.shared.captureSelection()
             }
             .dockMagnified(1, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "timer", color: .orange, help: "Nouveau minuteur (ils se cumulent)",
+            DockToolButton(symbol: "timer", color: .orange, help: String(localized: "Nouveau minuteur (ils se cumulent)"),
                            active: model.presetsOpen, hint: !model.presetsOpen) {
                 withAnimation(.easeOut(duration: 0.15)) { model.openTimer = nil; model.presetsOpen.toggle() }
             }
@@ -271,21 +278,21 @@ struct DockView: View {
                         ForEach([5, 10, 15, 25, 45], id: \.self) { m in
                             DockChipButton(text: "\(m)", help: "\(m) minutes") { start(m) }
                         }
-                        DockChipButton(symbol: "stopwatch", help: "Chronomètre (compte le temps écoulé)") { start(0) }
+                        DockChipButton(symbol: "stopwatch", help: String(localized: "Chronomètre (compte le temps écoulé)")) { start(0) }
                     }
                     .offset(x: -(DockController.bubble + 18))
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
             .dockMagnified(2, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "waveform", color: .purple, help: "Dicter en mains libres",
+            DockToolButton(symbol: "waveform", color: .purple, help: String(localized: "Dicter en mains libres"),
                            active: DictationController.shared.isActive) { DictationController.shared.toggleHandsFree() }
                 .dockMagnified(3, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "gauge.with.dots.needle.67percent", color: .indigo,
-                           help: "Moniteur système (mémoire, processeur, réseau, disque)",
+                           help: String(localized: "Moniteur système (mémoire, processeur, réseau, disque)"),
                            active: model.monitorOpen, hint: !model.monitorOpen) { DockController.shared.toggleMonitor() }
                 .dockMagnified(4, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "magnifyingglass", color: .pink, help: "Lanceur (\(LauncherController.shared.shortcutTitle))",
+            DockToolButton(symbol: "magnifyingglass", color: .pink, help: String(localized: "Lanceur (\(LauncherController.shared.shortcutTitle))"),
                            active: false) { LauncherController.shared.toggle() }
                 .dockMagnified(5, toolsMagnifier, space: "dockTools")
         }
@@ -319,8 +326,8 @@ private struct DockTimerBubble: View {
         let text = (display?.text ?? "00:00").replacingOccurrences(of: "  ❚❚", with: "")
         // Blanc dans l'ancienne pastille : cyan ici ; orange la dernière minute, rouge en dépassement.
         let color = display.map { $0.color == .white ? Nacre.cyan : Color(nsColor: $0.color) } ?? Nacre.cyan
-        DockLiveButton(help: timer.isCountdown ? "Minuteur : cliquer pour pause, +1, +5, arrêter"
-                                               : "Chronomètre : cliquer pour pause ou arrêter",
+        DockLiveButton(help: timer.isCountdown ? String(localized: "Minuteur : cliquer pour pause, +1, +5, arrêter")
+                                               : String(localized: "Chronomètre : cliquer pour pause ou arrêter"),
                        hint: !open,
                        action: { withAnimation(.easeOut(duration: 0.15)) { model.presetsOpen = false; model.openTimer = open ? nil : timer.id } }) {
             ZStack {
@@ -339,12 +346,12 @@ private struct DockTimerBubble: View {
             if open {
                 DockChip {
                     DockChipButton(symbol: timer.isRunning ? "pause.fill" : "play.fill",
-                                   help: timer.isRunning ? "Mettre en pause" : "Reprendre") { timer.toggle(); model.tick = Date() }
+                                   help: timer.isRunning ? String(localized: "Mettre en pause") : String(localized: "Reprendre")) { timer.toggle(); model.tick = Date() }
                     if timer.isCountdown {
-                        DockChipButton(text: "+1", help: "Ajouter une minute") { timer.addTime(60); model.tick = Date() }
-                        DockChipButton(text: "+5", help: "Ajouter cinq minutes") { timer.addTime(300); model.tick = Date() }
+                        DockChipButton(text: "+1", help: String(localized: "Ajouter une minute")) { timer.addTime(60); model.tick = Date() }
+                        DockChipButton(text: "+5", help: String(localized: "Ajouter cinq minutes")) { timer.addTime(300); model.tick = Date() }
                     }
-                    DockChipButton(symbol: "stop.fill", help: "Arrêter ce minuteur", tint: .red) {
+                    DockChipButton(symbol: "stop.fill", help: String(localized: "Arrêter ce minuteur"), tint: .red) {
                         model.openTimer = nil
                         TimerHub.shared.stop(timer)
                     }
@@ -408,7 +415,7 @@ private struct DockPostItBubble: View {
 
     private var initial: String {
         let h = note.headline
-        guard h != "Post-it vide", let c = h.first(where: { $0.isLetter || $0.isNumber }) else { return "•" }
+        guard h != String(localized: "Post-it vide"), let c = h.first(where: { $0.isLetter || $0.isNumber }) else { return "•" }
         return String(c).uppercased()
     }
 
@@ -447,8 +454,9 @@ private struct DockPostItBubble: View {
                     Circle().fill(note.color).frame(width: 9, height: 9).shadow(color: note.color, radius: 5)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(note.headline).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        Text(shown ? "Affiché · cliquer pour masquer"
-                                   : openTasks > 0 ? "\(openTasks) tâche\(openTasks > 1 ? "s" : "") à faire" : "Cliquer pour afficher")
+                        Text(shown ? String(localized: "Affiché · cliquer pour masquer")
+                                   : openTasks > 1 ? String(localized: "\(openTasks) tâches à faire")
+                                   : openTasks == 1 ? String(localized: "1 tâche à faire") : String(localized: "Cliquer pour afficher"))
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
@@ -526,7 +534,7 @@ private struct DockGrip: View {
             .onTapGesture(count: 2) {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { model.endDrag(-model.offset) }
             }
-            .dockHint("Déplacer le dock (double-clic : recentrer)")
+            .dockHint(String(localized: "Déplacer le dock (double-clic : recentrer)"))
     }
 }
 

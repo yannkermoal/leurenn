@@ -68,7 +68,7 @@ final class ScreenShareWatcher {
         if sharing {
             guard !demo.isOn else { return }
             startedDemo = true
-            demo.start(reason: "Partage d'écran détecté : écran préparé.")
+            demo.start(reason: String(localized: "Partage d'écran détecté : écran préparé."))
         } else if startedDemo {
             startedDemo = false
             if demo.isOn { demo.stop() }

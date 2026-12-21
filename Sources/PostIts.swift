@@ -4,11 +4,11 @@ import SwiftUI
 /// Un post-it : un fichier Markdown dans le dossier « Post-it ».
 final class PostIt: ObservableObject, Identifiable {
     static let colors: [(name: String, key: String, color: Color)] = [
-        ("Jaune", "jaune", Color(red: 1.00, green: 0.92, blue: 0.55)),
-        ("Rose", "rose", Color(red: 1.00, green: 0.78, blue: 0.84)),
-        ("Bleu", "bleu", Color(red: 0.74, green: 0.87, blue: 1.00)),
-        ("Vert", "vert", Color(red: 0.76, green: 0.94, blue: 0.76)),
-        ("Violet", "violet", Color(red: 0.86, green: 0.80, blue: 1.00)),
+        (String(localized: "Jaune"), "jaune", Color(red: 1.00, green: 0.92, blue: 0.55)),
+        (String(localized: "Rose"), "rose", Color(red: 1.00, green: 0.78, blue: 0.84)),
+        (String(localized: "Bleu"), "bleu", Color(red: 0.74, green: 0.87, blue: 1.00)),
+        (String(localized: "Vert"), "vert", Color(red: 0.76, green: 0.94, blue: 0.76)),
+        (String(localized: "Violet"), "violet", Color(red: 0.86, green: 0.80, blue: 1.00)),
     ]
 
     let url: URL
@@ -36,7 +36,7 @@ final class PostIt: ObservableObject, Identifiable {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty } ?? ""
         let cleaned = line.drop { "#-*>[] ".contains($0) }.replacingOccurrences(of: "**", with: "")
-        return cleaned.isEmpty ? "Post-it vide" : cleaned
+        return cleaned.isEmpty ? String(localized: "Post-it vide") : cleaned
     }
 
     init(url: URL, text: String, colorIndex: Int, frame: NSRect) {
@@ -687,14 +687,14 @@ struct PostItView: View {
                         .foregroundStyle(note.pinned ? Color.white.opacity(0.75) : Color.white.opacity(0.45))
                 }
                 .buttonStyle(.plain)
-                .help(note.pinned ? "Au premier plan : cliquez pour le laisser passer derrière les apps"
-                                  : "Garder au premier plan, au-dessus des apps")
+                .help(note.pinned ? String(localized: "Au premier plan : cliquez pour le laisser passer derrière les apps")
+                                  : String(localized: "Garder au premier plan, au-dessus des apps"))
                 Button(action: onAlign) { Image(systemName: "rectangle.grid.1x2") }
                     .buttonStyle(.plain)
                     .help("Aligner les post-it en haut à droite de l'écran")
                 Button(action: onCollapse) { Image(systemName: note.collapsed ? "chevron.down" : "chevron.up") }
                     .buttonStyle(.plain)
-                    .help(note.collapsed ? "Déplier (ou double-clic)" : "Réduire à la première ligne (ou double-clic)")
+                    .help(note.collapsed ? String(localized: "Déplier (ou double-clic)") : String(localized: "Réduire à la première ligne (ou double-clic)"))
                 if !note.collapsed {
                     Button(action: onDelete) { Image(systemName: "trash") }
                         .buttonStyle(.plain)

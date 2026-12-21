@@ -240,14 +240,20 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   des outils). Clic sur un minuteur : pause, +1 min, +5 min, arrêter.
 - Les **notifications** (appel détecté, mise à jour…) sortent de la goutte du haut au lieu de se poser
   sur vos post-it. Les post-it alignés ou aimantés au bord droit s'arrêtent avant le dock.
+- **Masquage automatique** (Réglages › Général) : le dock rentre dans le bord de l'écran et ne laisse qu'une fine
+  barre irisée animée. La souris contre la barre le fait revenir ; il repart quand elle le quitte, et sort de
+  lui-même pour une notification.
 
 ### Réglages et mises à jour
 - **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et interrupteurs
   irisés : Général, Lanceur, Presse-papiers, Mises à jour,
   Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
   Catégories, Projets, Confidentialité
-- **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, montre
-  la note de version, puis s'installe et se relance d'un clic. Après une mise à jour, les nouveautés s'affichent.
+- **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, télécharge
+  la nouvelle version en arrière-plan, prévient par une notification du Mac, puis l'installe à l'arrêt ou au
+  redémarrage du Mac (ou tout de suite, d'un clic). Après une mise à jour, les nouveautés s'affichent.
+- **Français et anglais** : Réglages › Général › Langue (Automatique, Français, English). Les textes du code sont
+  en français ; l'anglais est dans `Resources/en.lproj/Localizable.strings` (clé = texte français).
 
 ## Installation
 
@@ -385,6 +391,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
 | `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
 | `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
+| `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et orbe, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 

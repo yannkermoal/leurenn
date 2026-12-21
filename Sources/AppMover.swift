@@ -28,13 +28,11 @@ enum AppMover {
 
         AppFront.activate()
         let alert = NSAlert()
-        alert.messageText = "Ranger Touch Present dans Applications ?"
-        alert.informativeText = "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour "
-            + "s'installent toutes seules. Une version déjà installée sera remplacée ; vos post-it, notes et réglages "
-            + "sont conservés."
+        alert.messageText = String(localized: "Ranger Touch Present dans Applications ?")
+        alert.informativeText = String(localized: "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour s'installent toutes seules. Une version déjà installée sera remplacée ; vos post-it, notes et réglages sont conservés.")
         alert.icon = NSApp.applicationIconImage
-        alert.addButton(withTitle: "Ranger dans Applications")
-        alert.addButton(withTitle: "Pas maintenant")
+        alert.addButton(withTitle: String(localized: "Ranger dans Applications"))
+        alert.addButton(withTitle: String(localized: "Pas maintenant"))
         guard alert.runModal() == .alertFirstButtonReturn else {
             UserDefaults.standard.set(true, forKey: declinedKey)
             return false
@@ -47,9 +45,8 @@ enum AppMover {
             return true
         } catch {
             let failure = NSAlert()
-            failure.messageText = "Impossible de ranger l'app automatiquement"
-            failure.informativeText = "Glissez Touch Present dans le dossier Applications depuis le Finder, puis "
-                + "ouvrez-la depuis là. (\(error.localizedDescription))"
+            failure.messageText = String(localized: "Impossible de ranger l'app automatiquement")
+            failure.informativeText = String(localized: "Glissez Touch Present dans le dossier Applications depuis le Finder, puis ouvrez-la depuis là. (\(error.localizedDescription))")
             failure.runModal()
             return false
         }

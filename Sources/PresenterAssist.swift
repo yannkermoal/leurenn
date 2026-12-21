@@ -31,13 +31,13 @@ final class VoiceFollow {
             isOn = false
             subscription = nil
             LiveCaptions.shared.release("voice")
-            Toast.show(icon: "waveform", title: "Diapos à la voix", message: "Désactivé.", autoHide: 2)
+            Toast.show(icon: "waveform", title: String(localized: "Diapos à la voix"), message: String(localized: "Désactivé."), autoHide: 2)
         } else {
             isOn = true
             LiveCaptions.shared.require("voice")
             subscription = LiveCaptions.shared.$heardCount.receive(on: RunLoop.main).sink { [weak self] _ in self?.check() }
-            Toast.show(icon: "waveform", title: "Diapos à la voix",
-                       message: "La diapo suivante s'affiche quand vous dites la fin de celle-ci (ses notes, sinon son texte).",
+            Toast.show(icon: "waveform", title: String(localized: "Diapos à la voix"),
+                       message: String(localized: "La diapo suivante s'affiche quand vous dites la fin de celle-ci (ses notes, sinon son texte)."),
                        autoHide: 4)
         }
     }
@@ -134,10 +134,10 @@ final class LiveCoach: ObservableObject {
                                              marks: [], slideTitles: []).fillerTotal
         let slideSeconds = slideShownAt.map { now.timeIntervalSince($0) } ?? 0
         var warning: String?
-        if wpm > 175 { warning = "Ralentissez" }
-        else if fillers >= 4 { warning = "Moins de « euh » : faites une pause" }
-        else if slideShownAt != nil, slideSeconds > budget { warning = "Diapo longue : passez à la suite" }
-        else if wpm > 0, wpm < 95 { warning = "Un peu plus d'énergie" }
+        if wpm > 175 { warning = String(localized: "Ralentissez") }
+        else if fillers >= 4 { warning = String(localized: "Moins de « euh » : faites une pause") }
+        else if slideShownAt != nil, slideSeconds > budget { warning = String(localized: "Diapo longue : passez à la suite") }
+        else if wpm > 0, wpm < 95 { warning = String(localized: "Un peu plus d'énergie") }
         return Reading(wordsPerMinute: wpm, fillers: fillers, slideSeconds: slideSeconds, warning: warning)
     }
 }
@@ -152,15 +152,15 @@ struct LiveCoachView: View {
                                       slideShownAt: show.isOn ? show.shownAt : nil, budget: LiveCoach.slideBudget)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 14) {
-                    metric("speedometer", r.wordsPerMinute > 0 ? "\(r.wordsPerMinute)" : "—", "mots/min",
+                    metric("speedometer", r.wordsPerMinute > 0 ? "\(r.wordsPerMinute)" : "—", String(localized: "mots/min"),
                            color: r.wordsPerMinute > 175 ? .orange : r.wordsPerMinute > 0 && r.wordsPerMinute < 95 ? .yellow : .green)
-                    metric("ellipsis.bubble", "\(r.fillers)", "« euh »/min", color: r.fillers >= 4 ? .orange : .white)
+                    metric("ellipsis.bubble", "\(r.fillers)", String(localized: "« euh »/min"), color: r.fillers >= 4 ? .orange : .white)
                     if show.isOn {
-                        metric("timer", PresentationTimer.format(Int(r.slideSeconds)), "diapo",
+                        metric("timer", PresentationTimer.format(Int(r.slideSeconds)), String(localized: "diapo"),
                                color: r.slideSeconds > LiveCoach.slideBudget ? .orange : .white)
                     }
                 }
-                Text(r.warning ?? "Tout va bien")
+                Text(r.warning ?? String(localized: "Tout va bien"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(r.warning == nil ? Color.green.opacity(0.9) : .orange)
                     .animation(.easeOut, value: r.warning)

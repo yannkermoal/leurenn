@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 extension Notification.Name {
     static let updateStateChanged = Notification.Name("TouchPresent.updateStateChanged")
@@ -36,6 +37,10 @@ final class Updater: ObservableObject {
 
     /// Au lancement : nouveautés après une mise à jour, puis vérification quotidienne.
     func start() {
+        // Une mise à jour prête qui n'a pas pu s'installer à l'arrêt : on l'installe maintenant et on relance.
+        if stagedVersion.map({ Self.isNewer($0, than: Self.currentVersion) }) == true, applyStaged(relaunch: true) { return }
+        discardStaged()
+        UpdateNotifier.shared.setUp()
         let settings = Settings.shared
         if let last = settings.lastLaunchedVersion, Self.isNewer(Self.currentVersion, than: last) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.showCurrentNotes(afterUpdate: true) }
@@ -64,21 +69,30 @@ final class Updater: ObservableObject {
                 Settings.shared.lastUpdateCheck = Date()
                 if Self.isNewer(release.version, than: Self.currentVersion) {
                     self.available = release
-                    self.statusText = "Version \(release.version) disponible"
-                    if manual || release.version != Settings.shared.skippedVersion { self.showWindow(release, isUpdate: true) }
+                    self.statusText = String(localized: "Version \(release.version) disponible")
+                    if manual {
+                        self.showWindow(release, isUpdate: true)
+                    } else if release.version != Settings.shared.skippedVersion {
+                        if Settings.shared.autoInstallUpdates {
+                            self.prepare(release)
+                        } else {
+                            UpdateNotifier.shared.notify(release, ready: false)
+                            self.showWindow(release, isUpdate: true)
+                        }
+                    }
                 } else {
                     self.available = nil
-                    self.statusText = "Touch Present est à jour (\(Self.currentVersion))"
+                    self.statusText = String(localized: "Touch Present est à jour (\(Self.currentVersion))")
                     if manual {
-                        Toast.show(icon: "checkmark.seal", title: "Touch Present est à jour",
-                                   message: "Vous avez la dernière version, la \(Self.currentVersion).", autoHide: 5)
+                        Toast.show(icon: "checkmark.seal", title: String(localized: "Touch Present est à jour"),
+                                   message: String(localized: "Vous avez la dernière version, la \(Self.currentVersion)."), autoHide: 5)
                     }
                 }
             } catch {
-                self.statusText = "Vérification impossible (pas de connexion ?)"
+                self.statusText = String(localized: "Vérification impossible (pas de connexion ?)")
                 if manual {
-                    Toast.show(icon: "wifi.exclamationmark", title: "Mises à jour",
-                               message: "Impossible de joindre GitHub. Réessayez plus tard.", autoHide: 6)
+                    Toast.show(icon: "wifi.exclamationmark", title: String(localized: "Mises à jour"),
+                               message: String(localized: "Impossible de joindre GitHub. Réessayez plus tard."), autoHide: 6)
                 }
             }
         }
@@ -130,8 +144,83 @@ final class Updater: ObservableObject {
 
     // MARK: Installation
 
+    /// Dossier où attend une mise à jour téléchargée, sur le même disque que l'app.
+    static var stagingFolder: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("Touch Present/Mise à jour", isDirectory: true)
+    }
+
+    /// Version de la mise à jour prête à être installée, s'il y en a une.
+    var stagedVersion: String? {
+        guard let app = stagedApp,
+              let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) else { return nil }
+        return info["CFBundleShortVersionString"] as? String
+    }
+
+    private var stagedApp: URL? {
+        let items = (try? FileManager.default.contentsOfDirectory(at: Self.stagingFolder, includingPropertiesForKeys: nil)) ?? []
+        return items.first { $0.pathExtension == "app" }
+    }
+
+    private func discardStaged() {
+        try? FileManager.default.removeItem(at: Self.stagingFolder)
+    }
+
+    /// Télécharge et vérifie la version (même app, plus récente), puis la range dans le dossier d'attente.
+    private func download(_ release: AppRelease) async throws -> URL {
+        if stagedVersion == release.version, let app = stagedApp { return app }
+        guard let zipURL = release.zipURL else { throw URLError(.fileDoesNotExist) }
+        let fm = FileManager.default
+        let (downloaded, response) = try await URLSession.shared.download(from: zipURL)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        installProgress = installProgress.map { _ in 0.6 }
+        discardStaged()
+        let folder = Self.stagingFolder
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let zip = folder.appendingPathComponent("update.zip")
+        try fm.moveItem(at: downloaded, to: zip)
+        try Self.run("/usr/bin/ditto", ["-x", "-k", zip.path, folder.path])
+        try? fm.removeItem(at: zip)
+        guard let newApp = stagedApp,
+              let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
+              info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
+              let version = info["CFBundleShortVersionString"] as? String,
+              Self.isNewer(version, than: Self.currentVersion) else {
+            discardStaged()
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try? Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
+        return newApp
+    }
+
+    /// Installation au redémarrage : télécharge en arrière-plan, puis prévient que c'est prêt.
+    private func prepare(_ release: AppRelease) {
+        guard !isInstalling else { return }
+        Task { @MainActor in
+            guard (try? await self.download(release)) != nil else { return }
+            self.statusText = String(localized: "Version \(release.version) prête : installée au prochain redémarrage")
+            self.changed()
+            UpdateNotifier.shared.notify(release, ready: true)
+        }
+    }
+
+    /// Remplace l'app par la mise à jour prête. Renvoie false s'il n'y en a pas ou si le remplacement échoue.
+    @discardableResult
+    func applyStaged(relaunch: Bool) -> Bool {
+        guard let app = stagedApp, let version = stagedVersion, Self.isNewer(version, than: Self.currentVersion) else { return false }
+        let appURL = Bundle.main.bundleURL
+        do {
+            _ = try FileManager.default.replaceItemAt(appURL, withItemAt: app, backupItemName: nil, options: [])
+        } catch {
+            return false
+        }
+        discardStaged()
+        if relaunch { self.relaunch(appURL) }
+        return true
+    }
+
     func install(_ release: AppRelease) {
-        guard let zipURL = release.zipURL, !isInstalling else {
+        guard release.zipURL != nil || stagedVersion == release.version, !isInstalling else {
             if let page = release.pageURL { NSWorkspace.shared.open(page) }
             return
         }
@@ -140,36 +229,16 @@ final class Updater: ObservableObject {
         changed()
         Task { @MainActor in
             do {
-                let appURL = Bundle.main.bundleURL
-                let fm = FileManager.default
-                // Dossier temporaire sur le même disque que l'app, pour un remplacement instantané.
-                let work = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: appURL, create: true)
-                let (downloaded, response) = try await URLSession.shared.download(from: zipURL)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                self.installProgress = 0.6
-                let zip = work.appendingPathComponent("update.zip")
-                try fm.moveItem(at: downloaded, to: zip)
-                try Self.run("/usr/bin/ditto", ["-x", "-k", zip.path, work.path])
-                guard let newApp = (try fm.contentsOfDirectory(at: work, includingPropertiesForKeys: nil))
-                        .first(where: { $0.pathExtension == "app" }),
-                      let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
-                      info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
-                      let version = info["CFBundleShortVersionString"] as? String,
-                      Self.isNewer(version, than: Self.currentVersion) else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                try? Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
+                _ = try await self.download(release)
                 self.installProgress = 0.9
-                _ = try fm.replaceItemAt(appURL, withItemAt: newApp, backupItemName: nil, options: [])
-                try? fm.removeItem(at: work)
-                self.relaunch(appURL)
+                guard self.applyStaged(relaunch: true) else { throw CocoaError(.fileWriteUnknown) }
             } catch {
                 self.isInstalling = false
                 self.installProgress = nil
                 self.changed()
-                Toast.show(icon: "exclamationmark.triangle", title: "Mise à jour impossible",
-                           message: "Téléchargez-la depuis GitHub et remplacez l'app dans Applications.",
-                           primary: ("Ouvrir GitHub", { NSWorkspace.shared.open(release.pageURL ?? Self.repoURL) }), autoHide: 12)
+                Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Mise à jour impossible"),
+                           message: String(localized: "Téléchargez-la depuis GitHub et remplacez l'app dans Applications."),
+                           primary: (String(localized: "Ouvrir GitHub"), { NSWorkspace.shared.open(release.pageURL ?? Self.repoURL) }), autoHide: 12)
             }
         }
     }
@@ -222,6 +291,71 @@ final class Updater: ObservableObject {
         window?.orderOut(nil)
         window = nil
     }
+
+    /// Clic sur la notification : la fenêtre de la mise à jour.
+    func showAvailable() {
+        guard let available else { check(manual: true); return }
+        showWindow(available, isUpdate: true)
+    }
+}
+
+// MARK: - Notifications
+
+/// Notifications du Mac pour les mises à jour (Centre de notifications), avec un bouton « Installer maintenant ».
+final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = UpdateNotifier()
+    private static let category = "update"
+    private static let installAction = "install"
+
+    func setUp() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let install = UNNotificationAction(identifier: Self.installAction, title: String(localized: "Installer maintenant"), options: [])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [install],
+                                                                 intentIdentifiers: [], options: [])])
+    }
+
+    func notify(_ release: AppRelease, ready: Bool) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            DispatchQueue.main.async {
+                guard granted else { return self.fallback(release, ready: ready) }
+                let content = UNMutableNotificationContent()
+                content.title = ready ? String(localized: "Touch Present \(release.version) est prête") : String(localized: "Touch Present \(release.version) est disponible")
+                content.body = ready
+                    ? String(localized: "Elle s'installera au prochain redémarrage du Mac. Vous pouvez aussi l'installer maintenant.")
+                    : String(localized: "Cliquez pour voir les nouveautés et l'installer.")
+                content.sound = .default
+                content.categoryIdentifier = Self.category
+                center.add(UNNotificationRequest(identifier: "update-\(release.version)", content: content, trigger: nil))
+            }
+        }
+    }
+
+    /// Notifications refusées : la petite notification en verre de Touch Present.
+    private func fallback(_ release: AppRelease, ready: Bool) {
+        Toast.show(icon: "arrow.down.circle", title: ready ? String(localized: "Touch Present \(release.version) est prête") : String(localized: "Touch Present \(release.version) est disponible"),
+                   message: ready ? String(localized: "Elle s'installera au prochain redémarrage du Mac.") : String(localized: "Voir les nouveautés et l'installer."),
+                   primary: (String(localized: "Installer maintenant"), { Updater.shared.install(release) }),
+                   secondary: (String(localized: "Nouveautés"), { Updater.shared.showAvailable() }), autoHide: 20)
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        DispatchQueue.main.async {
+            if response.actionIdentifier == Self.installAction, let release = Updater.shared.available {
+                Updater.shared.install(release)
+            } else {
+                Updater.shared.showAvailable()
+            }
+        }
+        completionHandler()
+    }
 }
 
 // MARK: - Vues
@@ -240,9 +374,9 @@ private struct ReleaseWindowView: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(brandColor.gradient))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isUpdate ? "Touch Present \(release.version) est disponible" : "Nouveautés de Touch Present \(release.version)")
+                    Text(isUpdate ? String(localized: "Touch Present \(release.version) est disponible") : String(localized: "Nouveautés de Touch Present \(release.version)"))
                         .font(.system(size: 15, weight: .semibold))
-                    Text(isUpdate ? "Vous avez la \(Updater.currentVersion)." : release.title)
+                    Text(isUpdate ? String(localized: "Vous avez la \(Updater.currentVersion).") : release.title)
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -252,7 +386,7 @@ private struct ReleaseWindowView: View {
             .background(WindowDragArea())
 
             ScrollView {
-                ReleaseNotesView(markdown: release.notes)
+                ReleaseNotesView(markdown: AppLanguage.notes(release.notes))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
             }
@@ -279,7 +413,7 @@ private struct ReleaseWindowView: View {
             } else {
                 HStack {
                     Spacer()
-                    Button("Super !", action: close).modifier(FocusButton(prominent: true))
+                    Button("Ok, ça marche !", action: close).modifier(FocusButton(prominent: true))
                 }
             }
         }

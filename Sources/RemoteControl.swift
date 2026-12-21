@@ -55,7 +55,7 @@ final class RemoteControl: ObservableObject {
             listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: 47_231) ?? .any)
         } catch {
             guard let any = try? NWListener(using: parameters) else {
-                Toast.show(icon: "iphone.slash", title: "Télécommande", message: error.localizedDescription, autoHide: 5)
+                Toast.show(icon: "iphone.slash", title: String(localized: "Télécommande"), message: error.localizedDescription, autoHide: 5)
                 return
             }
             listener = any
@@ -75,7 +75,7 @@ final class RemoteControl: ObservableObject {
                     }
                     if self.showsWindowWhenReady { self.showWindow() }
                 case .failed(let error):
-                    Toast.show(icon: "iphone.slash", title: "Télécommande", message: error.localizedDescription, autoHide: 5)
+                    Toast.show(icon: "iphone.slash", title: String(localized: "Télécommande"), message: error.localizedDescription, autoHide: 5)
                     self.stop()
                 default: break
                 }
@@ -135,7 +135,7 @@ final class RemoteControl: ObservableObject {
         let requestLine = head.components(separatedBy: "\r\n").first ?? ""
         let parts = requestLine.split(separator: " ")
         guard parts.count >= 2, parts[0] == "GET" || parts[0] == "POST",
-              let components = URLComponents(string: String(parts[1])) else { return Self.http(400, "text/plain", "Requête invalide") }
+              let components = URLComponents(string: String(parts[1])) else { return Self.http(400, "text/plain", String(localized: "Requête invalide")) }
         let query = Dictionary((components.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
         let presenter = !token.isEmpty && query["t"] == token
         let audience = !publicToken.isEmpty && query["p"] == publicToken
@@ -156,7 +156,7 @@ final class RemoteControl: ObservableObject {
             return Self.http(200, "application/json", questionsJSON(for: peer))
         default: break
         }
-        guard presenter else { return Self.http(403, "text/plain", "Code de la télécommande manquant ou périmé.") }
+        guard presenter else { return Self.http(403, "text/plain", String(localized: "Code de la télécommande manquant ou périmé.")) }
         lastSeen[peer] = Date()
         clients = lastSeen.values.filter { Date().timeIntervalSince($0) < 6 }.count
         switch components.path {
@@ -168,7 +168,7 @@ final class RemoteControl: ObservableObject {
             perform(query["c"] ?? "")
             return Self.http(200, "application/json", stateJSON())
         default:
-            return Self.http(404, "text/plain", "Introuvable")
+            return Self.http(404, "text/plain", String(localized: "Introuvable"))
         }
     }
 
@@ -299,7 +299,7 @@ final class RemoteControl: ObservableObject {
         if let window { window.orderFrontRegardless(); return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 500),
                             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Télécommande"
+        panel.title = String(localized: "Télécommande")
         panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
@@ -316,7 +316,7 @@ final class RemoteControl: ObservableObject {
     // MARK: Page du téléphone
 
     static let page = """
-    <!doctype html><html lang="fr"><head><meta charset="utf-8">
+    <!doctype html><html lang="\(AppLanguage.isEnglish ? "en" : "fr")"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes"><title>Touch Present</title>
     <style>
@@ -336,22 +336,22 @@ final class RemoteControl: ObservableObject {
     .on{background:#b08cff55}.muted{color:#9b9bb0;font-size:13px;text-align:center;margin-top:10px}
     </style></head><body>
     <header><span class="brand">Touch Present</span><span class="timer" id="timer">00:00</span></header>
-    <div class="card"><div class="count" id="count">Keynote, PowerPoint, PDF… : les flèches du Mac</div>
+    <div class="card"><div class="count" id="count">\(String(localized: "Keynote, PowerPoint, PDF… : les flèches du Mac"))</div>
     <div class="title" id="title"></div><div class="next" id="next"></div></div>
     <div class="card notes" id="notes"></div>
-    <div class="nav"><button onclick="cmd('prev')">◀︎</button><button class="go" onclick="cmd('next')">Suivante ▶︎</button></div>
-    <div class="tools"><button id="draw" onclick="cmd('draw')">✏️<br>Dessin</button>
-    <button onclick="cmd('clear')">🧽<br>Effacer</button>
-    <button id="timerBtn" onclick="cmd('timer')">⏱<br>Minuteur</button>
-    <button id="captions" onclick="cmd('captions')">💬<br>Sous-titres</button></div>
-    <div class="card" id="qcard" style="display:none;margin-top:12px"><div class="count">Questions du public
-    <button style="float:right;height:28px;font-size:12px;padding:0 10px" onclick="cmd('qr')">QR à l'écran</button></div>
+    <div class="nav"><button onclick="cmd('prev')">◀︎</button><button class="go" onclick="cmd('next')">\(String(localized: "Suivante")) ▶︎</button></div>
+    <div class="tools"><button id="draw" onclick="cmd('draw')">✏️<br>\(String(localized: "Dessin (bouton)", defaultValue: "Dessin"))</button>
+    <button onclick="cmd('clear')">🧽<br>\(String(localized: "Effacer"))</button>
+    <button id="timerBtn" onclick="cmd('timer')">⏱<br>\(String(localized: "Minuteur"))</button>
+    <button id="captions" onclick="cmd('captions')">💬<br>\(String(localized: "Sous-titres"))</button></div>
+    <div class="card" id="qcard" style="display:none;margin-top:12px"><div class="count">\(String(localized: "Questions du public"))
+    <button style="float:right;height:28px;font-size:12px;padding:0 10px" onclick="cmd('qr')">\(String(localized: "QR à l'écran"))</button></div>
     <div id="qlist"></div></div>
     <div class="muted" id="status"></div>
     <script>
     async function questions(){try{const r=await fetch('/questions?t='+t,{cache:'no-store'});const d=await r.json();
     const q=d.questions||[];$('qcard').style.display='block';const l=$('qlist');l.innerHTML='';
-    if(!q.length){l.textContent='Aucune question pour l’instant.';l.className='next';return}l.className='';
+    if(!q.length){l.textContent='\(String(localized: "Aucune question pour l’instant."))';l.className='next';return}l.className='';
     q.slice(0,8).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #ffffff10'+(x.answered?';opacity:.45':'');
     const v=document.createElement('b');v.textContent='▲ '+x.votes;v.style.minWidth='44px';const tx=document.createElement('span');tx.textContent=x.text;tx.style.flex='1';
     const b=document.createElement('button');b.textContent=x.answered?'↺':'✓';b.style.cssText='height:34px;width:40px;font-size:15px';
@@ -360,14 +360,14 @@ final class RemoteControl: ObservableObject {
     const $=id=>document.getElementById(id);
     function fmt(s){const m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0')}
     function show(s){$('timer').textContent=fmt(s.elapsed||0);
-    if(s.slideshow){$('count').textContent='Diapo '+s.index+' / '+s.count;$('title').textContent=s.title||'';
-    $('next').textContent=s.next!==undefined?'Ensuite : '+(s.next||'—'):'Dernière diapo';$('notes').textContent=s.notes||'Pas de note pour cette diapo.';}
-    else{$('count').textContent='Keynote, PowerPoint, PDF… : les flèches du Mac';$('title').textContent='';$('next').textContent='';
-    $('notes').textContent='Lancez un diaporama depuis un post-it pour voir vos notes ici.';}
+    if(s.slideshow){$('count').textContent='\(String(localized: "Diapo")) '+s.index+' / '+s.count;$('title').textContent=s.title||'';
+    $('next').textContent=s.next!==undefined?'\(String(localized: "Ensuite :")) '+(s.next||'—'):'\(String(localized: "Dernière diapo"))';$('notes').textContent=s.notes||'\(String(localized: "Pas de note pour cette diapo."))';}
+    else{$('count').textContent='\(String(localized: "Keynote, PowerPoint, PDF… : les flèches du Mac"))';$('title').textContent='';$('next').textContent='';
+    $('notes').textContent='\(String(localized: "Lancez un diaporama depuis un post-it pour voir vos notes ici."))';}
     $('draw').classList.toggle('on',!!s.drawing);$('timerBtn').classList.toggle('on',!!s.timerRunning);
-    $('captions').classList.toggle('on',!!s.captions);$('status').textContent='Connecté au Mac';}
+    $('captions').classList.toggle('on',!!s.captions);$('status').textContent='\(String(localized: "Connecté au Mac"))';}
     async function get(path){try{const r=await fetch(path+(path.includes('?')?'&':'?')+'t='+t,{cache:'no-store'});
-    if(!r.ok)throw 0;show(await r.json())}catch(e){$('status').textContent='Mac injoignable : même Wi-Fi ?'}}
+    if(!r.ok)throw 0;show(await r.json())}catch(e){$('status').textContent='\(String(localized: "Mac injoignable : même Wi-Fi ?"))'}}
     function cmd(c){if(navigator.vibrate)navigator.vibrate(10);get('/cmd?c='+c)}
     get('/state');setInterval(()=>get('/state'),1000);questions();setInterval(questions,2500);
     </script></body></html>
@@ -376,8 +376,8 @@ final class RemoteControl: ObservableObject {
 
 extension RemoteControl {
     static let publicPage = """
-    <!doctype html><html lang="fr"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Questions</title>
+    <!doctype html><html lang="\(AppLanguage.isEnglish ? "en" : "fr")"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>\(String(localized: "Questions"))</title>
     <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:16px -apple-system,system-ui,sans-serif;
     background:#09090f;color:#f2f2f7;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
     h1{font-size:22px;margin:6px 0 14px}textarea{width:100%;min-height:86px;border-radius:16px;border:1px solid #ffffff22;
@@ -386,19 +386,19 @@ extension RemoteControl {
     .q{display:flex;gap:12px;align-items:center;background:#15151f;border:1px solid #ffffff14;border-radius:16px;padding:12px;margin-bottom:10px}
     .q span{flex:1}.v{width:64px;margin:0;padding:8px 0;background:#1d1d2a}.v.mine{background:#b08cff66}.done{opacity:.45}
     .muted{color:#9b9bb0;font-size:13px}</style></head><body>
-    <h1>Posez votre question</h1>
-    <textarea id="text" maxlength="280" placeholder="Votre question, anonyme"></textarea>
-    <button onclick="ask()">Envoyer</button><div class="muted" id="msg"></div>
-    <h1 style="font-size:17px">Questions (votez pour celles qui vous intéressent)</h1><div id="list"></div>
+    <h1>\(String(localized: "Posez votre question"))</h1>
+    <textarea id="text" maxlength="280" placeholder="\(String(localized: "Votre question, anonyme"))"></textarea>
+    <button onclick="ask()">\(String(localized: "Envoyer"))</button><div class="muted" id="msg"></div>
+    <h1 style="font-size:17px">\(String(localized: "Questions (votez pour celles qui vous intéressent)"))</h1><div id="list"></div>
     <script>
     const p=new URLSearchParams(location.search).get('p');const $=id=>document.getElementById(id);
     function render(d){const l=$('list');l.innerHTML='';(d.questions||[]).forEach(x=>{const row=document.createElement('div');
     row.className='q'+(x.answered?' done':'');const s=document.createElement('span');s.textContent=x.text;
     const b=document.createElement('button');b.className='v'+(x.mine?' mine':'');b.textContent='▲ '+x.votes;
-    b.onclick=()=>call('/vote?id='+x.id);row.append(s,b);l.append(row)});if(!(d.questions||[]).length)l.innerHTML='<div class="muted">Aucune question pour l’instant.</div>'}
+    b.onclick=()=>call('/vote?id='+x.id);row.append(s,b);l.append(row)});if(!(d.questions||[]).length)l.innerHTML='<div class="muted">\(String(localized: "Aucune question pour l’instant."))</div>'}
     async function call(path){try{const r=await fetch(path+(path.includes('?')?'&':'?')+'p='+p,{cache:'no-store'});render(await r.json())}catch(e){}}
     function ask(){const t=$('text').value.trim();if(t.length<3)return;call('/ask?text='+encodeURIComponent(t));$('text').value='';
-    $('msg').textContent='Merci, votre question est envoyée.';setTimeout(()=>$('msg').textContent='',4000)}
+    $('msg').textContent='\(String(localized: "Merci, votre question est envoyée."))';setTimeout(()=>$('msg').textContent='',4000)}
     call('/questions');setInterval(()=>call('/questions'),3000);
     </script></body></html>
     """
@@ -422,7 +422,7 @@ struct RemoteControlView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .padding(.top, 30)
-            Text(tab.audience ? "À montrer au public (Q dans le diaporama)" : "Scannez avec l'appareil photo du téléphone")
+            Text(tab.audience ? String(localized: "À montrer au public (Q dans le diaporama)") : String(localized: "Scannez avec l'appareil photo du téléphone"))
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
             if let address = tab.audience ? remote.publicAddress : remote.address, let image = RemoteControl.qrImage(address) {
                 // Avec des questions, le QR code rétrécit pour laisser la place à la liste.
@@ -448,7 +448,7 @@ struct RemoteControlView: View {
                                     Image(systemName: q.answered ? "arrow.uturn.backward.circle" : "checkmark.circle")
                                 }
                                 .buttonStyle(.plain)
-                                .help(q.answered ? "Remettre dans la liste" : "Répondu")
+                                .help(q.answered ? String(localized: "Remettre dans la liste") : String(localized: "Répondu"))
                             }
                             .opacity(q.answered ? 0.45 : 1)
                         }
@@ -458,7 +458,7 @@ struct RemoteControlView: View {
             } else {
                 Spacer(minLength: 0)
             }
-            Text(remote.clients > 0 ? "Téléphone connecté" : "Le téléphone doit être sur le même réseau Wi-Fi.")
+            Text(remote.clients > 0 ? String(localized: "Téléphone connecté") : String(localized: "Le téléphone doit être sur le même réseau Wi-Fi."))
                 .font(.system(size: 12)).foregroundStyle(remote.clients > 0 ? .green : .secondary)
             HStack {
                 Button("Masquer") { remote.hideWindow() }

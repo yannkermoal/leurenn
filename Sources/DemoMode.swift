@@ -17,11 +17,11 @@ final class DemoMode {
              cursor = "demoCursor", timer = "demoTimer"
         var title: String {
             switch self {
-            case .desktop: return "Masquer les icônes du bureau"
-            case .postIts: return "Ranger les post-it"
-            case .keys: return "Afficher les touches tapées"
-            case .cursor: return "Mettre en valeur le curseur et les clics"
-            case .timer: return "Lancer le minuteur de présentation"
+            case .desktop: return String(localized: "Masquer les icônes du bureau")
+            case .postIts: return String(localized: "Ranger les post-it")
+            case .keys: return String(localized: "Afficher les touches tapées")
+            case .cursor: return String(localized: "Mettre en valeur le curseur et les clics")
+            case .timer: return String(localized: "Lancer le minuteur de présentation")
             }
         }
         var enabled: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? true }
@@ -41,8 +41,8 @@ final class DemoMode {
         let timer = OverlayManager.shared.timer
         startedTimer = Option.timer.enabled && !timer.isRunning
         if startedTimer { timer.start() }
-        Toast.show(icon: "play.rectangle.fill", title: "Mode Démo",
-                   message: (reason.map { $0 + " " } ?? "") + "⌃⌥G pour revenir comme avant.", autoHide: reason == nil ? 2.5 : 4)
+        Toast.show(icon: "play.rectangle.fill", title: String(localized: "Mode Démo"),
+                   message: (reason.map { $0 + " " } ?? "") + String(localized: "⌃⌥G pour revenir comme avant."), autoHide: reason == nil ? 2.5 : 4)
     }
 
     func stop() {
@@ -61,7 +61,7 @@ final class DemoMode {
         covers = []
         if startedTimer { OverlayManager.shared.timer.pause() }
         startedTimer = false
-        Toast.show(icon: "rectangle.on.rectangle", title: "Mode Démo terminé", message: "Votre écran est revenu comme avant.", autoHide: 2)
+        Toast.show(icon: "rectangle.on.rectangle", title: String(localized: "Mode Démo terminé"), message: String(localized: "Votre écran est revenu comme avant."), autoHide: 2)
     }
 
     /// Le fond d'écran, posé juste au-dessus des icônes du bureau : elles disparaissent sans

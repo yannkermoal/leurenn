@@ -13,24 +13,24 @@ enum WindowAction: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .leftHalf: return "Moitié gauche"
-        case .rightHalf: return "Moitié droite"
-        case .topHalf: return "Moitié haute"
-        case .bottomHalf: return "Moitié basse"
-        case .leftThird: return "Tiers gauche"
-        case .centerThird: return "Tiers central"
-        case .rightThird: return "Tiers droit"
-        case .leftTwoThirds: return "Deux tiers à gauche"
-        case .rightTwoThirds: return "Deux tiers à droite"
-        case .topLeft: return "Quart en haut à gauche"
-        case .topRight: return "Quart en haut à droite"
-        case .bottomLeft: return "Quart en bas à gauche"
-        case .bottomRight: return "Quart en bas à droite"
-        case .maximize: return "Plein écran"
-        case .almostMaximize: return "Presque plein écran"
-        case .center: return "Centrer"
-        case .nextDisplay: return "Écran suivant"
-        case .restore: return "Taille d'avant"
+        case .leftHalf: return String(localized: "Moitié gauche")
+        case .rightHalf: return String(localized: "Moitié droite")
+        case .topHalf: return String(localized: "Moitié haute")
+        case .bottomHalf: return String(localized: "Moitié basse")
+        case .leftThird: return String(localized: "Tiers gauche")
+        case .centerThird: return String(localized: "Tiers central")
+        case .rightThird: return String(localized: "Tiers droit")
+        case .leftTwoThirds: return String(localized: "Deux tiers à gauche")
+        case .rightTwoThirds: return String(localized: "Deux tiers à droite")
+        case .topLeft: return String(localized: "Quart en haut à gauche")
+        case .topRight: return String(localized: "Quart en haut à droite")
+        case .bottomLeft: return String(localized: "Quart en bas à gauche")
+        case .bottomRight: return String(localized: "Quart en bas à droite")
+        case .maximize: return String(localized: "Plein écran")
+        case .almostMaximize: return String(localized: "Presque plein écran")
+        case .center: return String(localized: "Centrer")
+        case .nextDisplay: return String(localized: "Écran suivant")
+        case .restore: return String(localized: "Taille d'avant")
         }
     }
 
@@ -100,8 +100,8 @@ enum WindowManager {
 
     static var launcherItems: [LauncherItem] {
         WindowAction.allCases.map { action in
-            LauncherItem(id: "win:" + action.rawValue, title: "Fenêtre : " + action.title.lowercased(),
-                         subtitle: "Fenêtre au premier plan", kind: "Fenêtre", icon: .symbol(action.symbol, .teal),
+            LauncherItem(id: "win:" + action.rawValue, title: String(localized: "Fenêtre : \(action.title.lowercased())"),
+                         subtitle: String(localized: "Fenêtre au premier plan"), kind: String(localized: "Fenêtre"), icon: .symbol(action.symbol, .teal),
                          keywords: ["fenêtre", "window", "ranger", "aligner", "écran", "snap", "rectangle"],
                          accessory: action.shortcut) {
                 // Le lanceur se ferme d'abord : l'app d'avant reprend le premier plan.
@@ -121,8 +121,8 @@ enum WindowManager {
         guard AXIsProcessTrusted() else {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
-            Toast.show(icon: "macwindow", title: "Ranger les fenêtres",
-                       message: "Autorisez Touch Present dans Réglages Système › Confidentialité et sécurité › Accessibilité.",
+            Toast.show(icon: "macwindow", title: String(localized: "Ranger les fenêtres"),
+                       message: String(localized: "Autorisez Touch Present dans Réglages Système › Confidentialité et sécurité › Accessibilité."),
                        autoHide: 6)
             return
         }

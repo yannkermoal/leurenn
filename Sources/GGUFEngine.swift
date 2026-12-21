@@ -66,7 +66,7 @@ final class GGUFEngine {
         var opened: OpaquePointer?
         let status = transcribe_open(path, nil, nil, &opened)
         guard status == TRANSCRIBE_OK, let opened else {
-            throw Failure.engine("Impossible de charger le modèle (\(Self.describe(status))).")
+            throw Failure.engine(String(localized: "Impossible de charger le modèle (\(Self.describe(status)))."))
         }
         session = opened
         loadedPath = path
@@ -81,7 +81,7 @@ final class GGUFEngine {
             status = runOnce(session, samples, language: nil)  // modèle sans réglage de langue
         }
         guard status == TRANSCRIBE_OK else {
-            throw Failure.engine("La transcription a échoué (\(Self.describe(status))).")
+            throw Failure.engine(String(localized: "La transcription a échoué (\(Self.describe(status)))."))
         }
         if transcribe_was_truncated(session), samples.count > 16000 * 30 {
             return try chunked(session, samples, language: language)
@@ -185,7 +185,7 @@ final class GGUFEngine {
     // MARK: Outils
 
     private static func describe(_ status: transcribe_status) -> String {
-        transcribe_status_string(Int32(status.rawValue)).map { String(cString: $0) } ?? "erreur \(status.rawValue)"
+        transcribe_status_string(Int32(status.rawValue)).map { String(cString: $0) } ?? String(localized: "erreur \(Int(status.rawValue))")
     }
 
     /// Lit un WAV en échantillons Float 16 kHz mono (format écrit par AudioSink).
@@ -193,7 +193,7 @@ final class GGUFEngine {
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = file.processingFormat
         guard format.sampleRate == 16000, format.channelCount == 1 else {
-            throw Failure.engine("Format audio inattendu (\(Int(format.sampleRate)) Hz).")
+            throw Failure.engine(String(localized: "Format audio inattendu (\(Int(format.sampleRate)) Hz)."))
         }
         let frames = AVAudioFrameCount(file.length)
         guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return [] }

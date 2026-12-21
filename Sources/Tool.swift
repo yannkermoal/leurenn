@@ -9,22 +9,22 @@ enum Tool: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .pen: "Crayon"
-        case .marker: "Surligneur"
-        case .laser: "Pointeur laser"
-        case .text: "Texte"
-        case .blur: "Flouter une zone"
-        case .eraser: "Gomme"
-        case .move: "Déplacer"
-        case .arrow: "Flèche"
-        case .doubleArrow: "Double flèche"
-        case .line: "Ligne"
-        case .rectangle: "Rectangle"
-        case .ellipse: "Cercle"
-        case .triangle: "Triangle"
-        case .star: "Étoile"
-        case .bubble: "Bulle"
-        case .number: "Pastille numérotée"
+        case .pen: String(localized: "Crayon")
+        case .marker: String(localized: "Surligneur")
+        case .laser: String(localized: "Pointeur laser")
+        case .text: String(localized: "Texte")
+        case .blur: String(localized: "Flouter une zone")
+        case .eraser: String(localized: "Gomme")
+        case .move: String(localized: "Déplacer")
+        case .arrow: String(localized: "Flèche")
+        case .doubleArrow: String(localized: "Double flèche")
+        case .line: String(localized: "Ligne")
+        case .rectangle: String(localized: "Rectangle")
+        case .ellipse: String(localized: "Cercle")
+        case .triangle: String(localized: "Triangle")
+        case .star: String(localized: "Étoile")
+        case .bubble: String(localized: "Bulle")
+        case .number: String(localized: "Pastille numérotée")
         }
     }
 
@@ -95,6 +95,6 @@ enum Tool: Int, CaseIterable {
 
     /// Épaisseurs : fin, moyen, épais.
     static let widths: [CGFloat] = [0.6, 1.0, 1.8]
-    static let widthNames = ["Fin", "Moyen", "Épais"]
+    static let widthNames = [String(localized: "Trait fin", defaultValue: "Fin"), String(localized: "Moyen"), String(localized: "Épais")]
     static let textSizes: [CGFloat] = [22, 30, 44]
 }

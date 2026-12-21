@@ -13,15 +13,15 @@ enum AIProvider: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .claude: return "Claude (Anthropic)"; case .voyage: return "Voyage AI (MongoDB)"
-        case .google: return "Google AI Studio (Gemini)"; case .local: return "Serveur local"
+        case .google: return "Google AI Studio (Gemini)"; case .local: return String(localized: "Serveur local")
         }
     }
     var usage: String {
         switch self {
-        case .claude: return "Réponses rédigées avec leurs sources"
-        case .voyage: return "Recherche par le sens"
-        case .google: return "Recherche par le sens · offre gratuite possible"
-        case .local: return "Facultative : seulement si votre serveur en demande une"
+        case .claude: return String(localized: "Réponses rédigées avec leurs sources")
+        case .voyage: return String(localized: "Recherche par le sens")
+        case .google: return String(localized: "Recherche par le sens · offre gratuite possible")
+        case .local: return String(localized: "Facultative : seulement si votre serveur en demande une")
         }
     }
     var console: String {
@@ -29,13 +29,13 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "Console Claude · platform.claude.com"
         case .voyage: return "MongoDB Atlas › AI Model APIs"
         case .google: return "aistudio.google.com › Get API key"
-        case .local: return "vLLM, serveur protégé…"
+        case .local: return String(localized: "vLLM, serveur protégé…")
         }
     }
     var placeholder: String {
         switch self {
-        case .claude: return "sk-ant-…"; case .voyage: return "Clé de modèle Atlas"
-        case .google: return "Clé Gemini API (AIza…)"; case .local: return "Clé du serveur"
+        case .claude: return "sk-ant-…"; case .voyage: return String(localized: "Clé de modèle Atlas")
+        case .google: return String(localized: "Clé Gemini API (AIza…)"); case .local: return String(localized: "Clé du serveur")
         }
     }
     fileprivate var service: String {
@@ -160,8 +160,8 @@ enum EmbeddingConfig {
     /// Gemini API (Google AI Studio). Offre gratuite : Google peut se servir des textes envoyés pour améliorer
     /// ses produits ; l'offre payante non.
     static let googleModels = [
-        Model(id: "gemini-embedding-2", name: "Gemini Embedding 2", note: "multilingue, le plus récent"),
-        Model(id: "gemini-embedding-001", name: "Gemini Embedding 001", note: "génération précédente"),
+        Model(id: "gemini-embedding-2", name: "Gemini Embedding 2", note: String(localized: "multilingue, le plus récent")),
+        Model(id: "gemini-embedding-001", name: "Gemini Embedding 001", note: String(localized: "génération précédente")),
     ]
     static var googleModel: String { UserDefaults.standard.string(forKey: "googleEmbeddingModel") ?? "gemini-embedding-2" }
     /// Poids du sens face aux mots dans le classement mêlé, mesuré sur 190 questions de cours et 80 reformulées
@@ -177,9 +177,9 @@ enum EmbeddingConfig {
     }
 
     static let models = [
-        Model(id: "voyage-4-lite", name: "Voyage 4 Lite", note: "rapide, le moins cher"),
-        Model(id: "voyage-4", name: "Voyage 4", note: "équilibré"),
-        Model(id: "voyage-4-large", name: "Voyage 4 Large", note: "le plus précis"),
+        Model(id: "voyage-4-lite", name: "Voyage 4 Lite", note: String(localized: "rapide, le moins cher")),
+        Model(id: "voyage-4", name: "Voyage 4", note: String(localized: "équilibré")),
+        Model(id: "voyage-4-large", name: "Voyage 4 Large", note: String(localized: "le plus précis")),
     ]
     static let defaultModel = "voyage-4"
     /// Vecteurs plus courts que les 1024 par défaut : quatre fois moins de place, presque aussi précis.
@@ -211,9 +211,9 @@ enum Embedder {
         let start = Date()
         do {
             let vector = try await embed(["Le navigateur bloque ma requête vers un autre serveur."], inputType: "query").first ?? []
-            guard !vector.isEmpty else { return (false, "Réponse vide : le modèle ne renvoie pas de vecteur.") }
+            guard !vector.isEmpty else { return (false, String(localized: "Réponse vide : le modèle ne renvoie pas de vecteur.")) }
             let ms = Int(Date().timeIntervalSince(start) * 1000)
-            return (true, "\(EmbeddingConfig.modelName) répond : vecteur de \(vector.count) dimensions en \(ms) ms.")
+            return (true, String(localized: "\(EmbeddingConfig.modelName) répond : vecteur de \(vector.count) dimensions en \(ms) ms."))
         } catch {
             return (false, error.localizedDescription)
         }
@@ -240,11 +240,11 @@ enum LocalServer {
         var errorDescription: String? {
             switch self {
             case .unreachable(let url):
-                return "Le serveur local ne répond pas à \(url). Lancez Ollama (ou LM Studio), ou vérifiez l'adresse dans Réglages › IA."
+                return String(localized: "Le serveur local ne répond pas à \(url). Lancez Ollama (ou LM Studio), ou vérifiez l'adresse dans Réglages › IA.")
             case .http(404, let detail):
-                return "Modèle introuvable sur le serveur local\(detail.isEmpty ? "" : " : \(detail)"). Avec Ollama : ollama pull <modèle>."
+                return String(localized: "Modèle introuvable sur le serveur local\(detail.isEmpty ? "" : " : \(detail)"). Avec Ollama : ollama pull <modèle>.")
             case .http(let code, let detail):
-                return "Serveur local : erreur \(code)\(detail.isEmpty ? "" : " (\(detail))")."
+                return String(localized: "Serveur local : erreur \(code)\(detail.isEmpty ? "" : " (\(detail))").")
             }
         }
     }
@@ -348,11 +348,11 @@ enum VoyageClient {
         case noKey, http(Int, String), network(String)
         var errorDescription: String? {
             switch self {
-            case .noKey: return "Aucune clé Voyage AI : ajoutez-la dans Réglages › IA."
-            case .http(401, _), .http(403, _): return "Clé Voyage AI refusée : vérifiez-la dans Réglages › IA."
-            case .http(429, _): return "Trop de demandes à Voyage AI : nouvel essai dans un instant."
-            case .http(let code, let detail): return detail.isEmpty ? "Erreur \(code) de Voyage AI." : "Voyage AI : \(detail)"
-            case .network(let message): return "Voyage AI injoignable (\(message))."
+            case .noKey: return String(localized: "Aucune clé Voyage AI : ajoutez-la dans Réglages › IA.")
+            case .http(401, _), .http(403, _): return String(localized: "Clé Voyage AI refusée : vérifiez-la dans Réglages › IA.")
+            case .http(429, _): return String(localized: "Trop de demandes à Voyage AI : nouvel essai dans un instant.")
+            case .http(let code, let detail): return detail.isEmpty ? String(localized: "Erreur \(code) de Voyage AI.") : String(localized: "Voyage AI : \(detail)")
+            case .network(let message): return String(localized: "Voyage AI injoignable (\(message)).")
             }
         }
     }
@@ -402,14 +402,14 @@ enum GeminiClient {
         case noKey, http(Int, String), network(String)
         var errorDescription: String? {
             switch self {
-            case .noKey: return "Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA."
+            case .noKey: return String(localized: "Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA.")
             case .http(400, let d) where d.localizedCaseInsensitiveContains("API key"),
                  .http(401, let d), .http(403, let d):
-                return "Clé Google AI Studio refusée\(d.isEmpty ? "" : " (\(d))"). Vérifiez-la dans Réglages › IA."
+                return String(localized: "Clé Google AI Studio refusée\(d.isEmpty ? "" : " (\(d))"). Vérifiez-la dans Réglages › IA.")
             case .http(429, _):
-                return "Limite de l'offre gratuite de Google atteinte : la vectorisation reprendra plus tard, ou passez à l'offre payante dans AI Studio."
-            case .http(let code, let detail): return detail.isEmpty ? "Erreur \(code) de Google AI Studio." : "Google AI Studio : \(detail)"
-            case .network(let message): return "Google AI Studio injoignable (\(message))."
+                return String(localized: "Limite de l'offre gratuite de Google atteinte : la vectorisation reprendra plus tard, ou passez à l'offre payante dans AI Studio.")
+            case .http(let code, let detail): return detail.isEmpty ? String(localized: "Erreur \(code) de Google AI Studio.") : String(localized: "Google AI Studio : \(detail)")
+            case .network(let message): return String(localized: "Google AI Studio injoignable (\(message)).")
             }
         }
     }

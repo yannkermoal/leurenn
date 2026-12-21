@@ -66,7 +66,7 @@ final class DrawingToolbar: NSView {
 
         // Capsule 1 : outils
         var tools: [NSView] = Tool.mainTools.map(toolButton)
-        shapesButton = iconButton(Tool.arrow.symbol, tip: "Formes", action: #selector(shapesTapped))
+        shapesButton = iconButton(Tool.arrow.symbol, tip: String(localized: "Formes"), action: #selector(shapesTapped))
         tools.append(shapesButton)
         tools += Tool.editTools.map(toolButton)
         topRow.addArrangedSubview(capsule(tools))
@@ -74,7 +74,7 @@ final class DrawingToolbar: NSView {
         // Capsule 2 : épaisseur et couleurs
         var style: [NSView] = []
         for (i, name) in Tool.widthNames.enumerated() {
-            let b = plainButton(tip: "Épaisseur : \(name)", action: #selector(widthTapped(_:)), width: 26)
+            let b = plainButton(tip: String(localized: "Épaisseur : \(name)"), action: #selector(widthTapped(_:)), width: 26)
             b.tag = i
             b.image = Self.dot(diameter: [4, 7, 11][i], color: .white)
             widthButtons.append(b)
@@ -92,32 +92,32 @@ final class DrawingToolbar: NSView {
         // Capsule 3 : actions
         var actions: [NSView] = []
         if mode == .screen {
-            let board = iconButton("rectangle.inset.filled", tip: "Tableau blanc (W) / noir (K)", action: #selector(boardTapped))
+            let board = iconButton("rectangle.inset.filled", tip: String(localized: "Tableau blanc (W) / noir (K)"), action: #selector(boardTapped))
             boardButton = board
             actions.append(board)
-            actions.append(iconButton("crop", tip: "Capturer une zone (⌘⇧S)", action: #selector(captureZoneTapped)))
-            actions.append(iconButton("camera", tip: "Capturer tout l'écran (⌘S)", action: #selector(captureTapped)))
+            actions.append(iconButton("crop", tip: String(localized: "Capturer une zone (⌘⇧S)"), action: #selector(captureZoneTapped)))
+            actions.append(iconButton("camera", tip: String(localized: "Capturer tout l'écran (⌘S)"), action: #selector(captureTapped)))
         }
-        actions.append(iconButton("arrow.uturn.backward", tip: "Annuler (⌘Z)", action: #selector(undoTapped)))
-        actions.append(iconButton("trash", tip: "Tout effacer (⌫)", action: #selector(clearTapped)))
+        actions.append(iconButton("arrow.uturn.backward", tip: String(localized: "Annuler (⌘Z)"), action: #selector(undoTapped)))
+        actions.append(iconButton("trash", tip: String(localized: "Tout effacer (⌫)"), action: #selector(clearTapped)))
         topRow.addArrangedSubview(capsule(actions))
 
         // Capsule 4 : Terminer, en verre teinté (action principale)
         let done = ToolbarButton(title: "", target: self, action: #selector(doneTapped))
         done.isBordered = false
-        done.attributedTitle = NSAttributedString(string: mode == .screen ? "Terminer" : "OK", attributes: [
+        done.attributedTitle = NSAttributedString(string: mode == .screen ? String(localized: "Terminer") : "OK", attributes: [
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.white,
         ])
         done.heightAnchor.constraint(equalToConstant: Self.buttonSize).isActive = true
         done.widthAnchor.constraint(equalToConstant: mode == .screen ? 76 : 40).isActive = true
-        done.toolTip = mode == .screen ? "Quitter le mode dessin (Échap)" : "Terminer l'annotation et copier (↩)"
+        done.toolTip = mode == .screen ? String(localized: "Quitter le mode dessin (Échap)") : String(localized: "Terminer l'annotation et copier (↩)")
         topRow.addArrangedSubview(capsule([done], tint: brandNSColor.withAlphaComponent(0.7),
                                           fill: brandNSColor.withAlphaComponent(0.4), rim: Nacre.full))
 
         // Capsule des formes (sous les outils)
         var shapes: [NSView] = Tool.shapes.map(toolButton)
         shapes.append(separator())
-        fillButton = iconButton("square", tip: "Remplir les formes (V)", action: #selector(fillTapped))
+        fillButton = iconButton("square", tip: String(localized: "Remplir les formes (V)"), action: #selector(fillTapped))
         shapes.append(fillButton)
         shapesCapsule = capsule(shapes)
         rows.addArrangedSubview(shapesCapsule)
@@ -159,7 +159,7 @@ final class DrawingToolbar: NSView {
 
         let shapeSelected = manager.tool.isShape
         shapesButton.image = symbol(manager.lastShape.symbol)
-        shapesButton.toolTip = "Formes (\(manager.lastShape.title))"
+        shapesButton.toolTip = String(localized: "Formes (\(manager.lastShape.title))")
         Self.mark(shapesButton, shapeSelected)
         shapesButton.contentTintColor = shapeSelected ? .white : Self.idleTint
         shapesCapsule.isHidden = !shapeSelected

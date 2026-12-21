@@ -4,15 +4,10 @@ import AppKit
 func showScreenRecordingAlert() {
     AppFront.activate()
     let alert = NSAlert()
-    alert.messageText = "Autorisation « Enregistrement de l'écran » nécessaire"
-    alert.informativeText = """
-    La loupe et la capture annotée ont besoin de voir l'écran.
-
-    Dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, \
-    activez Touch Present, puis quittez et rouvrez l'app.
-    """
-    alert.addButton(withTitle: "Ouvrir Réglages Système")
-    alert.addButton(withTitle: "Plus tard")
+    alert.messageText = String(localized: "Autorisation « Enregistrement de l'écran » nécessaire")
+    alert.informativeText = String(localized: "La loupe et la capture annotée ont besoin de voir l'écran.\n\nDans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, activez Touch Present, puis quittez et rouvrez l'app.")
+    alert.addButton(withTitle: String(localized: "Ouvrir Réglages Système"))
+    alert.addButton(withTitle: String(localized: "Plus tard"))
     if alert.runModal() == .alertFirstButtonReturn,
        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
         NSWorkspace.shared.open(url)
@@ -76,7 +71,7 @@ extension OverlayManager {
                     NSSound(named: "Tink")?.play()
                 }
                 target.overlayView.hud.add(KeyStroke(
-                    display: saved ? "Capture sur le Bureau · copiée" : "La capture a échoué",
+                    display: saved ? String(localized: "Capture sur le Bureau · copiée") : String(localized: "La capture a échoué"),
                     isText: false, hasModifiers: true))
             }
         }

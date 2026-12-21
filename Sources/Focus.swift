@@ -53,10 +53,10 @@ final class FocusController: ObservableObject {
         allowedUntil = [:]
         hideToast()
         startTicker()
-        showToast(icon: "scope", title: "Session de concentration · \(sessionMinutes) min",
+        showToast(icon: "scope", title: String(localized: "Session de concentration · \(sessionMinutes) min"),
                   message: Settings.shared.blockDistractions
-                    ? "Les apps et sites qui distraient seront interceptés."
-                    : "Bon travail ! Touch Present compte le temps pour vous.",
+                    ? String(localized: "Les apps et sites qui distraient seront interceptés.")
+                    : String(localized: "Bon travail ! Touch Present compte le temps pour vous."),
                   autoHide: 4)
         changed()
     }
@@ -92,9 +92,9 @@ final class FocusController: ObservableObject {
         breakWindows = []
         stopTickerIfIdle()
         if !early {
-            showToast(icon: "figure.walk", title: "Fin de la pause",
-                      message: "Prêt à reprendre ? Lancez une session pour rester concentré.",
-                      primary: ("Session \(Settings.shared.focusMinutes) min", { [weak self] in self?.startSession() }),
+            showToast(icon: "figure.walk", title: String(localized: "Fin de la pause"),
+                      message: String(localized: "Prêt à reprendre ? Lancez une session pour rester concentré."),
+                      primary: (String(localized: "Session \(Settings.shared.focusMinutes) min"), { [weak self] in self?.startSession() }),
                       autoHide: 20)
         }
         changed()
@@ -125,10 +125,10 @@ final class FocusController: ObservableObject {
         guard limit > 0, let since = workingSince, now.timeIntervalSince(since) >= Double(limit * 60),
               now >= snoozeUntil, !isOnBreak, toast == nil, !isPresenting else { return }
         let worked = Int(now.timeIntervalSince(since) / 60)
-        showToast(icon: "cup.and.saucer.fill", title: "Faites une pause",
-                  message: "\(DayStats.format(Double(worked * 60))) de travail sans arrêt. Quelques minutes loin de l'écran aident à rester concentré.",
-                  primary: ("Pause \(Settings.shared.breakMinutes) min", { [weak self] in self?.startBreak() }),
-                  secondary: ("Plus tard", { [weak self] in self?.snoozeBreak() }),
+        showToast(icon: "cup.and.saucer.fill", title: String(localized: "Faites une pause"),
+                  message: String(localized: "\(DayStats.format(Double(worked * 60))) de travail sans arrêt. Quelques minutes loin de l'écran aident à rester concentré."),
+                  primary: (String(localized: "Pause \(Settings.shared.breakMinutes) min"), { [weak self] in self?.startBreak() }),
+                  secondary: (String(localized: "Plus tard"), { [weak self] in self?.snoozeBreak() }),
                   autoHide: 60, onAutoHide: { [weak self] in self?.snoozeBreak() })
     }
 
@@ -166,10 +166,10 @@ final class FocusController: ObservableObject {
             let minutes = sessionMinutes
             stopSession(completed: true)
             NSSound(named: "Glass")?.play()
-            showToast(icon: "checkmark.seal.fill", title: "Session terminée",
-                      message: "\(minutes) min de concentration. Une courte pause avant la suite ?",
-                      primary: ("Pause \(Settings.shared.breakMinutes) min", { [weak self] in self?.startBreak() }),
-                      secondary: ("Fermer", { [weak self] in self?.hideToast() }), autoHide: 60)
+            showToast(icon: "checkmark.seal.fill", title: String(localized: "Session terminée"),
+                      message: String(localized: "\(minutes) min de concentration. Une courte pause avant la suite ?"),
+                      primary: (String(localized: "Pause \(Settings.shared.breakMinutes) min"), { [weak self] in self?.startBreak() }),
+                      secondary: (String(localized: "Fermer"), { [weak self] in self?.hideToast() }), autoHide: 60)
         }
         if isOnBreak, breakRemaining <= 0 {
             NSSound(named: "Glass")?.play()
@@ -435,7 +435,7 @@ private struct DistractionShieldView: View {
             }
             HStack(spacing: 12) {
                 Button(action: allow) {
-                    Text(model.wait > 0 ? "Continuer dans \(model.wait) s" : "Continuer 5 min").frame(minWidth: 150)
+                    (model.wait > 0 ? Text("Continuer dans \(model.wait) s") : Text("Continuer 5 min")).frame(minWidth: 150)
                 }
                 .modifier(FocusButton(prominent: false, large: true))
                 .disabled(model.wait > 0)
@@ -469,7 +469,7 @@ private struct BreakScreenView: View {
                 .foregroundStyle(.secondary)
             Text(PresentationTimer.format(Int(controller.breakRemaining.rounded(.up))))
                 .font(.system(size: 84, weight: .bold, design: .rounded).monospacedDigit())
-            Text(primary ? "Levez-vous, étirez-vous, regardez au loin. Vous reprendrez plus frais." : "")
+            Text(primary ? String(localized: "Levez-vous, étirez-vous, regardez au loin. Vous reprendrez plus frais.") : "")
                 .font(.system(size: 15))
                 .foregroundStyle(.secondary)
             if primary {

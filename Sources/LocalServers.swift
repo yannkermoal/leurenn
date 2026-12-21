@@ -88,7 +88,7 @@ enum LocalServers {
         var parts = [server.label]
         if let folder = server.folder { parts.append(ShellSession.abbreviate(folder)) }
         parts.append("PID \(server.pid)")
-        if server.exposed { parts.append("visible sur le réseau") }
+        if server.exposed { parts.append(String(localized: "visible sur le réseau")) }
         return parts.joined(separator: " · ")
     }
 
@@ -102,13 +102,13 @@ enum LocalServers {
     static func copy(_ server: Server) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(server.url, forType: .string)
-        Toast.show(icon: "doc.on.doc", title: "Adresse copiée", message: server.url, autoHide: 2)
+        Toast.show(icon: "doc.on.doc", title: String(localized: "Adresse copiée"), message: server.url, autoHide: 2)
     }
 
     static func stop(_ server: Server) {
         let ok = kill(server.pid, SIGTERM) == 0
         Toast.show(icon: ok ? "stop.circle.fill" : "exclamationmark.triangle.fill",
-                   title: ok ? "Serveur arrêté" : "Impossible d'arrêter",
+                   title: ok ? String(localized: "Serveur arrêté") : String(localized: "Impossible d'arrêter"),
                    message: "\(server.label) · port \(server.port)", autoHide: 2.5)
     }
 

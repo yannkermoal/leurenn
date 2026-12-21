@@ -79,7 +79,7 @@ enum SharePage {
                 }.joined() + "</ul>")
             }
             if !slide.notes.isEmpty {
-                parts.append("<details><summary>Notes de l'orateur</summary><p>\(slide.notes.map(inline).joined(separator: "<br>"))</p></details>")
+                parts.append("<details><summary>\(String(localized: "Notes de l'orateur"))</summary><p>\(slide.notes.map(inline).joined(separator: "<br>"))</p></details>")
             }
             return parts.joined() + "</section>"
         }.joined(separator: "\n")
@@ -92,10 +92,10 @@ enum SharePage {
             body.append("<video id=\"v\" controls playsinline preload=\"metadata\" src=\"\(escape(videoName))\">\(track)</video>")
         }
         if let chapters = m.chapters { body.append("<div class=\"card\">\(chaptersHTML(chapters))</div>") }
-        if !m.slides.isEmpty { body.append("<h2 class=\"part\">Diapos</h2>\n" + slidesHTML(m.slides)) }
-        if let rehearsal = m.rehearsal { body.append("<h2 class=\"part\">Répétition</h2><div class=\"card\">\(chaptersHTML(rehearsal))</div>") }
+        if !m.slides.isEmpty { body.append("<h2 class=\"part\">\(String(localized: "Diapos"))</h2>\n" + slidesHTML(m.slides)) }
+        if let rehearsal = m.rehearsal { body.append("<h2 class=\"part\">\(String(localized: "Répétition"))</h2><div class=\"card\">\(chaptersHTML(rehearsal))</div>") }
         return """
-            <!doctype html><html lang="fr"><head><meta charset="utf-8">
+            <!doctype html><html lang="\(AppLanguage.isEnglish ? "en" : "fr")"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1"><title>\(escape(m.title))</title>
             <style>:root{color-scheme:dark}body{margin:0;background:#0a0a10;color:#ececf3;font:17px/1.55 -apple-system,system-ui,sans-serif}
             main{max-width:920px;margin:0 auto;padding:40px 20px 80px}h1{font-size:34px;margin:0 0 6px;letter-spacing:-.02em}
@@ -107,9 +107,9 @@ enum SharePage {
             details{margin-top:12px;color:#b8b8cc}summary{cursor:pointer;color:#a98cff}code{background:#ffffff14;padding:1px 6px;border-radius:6px}
             ul.chapters{list-style:none;padding:0}ul.chapters a{color:#7cf9ff;text-decoration:none;font-variant-numeric:tabular-nums;margin-right:8px}
             footer{color:#66667a;font-size:13px;margin-top:50px}</style></head><body><main>
-            <h1>\(escape(m.title))</h1><div class="sub">Session préparée avec Touch Present</div>
+            <h1>\(escape(m.title))</h1><div class="sub">\(String(localized: "Session préparée avec Touch Present"))</div>
             \(body.joined(separator: "\n"))
-            <footer>Page créée par Touch Present · tous les fichiers sont dans ce dossier.</footer></main>
+            <footer>\(String(localized: "Page créée par Touch Present · tous les fichiers sont dans ce dossier."))</footer></main>
             <script>document.querySelectorAll('a[data-t]').forEach(a=>a.onclick=e=>{e.preventDefault();const v=document.getElementById('v');
             if(v){v.currentTime=+a.dataset.t;v.play();window.scrollTo({top:0,behavior:'smooth'})}})</script></body></html>
             """
@@ -138,7 +138,7 @@ enum SharePage {
             .filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         let rehearsal = reports.last.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
             .map { $0.components(separatedBy: "\n").filter { !$0.hasPrefix("# ") }.joined(separator: "\n") }
-        let title = slides.first?.title ?? video.map { $0.deletingPathExtension().lastPathComponent } ?? "Ma session"
+        let title = slides.first?.title ?? video.map { $0.deletingPathExtension().lastPathComponent } ?? String(localized: "Ma session")
         return Material(title: title, video: video, subtitles: subtitles, chapters: chapters, slides: slides, rehearsal: rehearsal)
     }
 
@@ -169,19 +169,19 @@ enum SharePage {
     static func create() {
         let material = gather()
         guard material.video != nil || !material.slides.isEmpty || material.rehearsal != nil else {
-            Toast.show(icon: "square.and.arrow.up", title: "Page de partage",
-                       message: "Rien à partager pour l'instant : enregistrez une vidéo ou présentez un diaporama.", autoHide: 5)
+            Toast.show(icon: "square.and.arrow.up", title: String(localized: "Page de partage"),
+                       message: String(localized: "Rien à partager pour l'instant : enregistrez une vidéo ou présentez un diaporama."), autoHide: 5)
             return
         }
         do {
             let page = try build(material)
-            Toast.show(icon: "square.and.arrow.up", title: "Page de partage prête",
-                       message: "Un dossier à envoyer ou mettre en ligne : \(page.deletingLastPathComponent().lastPathComponent)",
-                       primary: ("Ouvrir", { NSWorkspace.shared.open(page) }),
-                       secondary: ("Afficher", { NSWorkspace.shared.activateFileViewerSelecting([page.deletingLastPathComponent()]) }),
+            Toast.show(icon: "square.and.arrow.up", title: String(localized: "Page de partage prête"),
+                       message: String(localized: "Un dossier à envoyer ou mettre en ligne : \(page.deletingLastPathComponent().lastPathComponent)"),
+                       primary: (String(localized: "Ouvrir"), { NSWorkspace.shared.open(page) }),
+                       secondary: (String(localized: "Afficher"), { NSWorkspace.shared.activateFileViewerSelecting([page.deletingLastPathComponent()]) }),
                        autoHide: 12)
         } catch {
-            Toast.show(icon: "exclamationmark.triangle", title: "Page de partage", message: error.localizedDescription, autoHide: 6)
+            Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Page de partage"), message: error.localizedDescription, autoHide: 6)
         }
     }
 }

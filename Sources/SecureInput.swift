@@ -30,13 +30,11 @@ final class SecureInputWatcher {
         if owner == ProcessInfo.processInfo.processIdentifier { return }
         let name = owner.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName } ?? owner.flatMap(Self.processName)
         if name == nil || name == "loginwindow" {
-            Toast.show(icon: "lock.trianglebadge.exclamationmark", title: "Raccourcis bloqués par macOS",
-                       message: "La saisie sécurisée est restée active après le déverrouillage. "
-                           + "Verrouillez l'écran (⌃⌘Q) puis déverrouillez-le.", autoHide: 15)
+            Toast.show(icon: "lock.trianglebadge.exclamationmark", title: String(localized: "Raccourcis bloqués par macOS"),
+                       message: String(localized: "La saisie sécurisée est restée active après le déverrouillage. Verrouillez l'écran (⌃⌘Q) puis déverrouillez-le."), autoHide: 15)
         } else if let name {
-            Toast.show(icon: "lock.trianglebadge.exclamationmark", title: "Raccourcis bloqués par « \(name) »",
-                       message: "Cette app a activé la saisie sécurisée (champ de mot de passe ou option « Saisie sécurisée »). "
-                           + "Fermez ce champ ou désactivez l'option pour retrouver les raccourcis.", autoHide: 15)
+            Toast.show(icon: "lock.trianglebadge.exclamationmark", title: String(localized: "Raccourcis bloqués par « \(name) »"),
+                       message: String(localized: "Cette app a activé la saisie sécurisée (champ de mot de passe ou option « Saisie sécurisée »). Fermez ce champ ou désactivez l'option pour retrouver les raccourcis."), autoHide: 15)
         }
     }
 

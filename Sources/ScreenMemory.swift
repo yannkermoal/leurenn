@@ -209,7 +209,7 @@ final class ScreenMemory {
         if panel == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
                                 styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            panel.title = "Mémoire de l'écran"
+            panel.title = String(localized: "Mémoire de l'écran")
             panel.titlebarAppearsTransparent = true
             panel.isReleasedWhenClosed = false
             panel.level = .floating
@@ -244,7 +244,7 @@ struct ScreenMemoryView: View {
     @StateObject private var search = ScreenMemorySearch()
     private let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         return f
     }()
 
@@ -318,7 +318,7 @@ struct ScreenMemoryView: View {
         .tag(hit.id)
     }
 
-    private func empty(_ title: String, _ detail: String) -> some View {
+    private func empty(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         VStack(spacing: 6) {
             Image(systemName: "brain.head.profile").font(.system(size: 30)).foregroundStyle(.secondary)
             Text(title).font(.system(size: 14, weight: .semibold))

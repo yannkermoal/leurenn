@@ -59,15 +59,16 @@ enum ProcessList {
             result = kill(entry.pid, force ? SIGKILL : SIGTERM) == 0
         }
         Toast.show(icon: result ? "xmark.circle.fill" : "exclamationmark.triangle.fill",
-                   title: result ? (force ? "Arrêt forcé" : "Arrêt demandé") : "Impossible d'arrêter",
-                   message: result ? "« \(entry.name) » (PID \(entry.pid))" : "macOS refuse d'arrêter « \(entry.name) ».",
+                   title: result ? (force ? String(localized: "Arrêt forcé") : String(localized: "Arrêt demandé")) : String(localized: "Impossible d'arrêter"),
+                   message: result ? String(localized: "« \(entry.name) » (PID \(Int(entry.pid)))") : String(localized: "macOS refuse d'arrêter « \(entry.name) »."),
                    autoHide: 2.5)
     }
 
     static func describe(_ entry: Entry) -> String {
         let mb = Double(entry.memory) / 1024
-        let memory = mb >= 1024 ? String(format: "%.1f Go", mb / 1024) : String(format: "%.0f Mo", mb)
-        let cpu = String(format: "%.1f", entry.cpu).replacingOccurrences(of: ".", with: ",")
-        return "PID \(entry.pid) · \(cpu) % CPU · \(memory)"
+        let memory = mb >= 1024 ? String(format: String(localized: "%.1f Go"), mb / 1024) : String(format: String(localized: "%.0f Mo"), mb)
+        let point = String(format: "%.1f", entry.cpu)
+        let cpu = AppLanguage.isEnglish ? point : point.replacingOccurrences(of: ".", with: ",")
+        return String(localized: "PID \(Int(entry.pid)) · \(cpu) % CPU · \(memory)")
     }
 }

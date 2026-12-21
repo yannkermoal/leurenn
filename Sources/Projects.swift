@@ -188,7 +188,7 @@ extension DayStats {
 enum PeriodKind: String, CaseIterable, Identifiable {
     case week, month
     var id: String { rawValue }
-    var title: String { self == .week ? "Semaine" : "Mois" }
+    var title: String { self == .week ? String(localized: "Semaine") : String(localized: "Mois") }
 }
 
 /// Plusieurs journées lues depuis l'historique.
@@ -255,14 +255,14 @@ struct PeriodStats {
 
     var title: String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         if kind == .month {
             f.dateFormat = "LLLL yyyy"
             return f.string(from: start).capitalized(with: f.locale)
         }
         f.dateFormat = "d MMM"
         let last = end.addingTimeInterval(-1)
-        return "Semaine du \(f.string(from: start)) au \(f.string(from: last))"
+        return String(localized: "Semaine du \(f.string(from: start)) au \(f.string(from: last))")
     }
 }
 
@@ -308,7 +308,7 @@ enum Billing {
         let h = DayStats.hourFormatter
 
         // Relevé détaillé (CSV, séparateur « ; » pour Excel et Numbers en français)
-        var csv = ["Date;Début;Fin;Projet;Client;App ou site;Détail;Durée (h);Taux (€/h);Montant (€)"]
+        var csv = [String(localized: "Date;Début;Fin;Projet;Client;App ou site;Détail;Durée (h);Taux (€/h);Montant (€)")]
         for entry in period.days {
             for e in DayStats.entries(entry.stats.segments) {
                 guard let p = e.project else { continue }
@@ -325,25 +325,25 @@ enum Billing {
 
         // Synthèse Markdown
         let lines = Billing.lines(period.segments)
-        var md = ["# \(period.title)", "", "| Projet | Client | Heures | Taux | Montant |", "|---|---|---:|---:|---:|"]
+        var md = ["# \(period.title)", "", String(localized: "| Projet | Client | Heures | Taux | Montant |"), "|---|---|---:|---:|---:|"]
         var total = 0.0
         for line in lines {
             let p = line.project
-            md.append("| \(p?.name ?? "Sans projet") | \(p?.client ?? "") | \(hours(line.hours)) | "
+            md.append("| \(p?.name ?? String(localized: "Sans projet")) | \(p?.client ?? "") | \(hours(line.hours)) | "
                       + (p.map { $0.billable && $0.hourlyRate > 0 ? money($0.hourlyRate) + "/h" : "—" } ?? "—")
                       + " | \(line.amount > 0 ? money(line.amount) : "—") |")
             total += line.amount
         }
-        md += ["", "**Total facturable : \(money(total))**", ""]
+        md += ["", String(localized: "**Total facturable : \(money(total))**"), ""]
         for project in ProjectStore.shared.active {
             let days = period.days.compactMap { d -> String? in
                 let t = DayStats.byProject(d.stats.segments).first { $0.project?.id == project.id }?.time ?? 0
                 return t >= 60 ? "| \(day.string(from: d.date)) | \(DayStats.format(t)) |" : nil
             }
             guard !days.isEmpty else { continue }
-            md += ["## \(project.name)", "", "| Jour | Temps |", "|---|---|"] + days + [""]
+            md += ["## \(project.name)", "", String(localized: "| Jour | Temps |"), "|---|---|"] + days + [""]
         }
-        md.append("_Relevé détaillé : \(name).csv — généré par Touch Present._")
+        md.append(String(localized: "_Relevé détaillé : \(name).csv — généré par Touch Present._"))
         let mdURL = folder.appendingPathComponent(name + ".md")
         try? md.joined(separator: "\n").write(to: mdURL, atomically: true, encoding: .utf8)
         return mdURL

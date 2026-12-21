@@ -22,7 +22,7 @@ struct DocLibrary: Codable, Identifiable, Equatable {
     static let kinds: [(id: String, title: String, extensions: [String])] = [
         ("pdf", "PDF", ["pdf"]),
         ("md", "Markdown", ["md", "markdown", "mdx"]),
-        ("txt", "Texte", ["txt", "text"]),
+        ("txt", String(localized: "Texte"), ["txt", "text"]),
         ("html", "HTML", ["html", "htm"]),
         ("code", "Code", ["swift", "js", "mjs", "ts", "tsx", "jsx", "py", "rb", "java", "kt", "go", "rs", "c", "h",
                           "cpp", "hpp", "m", "cs", "php", "css", "scss", "sql", "sh", "zsh", "yml", "yaml", "toml", "json"]),
@@ -626,8 +626,8 @@ struct LibraryBrowser: View {
                 Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 30, height: 30).background(Circle().fill(Color.orange.opacity(0.5)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ClaudeConfig.provider == .local ? "Demander au modèle local (\(LocalServer.chatModel))"
-                         : "Demander à \(ClaudeConfig.providerTitle)")
+                    (ClaudeConfig.provider == .local ? Text("Demander au modèle local (\(LocalServer.chatModel))")
+                         : Text("Demander à \(ClaudeConfig.providerTitle)"))
                         .font(.system(size: 13, weight: .semibold))
                     Text("Une réponse rédigée à partir de ces passages, avec ses sources")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -692,11 +692,12 @@ struct LibraryBrowser: View {
 enum LibraryStatus {
     static func text(_ lib: DocLibrary, _ progress: (done: Int, total: Int)?) -> String {
         if let progress {
-            return progress.total == 0 ? "Recherche des fichiers…" : "Indexation… \(progress.done) / \(progress.total) fichiers"
+            return progress.total == 0 ? String(localized: "Recherche des fichiers…")
+                : String(localized: "Indexation… \(progress.done) / \(progress.total) fichiers")
         }
-        guard lib.indexedAt != nil else { return "Pas encore indexée" }
-        let files = "\(lib.fileCount) fichier\(lib.fileCount > 1 ? "s" : "")"
-        return "\(files) · \(lib.passageCount) passages" + (lib.enabled ? "" : " · en pause")
+        guard lib.indexedAt != nil else { return String(localized: "Pas encore indexée") }
+        let files = lib.fileCount > 1 ? String(localized: "\(lib.fileCount) fichiers") : String(localized: "\(lib.fileCount) fichier")
+        return String(localized: "\(files) · \(lib.passageCount) passages") + (lib.enabled ? "" : String(localized: " · en pause"))
     }
 }
 
@@ -759,12 +760,12 @@ struct DateFilter: Equatable {
 
     var label: String? {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         f.dateFormat = "MMMM yyyy"
         switch (from, to) {
-        case let (a?, b?): return "de \(f.string(from: a)) à \(f.string(from: b.addingTimeInterval(-1)))"
-        case let (a?, nil): return "depuis \(f.string(from: a))"
-        case let (nil, b?): return "avant \(f.string(from: b))"
+        case let (a?, b?): return String(localized: "de \(f.string(from: a)) à \(f.string(from: b.addingTimeInterval(-1)))")
+        case let (a?, nil): return String(localized: "depuis \(f.string(from: a))")
+        case let (nil, b?): return String(localized: "avant \(f.string(from: b))")
         default: return nil
         }
     }

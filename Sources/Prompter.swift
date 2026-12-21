@@ -14,7 +14,7 @@ final class PrompterModel: ObservableObject {
             .appendingPathComponent("Touch Present", isDirectory: true)
             .appendingPathComponent("Prompteur.md")
     }
-    static let sample = """
+    static let sample = String(localized: """
     Bonjour à toutes et à tous.
 
     Écrivez ici vos notes : elles défilent toutes seules pendant que vous parlez.
@@ -22,7 +22,7 @@ final class PrompterModel: ObservableObject {
     Espace : pause ou reprise. ↑ ↓ : plus vite, moins vite. Molette : avancer ou reculer à la main.
 
     ⌘E : modifier le texte. ✦ : l'IA prépare les questions probables du public. Échap ou ⌃⌥E : fermer.
-    """
+    """)
     /// Ligne qui sépare vos notes des questions préparées par l'IA (tout ce qui suit est remplacé à chaque préparation).
     static let questionsMarker = "──── Questions probables ────"
 
@@ -118,9 +118,9 @@ final class PrompterModel: ObservableObject {
     func prepareQuestions() {
         guard !preparing else { return }
         let notes = self.notes
-        guard notes.count >= 40 else { show("Écrivez d'abord vos notes (⌘E), puis préparez les questions.", error: true); return }
+        guard notes.count >= 40 else { show(String(localized: "Écrivez d'abord vos notes (⌘E), puis préparez les questions."), error: true); return }
         guard ClaudeConfig.visionProvider != nil else {
-            show("Ajoutez une clé API Claude ou Gemini dans Réglages › IA.", error: true)
+            show(String(localized: "Ajoutez une clé API Claude ou Gemini dans Réglages › IA."), error: true)
             return
         }
         pause()
@@ -138,11 +138,12 @@ final class PrompterModel: ObservableObject {
                 let cards = Self.cards(from: raw)
                 guard let self else { return }
                 self.preparing = false
-                guard !cards.isEmpty else { self.show("L'IA n'a pas renvoyé de questions exploitables. Réessayez.", error: true); return }
+                guard !cards.isEmpty else { self.show(String(localized: "L'IA n'a pas renvoyé de questions exploitables. Réessayez."), error: true); return }
                 self.text = notes + "\n\n" + Self.questionsMarker + "\n\n"
                     + cards.map { "Q : \($0.question)\nR : \($0.answer)" }.joined(separator: "\n\n")
-                let source = passages.isEmpty ? "" : ", avec \(passages.count) extraits de vos bibliothèques"
-                self.show("\(cards.count) questions préparées par \(OnlineAI.title ?? "l'IA")\(source). ⌘↓ pour y aller.", error: false)
+                let source = passages.isEmpty ? "" : String(localized: ", avec \(passages.count) extraits de vos bibliothèques")
+                let ai = OnlineAI.title ?? String(localized: "l'IA")
+                self.show(String(localized: "\(cards.count) questions préparées par \(ai)\(source). ⌘↓ pour y aller."), error: false)
             } catch {
                 self?.preparing = false
                 self?.show(error.localizedDescription, error: true)
@@ -168,7 +169,7 @@ final class PrompterModel: ObservableObject {
     une ligne vide entre deux questions :
     Q : la question
     R : la réponse
-    """
+    """.inAppLanguage
 
     static func prompt(notes: String, passages: [String], count: Int) -> String {
         var prompt = "Prépare les \(count) questions les plus probables, de la plus probable à la moins probable.\n\n"
@@ -454,9 +455,9 @@ struct PrompterView: View {
             Spacer()
             if model.preparing {
                 ProgressView().controlSize(.small)
-                Text("\(OnlineAI.title ?? "L'IA") prépare les questions…").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                Text("\(OnlineAI.title ?? String(localized: "L'IA")) prépare les questions…").font(.system(size: 10.5)).foregroundStyle(.secondary)
             } else {
-                control("sparkles", help: "Préparer les questions probables du public avec \(OnlineAI.title ?? "l'IA")") {
+                control("sparkles", help: "Préparer les questions probables du public avec \(OnlineAI.title ?? String(localized: "l'IA"))") {
                     model.prepareQuestions()
                 }
                 if model.hasQuestions, !model.editing {
@@ -474,7 +475,7 @@ struct PrompterView: View {
         .background(LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom))
     }
 
-    private func control(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 11.5, weight: .semibold))
                 .frame(width: 26, height: 26)

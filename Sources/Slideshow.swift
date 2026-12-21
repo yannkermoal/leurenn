@@ -115,7 +115,7 @@ final class SlideShow: ObservableObject {
     func present(_ markdown: String) {
         stop()
         guard load(markdown) else {
-            Toast.show(icon: "play.rectangle", title: "Diaporama", message: "Ce post-it est vide.", autoHide: 2.5)
+            Toast.show(icon: "play.rectangle", title: String(localized: "Diaporama"), message: String(localized: "Ce post-it est vide."), autoHide: 2.5)
             return
         }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
@@ -257,7 +257,7 @@ struct SlideShowView: View {
                         Image(nsImage: qr).interpolation(.none).resizable().frame(width: unit * 6, height: unit * 6)
                         Text("Vos questions").font(.system(size: unit * 0.75, weight: .bold, design: .rounded)).foregroundStyle(.black)
                         if !remote.questions.isEmpty {
-                            Text("\(remote.questions.count) posée\(remote.questions.count > 1 ? "s" : "")")
+                            (remote.questions.count > 1 ? Text("\(remote.questions.count) posées") : Text("\(remote.questions.count) posée"))
                                 .font(.system(size: unit * 0.55)).foregroundStyle(.black.opacity(0.6))
                         }
                     }
@@ -423,7 +423,7 @@ enum SlideAI {
     static let instructions = """
         Tu prépares des présentations claires et percutantes, en français sauf si le texte est dans une autre langue.
         Tu réponds uniquement avec du Markdown, sans phrase d'introduction ni bloc de code autour.
-        """
+        """.inAppLanguage
 
     static func request(for text: String) -> String {
         """
@@ -452,27 +452,27 @@ enum SlideAI {
 
     static func generate(from note: PostIt) {
         guard !note.isEmpty else {
-            Toast.show(icon: "sparkles", title: "Diapos par l'IA", message: "Écrivez d'abord vos idées dans le post-it.", autoHide: 3)
+            Toast.show(icon: "sparkles", title: String(localized: "Diapos par l'IA"), message: String(localized: "Écrivez d'abord vos idées dans le post-it."), autoHide: 3)
             return
         }
         guard let provider = OnlineAI.title else {
-            Toast.show(icon: "sparkles", title: "Diapos par l'IA",
-                       message: "Ajoutez une clé Claude ou Gemini dans Réglages › IA.", autoHide: 5)
+            Toast.show(icon: "sparkles", title: String(localized: "Diapos par l'IA"),
+                       message: String(localized: "Ajoutez une clé Claude ou Gemini dans Réglages › IA."), autoHide: 5)
             return
         }
-        Toast.show(icon: "sparkles", title: "Diapos par l'IA", message: "\(provider) prépare vos diapos…", autoHide: 4)
+        Toast.show(icon: "sparkles", title: String(localized: "Diapos par l'IA"), message: String(localized: "\(provider) prépare vos diapos…"), autoHide: 4)
         Task { @MainActor in
             do {
                 let answer = try await OnlineAI.complete(system: instructions, prompt: request(for: String(note.text.prefix(60_000))),
                                                          maxTokens: 4000)
                 let markdown = clean(answer)
                 let slides = SlideParser.parse(markdown)
-                guard slides.count >= 2 else { throw OnlineAI.Failure(message: "La réponse ne ressemble pas à un diaporama.") }
+                guard slides.count >= 2 else { throw OnlineAI.Failure(message: String(localized: "La réponse ne ressemble pas à un diaporama.")) }
                 PostItController.shared.addNote(text: markdown)
-                Toast.show(icon: "play.rectangle.fill", title: "Diaporama prêt", message: "\(slides.count) diapos dans un nouveau post-it.",
-                           primary: ("Présenter", { SlideShow.shared.present(markdown) }), autoHide: 10)
+                Toast.show(icon: "play.rectangle.fill", title: String(localized: "Diaporama prêt"), message: String(localized: "\(slides.count) diapos dans un nouveau post-it."),
+                           primary: (String(localized: "Présenter"), { SlideShow.shared.present(markdown) }), autoHide: 10)
             } catch {
-                Toast.show(icon: "exclamationmark.triangle", title: "Diapos par l'IA", message: error.localizedDescription, autoHide: 8)
+                Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Diapos par l'IA"), message: error.localizedDescription, autoHide: 8)
             }
         }
     }

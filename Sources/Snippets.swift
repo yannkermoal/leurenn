@@ -52,11 +52,11 @@ final class SnippetStore: ObservableObject {
         active.map { snippet in
             LauncherItem(id: "snippet:" + snippet.id.uuidString, title: snippet.keyword,
                          subtitle: snippet.text.replacingOccurrences(of: "\n", with: " ⏎ "), kind: "Texte",
-                         icon: .symbol("text.badge.plus", .orange), keywords: ["texte", "snippet", "insérer", snippet.text]) {
+                         icon: .symbol("text.badge.plus", .orange), keywords: ["texte", "snippet", "insérer", "text", "insert", snippet.text]) {
                 // Le lanceur se ferme d'abord : le texte va dans l'app d'avant.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     if !Paster.paste(Self.expand(snippet.text)) {
-                        Toast.show(icon: "doc.on.clipboard", title: "Texte copié", message: "Collez-le avec ⌘V.", autoHide: 2.5)
+                        Toast.show(icon: "doc.on.clipboard", title: String(localized: "Texte copié"), message: String(localized: "Collez-le avec ⌘V."), autoHide: 2.5)
                     }
                 }
             }

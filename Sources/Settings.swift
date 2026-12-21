@@ -93,11 +93,13 @@ final class Settings {
             "interruptionMinutes": 2,
             "distractionDelay": 10,
             "autoCheckUpdates": true,
+            "autoInstallUpdates": true,
             "launcherShortcut": "",
             "launcherFiles": true,
             "launcherCurrency": true,
             "glassIridescence": 1.0,
             "dockEnabled": true,
+            "dockAutoHide": false,
             "clipboardHistory": true,
             "clipboardDays": 30,
             "clipboardMax": 300,
@@ -255,6 +257,8 @@ final class Settings {
     var launcherFiles: Bool { get { defaults.bool(forKey: "launcherFiles") } set { set(newValue, "launcherFiles") } }
     /// Dock « Îlots » au bord droit de l'écran (⌃⌥B).
     var dockEnabled: Bool { get { defaults.bool(forKey: "dockEnabled") } set { set(newValue, "dockEnabled") } }
+    /// Dock rentré dans le bord de l'écran : seule une barre irisée reste visible, la souris le fait revenir.
+    var dockAutoHide: Bool { get { defaults.bool(forKey: "dockAutoHide") } set { set(newValue, "dockAutoHide") } }
     /// Moniteur système dans la barre des menus (CPU et mémoire, clic : détail).
     var launcherCurrency: Bool { get { defaults.bool(forKey: "launcherCurrency") } set { set(newValue, "launcherCurrency") } }
     var clipboardHistory: Bool { get { defaults.bool(forKey: "clipboardHistory") } set { set(newValue, "clipboardHistory") } }
@@ -281,6 +285,8 @@ final class Settings {
     // MARK: Mises à jour
 
     var autoCheckUpdates: Bool { get { bool("autoCheckUpdates") } set { set(newValue, "autoCheckUpdates") } }
+    /// Télécharger les mises à jour en arrière-plan et les installer à l'arrêt ou au redémarrage du Mac.
+    var autoInstallUpdates: Bool { get { bool("autoInstallUpdates") } set { set(newValue, "autoInstallUpdates") } }
     var skippedVersion: String { get { defaults.string(forKey: "skippedVersion") ?? "" } set { defaults.set(newValue, forKey: "skippedVersion") } }
     var lastUpdateCheck: Date? { get { defaults.object(forKey: "lastUpdateCheck") as? Date } set { defaults.set(newValue, forKey: "lastUpdateCheck") } }
     var lastLaunchedVersion: String? { get { defaults.string(forKey: "lastLaunchedVersion") } set { defaults.set(newValue, forKey: "lastLaunchedVersion") } }

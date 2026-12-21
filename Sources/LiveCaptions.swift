@@ -61,14 +61,14 @@ final class LiveCaptions: ObservableObject {
             }
             guard status == .authorized, await MicRecorder.permission() else {
                 self.clients.removeAll()
-                Toast.show(icon: "captions.bubble", title: "Sous-titres",
-                           message: "Autorisez le micro et la reconnaissance vocale dans Réglages Système › Confidentialité.",
+                Toast.show(icon: "captions.bubble", title: String(localized: "Sous-titres"),
+                           message: String(localized: "Autorisez le micro et la reconnaissance vocale dans Réglages Système › Confidentialité."),
                            autoHide: 6)
                 return
             }
             guard let recognizer = SFSpeechRecognizer(locale: Transcriber.locale), recognizer.isAvailable else {
-                Toast.show(icon: "captions.bubble", title: "Sous-titres",
-                           message: "La reconnaissance vocale d'Apple n'est pas disponible pour \(Transcriber.locale.identifier).",
+                Toast.show(icon: "captions.bubble", title: String(localized: "Sous-titres"),
+                           message: String(localized: "La reconnaissance vocale d'Apple n'est pas disponible pour \(Transcriber.locale.identifier)."),
                            autoHide: 6)
                 return
             }
@@ -76,7 +76,7 @@ final class LiveCaptions: ObservableObject {
             let input = self.engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0 else {
-                Toast.show(icon: "mic.slash", title: "Sous-titres", message: "Aucun micro disponible.", autoHide: 4)
+                Toast.show(icon: "mic.slash", title: String(localized: "Sous-titres"), message: String(localized: "Aucun micro disponible."), autoHide: 4)
                 return
             }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
@@ -85,7 +85,7 @@ final class LiveCaptions: ObservableObject {
             self.engine.prepare()
             do { try self.engine.start() } catch {
                 input.removeTap(onBus: 0)
-                Toast.show(icon: "mic.slash", title: "Sous-titres", message: error.localizedDescription, autoHide: 5)
+                Toast.show(icon: "mic.slash", title: String(localized: "Sous-titres"), message: error.localizedDescription, autoHide: 5)
                 return
             }
             self.isOn = true

@@ -56,8 +56,8 @@ enum SearchBench {
     static func run(_ cases: [Case], progress: @escaping (Int) -> Void = { _ in }) async -> [Score] {
         let libraries = Set(LibraryStore.shared.enabled.map(\.id))
         let bySense = EmbeddingConfig.ready && VectorStore.shared.hasVectors
-        var words = Score(name: "Mots seuls"), sense = Score(name: "Mots + sens (\(EmbeddingConfig.modelName))")
-        var reranked = Score(name: "Avec le reranker (\(RerankConfig.title))")
+        var words = Score(name: String(localized: "Mots seuls")), sense = Score(name: String(localized: "Mots + sens (\(EmbeddingConfig.modelName))"))
+        var reranked = Score(name: String(localized: "Avec le reranker (\(RerankConfig.title))"))
         for (n, c) in cases.enumerated() {
             progress(n)
             var start = Date()
@@ -86,10 +86,10 @@ enum SearchBench {
 
     static func report(_ cases: [Case], _ scores: [Score], file: String, date: Date = Date()) -> String {
         let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
-        var out = "# Mesure de la recherche\n\n\(cases.count) questions de « \(file) », le \(when).\n\n"
-        out += "Part des questions dont la bonne source arrive en 1re position, dans les 3 premières, dans les 8 envoyées à l'IA ; "
-        out += "MRR : 1 si toujours première, 0,5 si toujours deuxième.\n\n"
-        out += "| Réglage | 1re | Top 3 | Top 8 | MRR | Temps par question |\n|---|---|---|---|---|---|\n"
+        var out = "# " + String(localized: "Mesure de la recherche") + "\n\n"
+        out += String(localized: "\(cases.count) questions de « \(file) », le \(when).") + "\n\n"
+        out += String(localized: "Part des questions dont la bonne source arrive en 1re position, dans les 3 premières, dans les 8 envoyées à l'IA ; MRR : 1 si toujours première, 0,5 si toujours deuxième.") + "\n\n"
+        out += String(localized: "| Réglage | 1re | Top 3 | Top 8 | MRR | Temps par question |") + "\n|---|---|---|---|---|---|\n"
         for s in scores {
             let ms = Int((s.seconds / Double(max(1, s.ranks.count)) * 1000).rounded())
             out += "| \(s.name) | \(percent(s.share(1))) | \(percent(s.share(3))) | \(percent(s.share(8))) | "
@@ -98,7 +98,7 @@ enum SearchBench {
         if let best = scores.last {
             let missed = cases.indices.filter { (best.ranks[$0] ?? .max) > 8 }
             if !missed.isEmpty {
-                out += "\n## Bonne source hors des 8 premiers (\(best.name))\n\n"
+                out += "\n## " + String(localized: "Bonne source hors des 8 premiers (\(best.name))") + "\n\n"
                 for i in missed { out += "- \(cases[i].question) → \(cases[i].file)\(cases[i].page.map { "#\($0)" } ?? "")\n" }
             }
         }
@@ -108,20 +108,20 @@ enum SearchBench {
     /// Choisit le fichier de questions, mesure, écrit le rapport à côté et l'ouvre.
     static func choose() {
         let panel = NSOpenPanel()
-        panel.title = "Questions pour mesurer la recherche"
-        panel.message = "Un fichier texte : une question par ligne, puis « | » et le nom du fichier qui y répond (#page facultatif)."
+        panel.title = String(localized: "Questions pour mesurer la recherche")
+        panel.message = String(localized: "Un fichier texte : une question par ligne, puis « | » et le nom du fichier qui y répond (#page facultatif).")
         panel.allowedContentTypes = [.plainText, .commaSeparatedText, .tabSeparatedText]
         AppFront.activate()
         guard panel.runModal() == .OK, let url = panel.url,
               let text = try? String(contentsOf: url, encoding: .utf8) else { return }
         let cases = parse(text)
         guard !cases.isEmpty else {
-            Toast.show(icon: "exclamationmark.triangle", title: "Mesure de la recherche",
-                       message: "Aucune question lisible : écrivez « question | fichier » sur chaque ligne.", autoHide: 6)
+            Toast.show(icon: "exclamationmark.triangle", title: String(localized: "Mesure de la recherche"),
+                       message: String(localized: "Aucune question lisible : écrivez « question | fichier » sur chaque ligne."), autoHide: 6)
             return
         }
-        Toast.show(icon: "gauge.with.dots.needle.50percent", title: "Mesure de la recherche",
-                   message: "\(cases.count) questions en cours…", autoHide: 4)
+        Toast.show(icon: "gauge.with.dots.needle.50percent", title: String(localized: "Mesure de la recherche"),
+                   message: String(localized: "\(cases.count) questions en cours…"), autoHide: 4)
         Task {
             let scores = await run(cases)
             let out = url.deletingPathExtension().appendingPathExtension("mesure.md")
@@ -129,8 +129,8 @@ enum SearchBench {
             await MainActor.run {
                 let summary = scores.map { "\($0.name) : \(percent($0.share(1)))" }.joined(separator: " · ")
                 var open: (String, () -> Void)?
-                if written { open = ("Ouvrir le rapport", { NSWorkspace.shared.open(out) }) }
-                Toast.show(icon: "gauge.with.dots.needle.50percent", title: "Mesure terminée", message: summary,
+                if written { open = (String(localized: "Ouvrir le rapport"), { NSWorkspace.shared.open(out) }) }
+                Toast.show(icon: "gauge.with.dots.needle.50percent", title: String(localized: "Mesure terminée"), message: summary,
                            primary: open, autoHide: 15)
             }
         }

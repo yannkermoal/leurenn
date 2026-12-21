@@ -20,17 +20,17 @@ enum ActivityCategory: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .code: return "Code"
-        case .design: return "Design et vidéo"
-        case .documents: return "Documents"
-        case .organisation: return "Organisation"
-        case .ai: return "Assistants IA"
-        case .communication: return "Messagerie"
-        case .meetings: return "Réunions"
-        case .browsing: return "Navigation web"
-        case .entertainment: return "Divertissement"
-        case .social: return "Réseaux sociaux"
-        case .other: return "Autre"
+        case .code: return String(localized: "Code")
+        case .design: return String(localized: "Design et vidéo")
+        case .documents: return String(localized: "Documents")
+        case .organisation: return String(localized: "Organisation")
+        case .ai: return String(localized: "Assistants IA")
+        case .communication: return String(localized: "Messagerie")
+        case .meetings: return String(localized: "Réunions")
+        case .browsing: return String(localized: "Navigation web")
+        case .entertainment: return String(localized: "Divertissement")
+        case .social: return String(localized: "Réseaux sociaux")
+        case .other: return String(localized: "Autre")
         }
     }
 
@@ -617,56 +617,56 @@ enum ActivityReport {
         var title = log.day
         if let date = ActivityStore.dayFormatter.date(from: log.day) {
             let d = DateFormatter()
-            d.locale = Locale(identifier: "fr_FR")
-            d.dateFormat = "EEEE d MMMM yyyy"
+            d.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
+            d.dateFormat = AppLanguage.isEnglish ? "EEEE, MMMM d, yyyy" : "EEEE d MMMM yyyy"
             title = d.string(from: date)
         }
         var lines = [
-            "# Journée du \(title)", "",
-            "- **Score de concentration** : \(stats.score)/100",
-            "- **Temps actif** : \(f(stats.activeTime))",
-            "- **Concentration** : \(f(stats.focusTime)) en \(stats.blocks.count) bloc(s)",
-            "- **Distractions** : \(f(stats.distractionTime))",
-            "- **Changements de contexte** : \(stats.switches) (\(stats.switchesPerHour) par heure)",
+            String(localized: "# Journée du \(title)"), "",
+            String(localized: "- **Score de concentration** : \(stats.score)/100"),
+            String(localized: "- **Temps actif** : \(f(stats.activeTime))"),
+            String(localized: "- **Concentration** : \(f(stats.focusTime)) en \(stats.blocks.count) bloc(s)"),
+            String(localized: "- **Distractions** : \(f(stats.distractionTime))"),
+            String(localized: "- **Changements de contexte** : \(stats.switches) (\(stats.switchesPerHour) par heure)"),
         ]
         if let first = stats.first, let last = stats.last {
-            lines.append("- **Journée** : de \(h.string(from: first)) à \(h.string(from: last))")
+            lines.append(String(localized: "- **Journée** : de \(h.string(from: first)) à \(h.string(from: last))"))
         }
-        lines += ["", "## Catégories", "", "| Catégorie | Temps |", "|---|---|"]
+        lines += ["", String(localized: "## Catégories"), "", String(localized: "| Catégorie | Temps |"), "|---|---|"]
         lines += stats.byCategory.map { "| \($0.category.title) | \(f($0.time)) |" }
-        lines += ["", "## Apps et sites", "", "| App ou site | Catégorie | Temps |", "|---|---|---|"]
+        lines += ["", String(localized: "## Apps et sites"), "", String(localized: "| App ou site | Catégorie | Temps |"), "|---|---|---|"]
         lines += stats.byItem.prefix(20).map { "| \($0.key.title) | \($0.category.title) | \(f($0.time)) |" }
         let projects = DayStats.byProject(log.segments).filter { $0.time >= 60 }
         if projects.contains(where: { $0.project != nil }) {
-            lines += ["", "## Projets", "", "| Projet | Client | Temps | Montant |", "|---|---|---|---|"]
+            lines += ["", String(localized: "## Projets"), "", String(localized: "| Projet | Client | Temps | Montant |"), "|---|---|---|---|"]
             lines += projects.map { entry in
                 let line = BillingLine(project: entry.project, time: entry.time)
-                return "| \(entry.project?.name ?? "Sans projet") | \(entry.project?.client ?? "") | \(f(entry.time)) | "
+                return "| \(entry.project?.name ?? String(localized: "Sans projet")) | \(entry.project?.client ?? "") | \(f(entry.time)) | "
                     + (line.amount > 0 ? Billing.money(line.amount) : "—") + " |"
             }
         }
         if !stats.blocks.isEmpty {
-            lines += ["", "## Blocs de concentration", ""]
+            lines += ["", String(localized: "## Blocs de concentration"), ""]
             lines += stats.blocks.map { "- \(h.string(from: $0.start)) → \(h.string(from: $0.end)) · \(f($0.workTime))" }
         }
         if !log.sessions.isEmpty {
-            lines += ["", "## Sessions de concentration", ""]
+            lines += ["", String(localized: "## Sessions de concentration"), ""]
             lines += log.sessions.map {
                 "- [\($0.completed ? "x" : " ")] \(h.string(from: $0.start)) → \(h.string(from: $0.end)) · "
-                    + "\($0.plannedMinutes) min prévues"
-                    + ($0.distractions > 0 ? " · \($0.distractions) distraction(s) évitée(s)" : "")
+                    + String(localized: "\($0.plannedMinutes) min prévues")
+                    + ($0.distractions > 0 ? String(localized: " · \($0.distractions) distraction(s) évitée(s)") : "")
             }
         }
         let entries = DayStats.entries(log.segments, minimum: 120)
         if !entries.isEmpty {
-            lines += ["", "## Chronologie détaillée", "", "| Heure | Durée | App ou site | Détail | Projet |", "|---|---|---|---|---|"]
+            lines += ["", String(localized: "## Chronologie détaillée"), "", String(localized: "| Heure | Durée | App ou site | Détail | Projet |"), "|---|---|---|---|---|"]
             lines += entries.map { e in
                 let detail = (e.domain.map { $0 + " · " } ?? "") + (e.titles.first ?? "")
                 return "| \(h.string(from: e.start))–\(h.string(from: e.end)) | \(f(e.duration)) | \(e.key.title) | "
                     + detail.replacingOccurrences(of: "|", with: "/") + " | \(e.project?.name ?? "") |"
             }
         }
-        lines += ["", "_Généré par Touch Present._", ""]
+        lines += ["", String(localized: "_Généré par Touch Present._"), ""]
         return lines.joined(separator: "\n")
     }
 }

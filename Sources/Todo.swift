@@ -128,7 +128,7 @@ struct TodoView: View {
             HStack(spacing: 8) {
                 Image(systemName: "checklist").foregroundStyle(todoAccent)
                 Text("Tâches").font(.system(size: 15, weight: .semibold))
-                Text(store.remaining == 0 ? "tout est fait" : "\(store.remaining) à faire")
+                (store.remaining == 0 ? Text("tout est fait") : Text("\(store.remaining) à faire"))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 if store.items.contains(where: \.done) {

@@ -462,7 +462,7 @@ final class CanvasView: NSView {
         field.drawsBackground = true
         field.backgroundColor = NSColor.black.withAlphaComponent(0.35)
         field.focusRingType = .none
-        field.placeholderAttributedString = NSAttributedString(string: "Tapez votre texte…", attributes: [
+        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Tapez votre texte…"), attributes: [
             .font: textFont, .foregroundColor: NSColor.white.withAlphaComponent(0.45),
         ])
         field.cell?.wraps = false

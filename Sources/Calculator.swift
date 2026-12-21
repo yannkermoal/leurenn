@@ -192,10 +192,11 @@ enum Calculator {
 
     static func format(_ n: Double, maxDigits: Int = 10, minDigits: Int = 0) -> String {
         if n != 0, abs(n) >= 1e15 || abs(n) < 1e-9 {
-            return String(format: "%.6g", n).replacingOccurrences(of: ".", with: ",")
+            let text = String(format: "%.6g", n)
+            return AppLanguage.isEnglish ? text : text.replacingOccurrences(of: ".", with: ",")
         }
         let f = NumberFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
         f.numberStyle = .decimal
         f.maximumFractionDigits = maxDigits
         f.minimumFractionDigits = minDigits
@@ -326,7 +327,9 @@ enum Conversion {
         }
         guard dimension == to.dimension else { return nil }
         let value = to.dimension == "température" ? fromKelvin(total, to.symbol) : total / to.factor
-        let display = ["mo": "Mo", "go": "Go", "to": "To", "o": "octets", "mio": "Mio", "gio": "Gio", "l": "L"][to.symbol] ?? to.symbol
+        let display = ["mo": String(localized: "Mo"), "go": String(localized: "Go"), "to": String(localized: "To"),
+                       "o": String(localized: "octets"), "mio": String(localized: "Mio"), "gio": String(localized: "Gio"),
+                       "l": "L"][to.symbol] ?? to.symbol
         var shown = "\(Calculator.format(value, maxDigits: 4)) \(display)"
         // « 200 min » → aussi « 3 h 20 min » pour les durées.
         var detail = ""
@@ -334,7 +337,7 @@ enum Conversion {
             detail = DurationText.format(seconds: total)
         }
         if to.dimension == "température" { shown = shown.replacingOccurrences(of: "°c", with: "°C").replacingOccurrences(of: "°f", with: "°F") }
-        return Calculator.Result(input: parts.joined(separator: " ") + " en " + to.symbol, value: shown,
+        return Calculator.Result(input: String(localized: "\(parts.joined(separator: " ")) en \(to.symbol)"), value: shown,
                                  copy: Calculator.plain(value, maxDigits: 4), detail: detail)
     }
 
@@ -363,16 +366,16 @@ enum Conversion {
         let digits = String(left[numberRange]).filter { !$0.isWhitespace && $0 != "\u{202F}" && $0 != "\u{00A0}" }
             .replacingOccurrences(of: ",", with: ".")
         guard let amount = Double(digits) else { return nil }
-        let input = "\(Calculator.format(amount, maxDigits: 2)) \(from) en \(to)"
+        let input = String(localized: "\(Calculator.format(amount, maxDigits: 2) + " " + from) en \(to)")
         guard let rates = Rates.current else {
             Rates.load()
-            return Calculator.Result(input: input, value: "…", copy: "", detail: "Chargement des taux de change de la BCE")
+            return Calculator.Result(input: input, value: "…", copy: "", detail: String(localized: "Chargement des taux de change de la BCE"))
         }
         guard let a = from == "EUR" ? 1 : rates.values[from], let b = to == "EUR" ? 1 : rates.values[to] else { return nil }
         let value = amount / a * b
         return Calculator.Result(input: input, value: "\(Calculator.format(value, maxDigits: 2, minDigits: 2)) \(to)",
                                  copy: Calculator.plain(value, maxDigits: 2, minDigits: 2),
-                                 detail: "Taux de la Banque centrale européenne du \(rates.dateText)")
+                                 detail: String(localized: "Taux de la Banque centrale européenne du \(rates.dateText)"))
     }
 }
 
@@ -436,7 +439,7 @@ enum DurationText {
         let h = s / 3600; s %= 3600
         let m = s / 60; s %= 60
         var parts: [String] = []
-        if d > 0 { parts.append("\(d) j") }
+        if d > 0 { parts.append(String(localized: "\(d) j")) }
         if h > 0 { parts.append("\(h) h") }
         if m > 0 { parts.append("\(m) min") }
         if s > 0, d == 0 { parts.append("\(s) s") }
@@ -469,7 +472,7 @@ enum DateMath {
 
         if ["semaine", "numéro de semaine", "n° de semaine", "quelle semaine"].contains(s) {
             let week = calendar.component(.weekOfYear, from: now)
-            return Calculator.Result(input: "Semaine en cours", value: "Semaine \(week)", copy: "\(week)",
+            return Calculator.Result(input: String(localized: "Semaine en cours"), value: String(localized: "Semaine \(week)"), copy: "\(week)",
                                      detail: long(today))
         }
         // « dans 10 jours », « il y a 3 semaines »
@@ -481,7 +484,9 @@ enum DateMath {
         if let m = match(s, #"^(?:(?:nombre de )?jours?\s+)?(?:jusqu'?(?:à|au|a)|avant(?: le)?)\s+(.+)$"#),
            let date = parseDate(m[1], today: today) {
             let days = calendar.dateComponents([.day], from: today, to: date).day ?? 0
-            return Calculator.Result(input: "Jours jusqu'au \(long(date))", value: "\(days) jour\(abs(days) > 1 ? "s" : "")",
+            let count = days == 0 ? String(localized: "0 jour")
+                : abs(days) > 1 ? String(localized: "\(days) jours") : String(localized: "\(days) jour")
+            return Calculator.Result(input: String(localized: "Jours jusqu'au \(long(date))"), value: count,
                                      copy: "\(days)", detail: long(date))
         }
         // « 22 mars + 45 jours », « aujourd'hui - 2 semaines », « + 3 mois »
@@ -505,11 +510,11 @@ enum DateMath {
         let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
         let detail: String
         switch days {
-        case 0: detail = "Aujourd'hui"
-        case 1: detail = "Demain"
-        case -1: detail = "Hier"
-        case let d where d > 0: detail = "Dans \(d) jours · semaine \(calendar.component(.weekOfYear, from: date))"
-        default: detail = "Il y a \(-days) jours"
+        case 0: detail = String(localized: "Aujourd'hui")
+        case 1: detail = String(localized: "Demain")
+        case -1: detail = String(localized: "Hier")
+        case let d where d > 0: detail = String(localized: "Dans \(d) jours · semaine \(calendar.component(.weekOfYear, from: date))")
+        default: detail = String(localized: "Il y a \(-days) jours")
         }
         let short = DateFormatter()
         short.dateFormat = "dd/MM/yyyy"
@@ -518,6 +523,11 @@ enum DateMath {
 
     private static func long(_ date: Date) -> String {
         let f = DateFormatter()
+        if AppLanguage.isEnglish {
+            f.locale = Locale(identifier: "en_US")
+            f.setLocalizedDateFormatFromTemplate("EEEEdMMMMyyyy")
+            return f.string(from: date)
+        }
         f.locale = Locale(identifier: "fr_FR")
         f.dateFormat = "EEEE d MMMM yyyy"
         return f.string(from: date)

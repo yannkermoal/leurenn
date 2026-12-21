@@ -10,9 +10,9 @@ enum ClaudeConfig {
     struct Model { let id: String; let name: String; let note: String }
 
     static let models = [
-        Model(id: "claude-sonnet-5-5", name: "Sonnet 5.5", note: "environ 1 centime par réponse"),
-        Model(id: "claude-haiku-5-5", name: "Haiku 5.5", note: "le plus rapide, moins d'un dixième de centime"),
-        Model(id: "claude-opus-5-5", name: "Opus 5.5", note: "le plus fin, environ 2 centimes"),
+        Model(id: "claude-sonnet-5-5", name: "Sonnet 5.5", note: String(localized: "environ 1 centime par réponse")),
+        Model(id: "claude-haiku-5-5", name: "Haiku 5.5", note: String(localized: "le plus rapide, moins d'un dixième de centime")),
+        Model(id: "claude-opus-5-5", name: "Opus 5.5", note: String(localized: "le plus fin, environ 2 centimes")),
     ]
     static let defaultModel = "claude-sonnet-5-5"
     /// Passages envoyés avec la question.
@@ -27,7 +27,7 @@ enum ClaudeConfig {
         switch provider {
         case .claude: return "Claude"
         case .gemini: return "Gemini"
-        case .local: return "Modèle local"
+        case .local: return String(localized: "Modèle local")
         }
     }
 
@@ -63,14 +63,14 @@ enum ClaudeConfig {
                 let names = try await LocalServer.models()
                 let model = LocalServer.chatModel
                 return names.contains(model)
-                    ? (true, "Le serveur local répond et propose \(model).")
-                    : (false, "Le serveur répond, mais \(model) n'y est pas installé (ollama pull \(model)).")
+                    ? (true, String(localized: "Le serveur local répond et propose \(model)."))
+                    : (false, String(localized: "Le serveur répond, mais \(model) n'y est pas installé (ollama pull \(model))."))
             } catch {
                 return (false, error.localizedDescription)
             }
         }
         if provider == .gemini {
-            guard let key = KeyVault.read(.google) else { return (false, "Aucune clé Google AI Studio : ajoutez-la ci-dessous.") }
+            guard let key = KeyVault.read(.google) else { return (false, String(localized: "Aucune clé Google AI Studio : ajoutez-la ci-dessous.")) }
             // La fiche du modèle : valide la clé sans rien générer ni consommer de quota de génération.
             var request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(geminiModel)")!)
             request.timeoutInterval = 15
@@ -81,12 +81,12 @@ enum ClaudeConfig {
                 guard status == 200 else {
                     return (false, GeminiClient.Failure.http(status, ClaudeAnswer.geminiDetail(String(decoding: data, as: UTF8.self))).localizedDescription)
                 }
-                return (true, "Clé acceptée : \(geminiModel) est disponible. Le test n'a rien coûté.")
+                return (true, String(localized: "Clé acceptée : \(geminiModel) est disponible. Le test n'a rien coûté."))
             } catch {
-                return (false, "Google AI Studio est injoignable (\(error.localizedDescription)).")
+                return (false, String(localized: "Google AI Studio est injoignable (\(error.localizedDescription))."))
             }
         }
-        guard let key = KeyVault.read(.claude) else { return (false, "Aucune clé API Claude : ajoutez-la ci-dessous.") }
+        guard let key = KeyVault.read(.claude) else { return (false, String(localized: "Aucune clé API Claude : ajoutez-la ci-dessous.")) }
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models?limit=100")!)
         request.timeoutInterval = 15
         request.setValue(key, forHTTPHeaderField: "x-api-key")
@@ -100,10 +100,10 @@ enum ClaudeConfig {
             let ids = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? [])
                 .compactMap { $0["id"] as? String }
             return ids.contains(model)
-                ? (true, "Clé acceptée : \(name(model)) est disponible. Le test n'a rien coûté.")
-                : (true, "Clé acceptée. Le test n'a rien coûté.")
+                ? (true, String(localized: "Clé acceptée : \(name(model)) est disponible. Le test n'a rien coûté."))
+                : (true, String(localized: "Clé acceptée. Le test n'a rien coûté."))
         } catch {
-            return (false, "L'API d'Anthropic est injoignable (\(error.localizedDescription)).")
+            return (false, String(localized: "L'API d'Anthropic est injoignable (\(error.localizedDescription))."))
         }
     }
 
@@ -162,7 +162,7 @@ final class ClaudeAnswer: ObservableObject {
         begin(question, passages: passages)
         if gemini {
             guard let key = KeyVault.read(.google) else {
-                state = .failed("Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA.")
+                state = .failed(String(localized: "Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA."))
                 return
             }
             let request = Self.geminiAnswerRequest(question: question, passages: passages, key: key)
@@ -179,7 +179,7 @@ final class ClaudeAnswer: ObservableObject {
             return
         }
         guard let key = KeyVault.read(.claude) else {
-            state = .failed("Aucune clé API : ajoutez-la dans Réglages › IA.")
+            state = .failed(String(localized: "Aucune clé API : ajoutez-la dans Réglages › IA."))
             return
         }
         let request = Self.request(question: question, passages: passages, key: key)
@@ -191,7 +191,7 @@ final class ClaudeAnswer: ObservableObject {
         begin(question, passages: passages)
         self.mode = mode
         modelName += " · \(mode.title)"
-        stage = "Préparation des \(passages.count) passages…"
+        stage = String(localized: "Préparation des \(passages.count) passages…")
         let model = modelName
         task = Task { [weak self] in
             do {
@@ -199,10 +199,10 @@ final class ClaudeAnswer: ObservableObject {
                     await MainActor.run { self?.stage = text }
                 }
                 var url: URL?
-                var noteText = "Étapes : " + result.steps.joined(separator: ", ") + "."
+                var noteText = String(localized: "Étapes : \(result.steps.joined(separator: ", ")).")
                 if DeepConfig.writesReport(mode) {
                     do { url = try DeepAnswer.writeReport(result, question: question, passages: passages, model: model) }
-                    catch { noteText += " Rapport non écrit (\(error.localizedDescription))." }
+                    catch { noteText += " " + String(localized: "Rapport non écrit (\(error.localizedDescription)).") }
                 }
                 await MainActor.run {
                     guard let self, !Task.isCancelled else { return }
@@ -231,22 +231,22 @@ final class ClaudeAnswer: ObservableObject {
         local = false
         gemini = false
         guard let provider = ClaudeConfig.visionProvider else {
-            state = .failed("Aucune clé API pour la capture : ajoutez-la dans Réglages › IA › Capture d'écran.")
+            state = .failed(String(localized: "Aucune clé API pour la capture : ajoutez-la dans Réglages › IA › Capture d'écran."))
             return
         }
-        guard let encoded = Self.encode(image) else { state = .failed("La capture n'a pas pu être préparée."); return }
+        guard let encoded = Self.encode(image) else { state = .failed(String(localized: "La capture n'a pas pu être préparée.")); return }
         let request: URLRequest
         switch provider {
         case .claude:
             providerTitle = "Claude"
             modelName = ClaudeConfig.name(ClaudeConfig.model)
-            guard let key = KeyVault.read(.claude) else { state = .failed("Clé Claude illisible dans le trousseau."); return }
+            guard let key = KeyVault.read(.claude) else { state = .failed(String(localized: "Clé Claude illisible dans le trousseau.")); return }
             request = Self.visionRequest(question: question, image: encoded, key: key)
         case .gemini:
             gemini = true
             providerTitle = "Gemini"
             modelName = ClaudeConfig.geminiModel
-            guard let key = KeyVault.read(.google) else { state = .failed("Clé Google AI Studio illisible dans le trousseau."); return }
+            guard let key = KeyVault.read(.google) else { state = .failed(String(localized: "Clé Google AI Studio illisible dans le trousseau.")); return }
             request = Self.geminiVisionRequest(question: question, image: encoded, key: key)
         }
         task = Task { [weak self] in await self?.stream(request) }
@@ -282,7 +282,7 @@ final class ClaudeAnswer: ObservableObject {
     l'essentiel en quelques phrases, puis, si cela aide, un court exemple de code dans un bloc ```. Pas de titres. \
     Si on te demande le texte de la capture, retranscris-le fidèlement. Si un détail est illisible, dis-le \
     plutôt que de l'inventer.
-    """
+    """.inAppLanguage
 
     static func visionRequest(question: String, image: (data: String, mediaType: String), key: String) -> URLRequest {
         let body: [String: Any] = [
@@ -367,7 +367,7 @@ final class ClaudeAnswer: ObservableObject {
     Si deux passages se contredisent, signale-le et indique d'où vient chaque version. \
     Les premiers passages sont les plus pertinents ; certains sont précédés ou suivis d'un extrait de leurs voisins, \
     marqué par « … », pour le contexte.
-    """
+    """.inAppLanguage
 
     /// Les trois meilleurs passages, reclassés ou non, partent avec leurs voisins.
     static let passagesWithNeighbors = 3
@@ -483,8 +483,8 @@ final class ClaudeAnswer: ObservableObject {
                 return
             }
             let message = (error as? URLError)?.code == .notConnectedToInternet
-                ? "Pas de connexion à Internet. La recherche par mots reste disponible."
-                : "La réponse n'a pas pu arriver (\(error.localizedDescription))."
+                ? String(localized: "Pas de connexion à Internet. La recherche par mots reste disponible.")
+                : String(localized: "La réponse n'a pas pu arriver (\(error.localizedDescription)).")
             await MainActor.run { self.fail(message) }
         }
     }
@@ -509,7 +509,8 @@ final class ClaudeAnswer: ObservableObject {
               let event = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(5).trimmingCharacters(in: .whitespaces).utf8))
                 as? [String: Any] else { return }
         if let error = event["error"] as? [String: Any] {
-            fail("Gemini : \(error["message"] as? String ?? "erreur").")
+            let detail = error["message"] as? String ?? String(localized: "erreur")
+            fail(String(localized: "Gemini : \(detail)."))
             return
         }
         guard let candidate = (event["candidates"] as? [[String: Any]])?.first else { return }
@@ -524,8 +525,8 @@ final class ClaudeAnswer: ObservableObject {
             state = .streaming
         }
         switch candidate["finishReason"] as? String {
-        case "MAX_TOKENS": note = "Réponse coupée : elle dépassait la longueur prévue."
-        case "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST": note = "Gemini a refusé de répondre sur cette capture."
+        case "MAX_TOKENS": note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.")
+        case "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST": note = String(localized: "Gemini a refusé de répondre sur cette capture.")
         default: break
         }
     }
@@ -542,7 +543,8 @@ final class ClaudeAnswer: ObservableObject {
         if payload == "[DONE]" { state = .done; return }
         guard let event = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { return }
         if let error = event["error"] as? [String: Any] {
-            fail("Serveur local : \(error["message"] as? String ?? "erreur").")
+            let detail = error["message"] as? String ?? String(localized: "erreur")
+            fail(String(localized: "Serveur local : \(detail)."))
             return
         }
         guard let choice = (event["choices"] as? [[String: Any]])?.first else { return }
@@ -551,7 +553,7 @@ final class ClaudeAnswer: ObservableObject {
             segments = Self.segments(fromNumbered: raw, count: passages.count)
             if !segments.isEmpty { state = .streaming }
         }
-        if choice["finish_reason"] as? String == "length" { note = "Réponse coupée : elle dépassait la longueur prévue." }
+        if choice["finish_reason"] as? String == "length" { note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.") }
     }
 
     /// Texte où les sources sont notées [2] ou [1, 3] → morceaux de texte et leurs sources.
@@ -596,7 +598,7 @@ final class ClaudeAnswer: ObservableObject {
             case "fallback":
                 if let to = (block["to"] as? [String: Any])?["model"] as? String {
                     modelName = ClaudeConfig.name(to)
-                    note = "Réponse reprise par \(ClaudeConfig.name(to))."
+                    note = String(localized: "Réponse reprise par \(ClaudeConfig.name(to)).")
                 }
             default:
                 break
@@ -621,9 +623,9 @@ final class ClaudeAnswer: ObservableObject {
             case "refusal":
                 let details = delta?["stop_details"] as? [String: Any]
                 let why = details?["explanation"] as? String
-                fail("Claude n'a pas répondu à cette question." + (why.map { " \($0)" } ?? ""))
+                fail(String(localized: "Claude n'a pas répondu à cette question.") + (why.map { " \($0)" } ?? ""))
             case "max_tokens":
-                note = "Réponse coupée : elle dépassait la longueur prévue."
+                note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.")
             default:
                 break
             }
@@ -631,7 +633,7 @@ final class ClaudeAnswer: ObservableObject {
             if state == .waiting || state == .streaming { state = .done }
         case "error":
             let message = (event["error"] as? [String: Any])?["message"] as? String
-            fail(message.map { "Claude a renvoyé une erreur : \($0)" } ?? "Claude a renvoyé une erreur.")
+            fail(message.map { String(localized: "Claude a renvoyé une erreur : \($0)") } ?? String(localized: "Claude a renvoyé une erreur."))
         default:
             break
         }
@@ -641,14 +643,14 @@ final class ClaudeAnswer: ObservableObject {
         let detail = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
             .flatMap { $0["error"] as? [String: Any] }?["message"] as? String ?? ""
         if detail.lowercased().contains("credit balance") {
-            return "Plus de crédit API sur ce compte : ajoutez-en dans la Console Claude."
+            return String(localized: "Plus de crédit API sur ce compte : ajoutez-en dans la Console Claude.")
         }
         switch status {
-        case 401: return "Clé API refusée : vérifiez-la dans Réglages › IA."
-        case 403: return "Cette clé n'a pas accès à ce modèle. Choisissez-en un autre dans les réglages."
-        case 429: return "Trop de demandes d'un coup : réessayez dans un instant."
-        case 500, 502, 503, 529: return "Claude est surchargé pour le moment : réessayez dans un instant."
-        default: return detail.isEmpty ? "Erreur \(status) de l'API Claude." : "Erreur de l'API Claude : \(detail)"
+        case 401: return String(localized: "Clé API refusée : vérifiez-la dans Réglages › IA.")
+        case 403: return String(localized: "Cette clé n'a pas accès à ce modèle. Choisissez-en un autre dans les réglages.")
+        case 429: return String(localized: "Trop de demandes d'un coup : réessayez dans un instant.")
+        case 500, 502, 503, 529: return String(localized: "Claude est surchargé pour le moment : réessayez dans un instant.")
+        default: return detail.isEmpty ? String(localized: "Erreur \(status) de l'API Claude.") : String(localized: "Erreur de l'API Claude : \(detail)")
         }
     }
 }
@@ -677,8 +679,8 @@ struct ClaudeAnswerView: View {
                 case .waiting:
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text(answer.image != nil ? "\(answer.providerTitle) regarde la capture…"
-                             : answer.stage ?? "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…")
+                        Text(answer.image != nil ? String(localized: "\(answer.providerTitle) regarde la capture…")
+                             : answer.stage ?? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…"))
                             .font(.system(size: 12.5)).foregroundStyle(.secondary)
                     }
                 default:
@@ -764,7 +766,8 @@ struct ClaudeAnswerView: View {
             }
             let others = answer.passages.count - answer.cited.count
             if others > 0, answer.state == .done {
-                Text("\(others) autre\(others > 1 ? "s" : "") passage\(others > 1 ? "s" : "") lu\(others > 1 ? "s" : "") sans être cité\(others > 1 ? "s" : "").")
+                Text(others > 1 ? String(localized: "\(others) autres passages lus sans être cités.")
+                     : String(localized: "\(others) autre passage lu sans être cité."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 8)
             }
         }
@@ -860,14 +863,14 @@ enum OnlineAI {
     static func complete(system: String, prompt: String, maxTokens: Int = 4000,
                          using chosen: ClaudeConfig.VisionProvider? = nil) async throws -> String {
         guard let provider = chosen ?? ClaudeConfig.visionProvider else {
-            throw Failure(message: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA.")
+            throw Failure(message: String(localized: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA."))
         }
         let request = provider == .claude ? try claudeRequest(system: system, prompt: prompt, maxTokens: maxTokens)
             : try geminiRequest(system: system, prompt: prompt, maxTokens: maxTokens)
         let data: Data, response: URLResponse
         do { (data, response) = try await URLSession.shared.data(for: request) } catch {
             throw Failure(message: (error as? URLError)?.code == .notConnectedToInternet
-                          ? "Pas de connexion à Internet." : "L'IA n'a pas répondu (\(error.localizedDescription)).")
+                          ? String(localized: "Pas de connexion à Internet.") : String(localized: "L'IA n'a pas répondu (\(error.localizedDescription))."))
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let body = String(decoding: data, as: UTF8.self)
@@ -878,7 +881,7 @@ enum OnlineAI {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let text: String
         if provider == .claude {
-            if json["stop_reason"] as? String == "refusal" { throw Failure(message: "Claude a refusé de répondre à cette demande.") }
+            if json["stop_reason"] as? String == "refusal" { throw Failure(message: String(localized: "Claude a refusé de répondre à cette demande.")) }
             text = (json["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "text" }
                 .compactMap { $0["text"] as? String }.joined()
         } else {
@@ -887,12 +890,12 @@ enum OnlineAI {
             text = parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw Failure(message: "L'IA a renvoyé une réponse vide.") }
+        guard !trimmed.isEmpty else { throw Failure(message: String(localized: "L'IA a renvoyé une réponse vide.")) }
         return trimmed
     }
 
     private static func claudeRequest(system: String, prompt: String, maxTokens: Int) throws -> URLRequest {
-        guard let key = KeyVault.read(.claude) else { throw Failure(message: "Clé Claude illisible dans le trousseau.") }
+        guard let key = KeyVault.read(.claude) else { throw Failure(message: String(localized: "Clé Claude illisible dans le trousseau.")) }
         let body: [String: Any] = [
             "model": ClaudeConfig.model,
             "max_tokens": maxTokens,
@@ -913,7 +916,7 @@ enum OnlineAI {
     }
 
     private static func geminiRequest(system: String, prompt: String, maxTokens: Int) throws -> URLRequest {
-        guard let key = KeyVault.read(.google) else { throw Failure(message: "Clé Google AI Studio illisible dans le trousseau.") }
+        guard let key = KeyVault.read(.google) else { throw Failure(message: String(localized: "Clé Google AI Studio illisible dans le trousseau.")) }
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": system]]],
             "contents": [["role": "user", "parts": [["text": prompt]]]],

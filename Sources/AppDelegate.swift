@@ -107,6 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ActivityTracker.shared.save()
         ActivityTracker.shared.writeSummary()
         GGUFEngine.shared.shutdown()
+        // Mise à jour téléchargée : elle remplace l'app pendant l'arrêt, la nouvelle version démarre au prochain lancement.
+        Updater.shared.applyStaged(relaunch: false)
     }
 
     // MARK: Panneau en verre
@@ -163,8 +165,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         settings.didOnboard = true
         activate()
         let alert = NSAlert()
-        alert.messageText = "Bienvenue dans Touch Present"
-        alert.informativeText = """
+        alert.messageText = String(localized: "Bienvenue dans Touch Present")
+        alert.informativeText = String(localized: """
         Cliquez sur l'icône en haut à droite de l'écran pour ouvrir le panneau de contrôle.
 
         Raccourcis à retenir :
@@ -174,9 +176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         Pour afficher les touches, macOS va vous demander l'autorisation « Surveillance de l'entrée ». \
         Activez Touch Present dans Réglages Système, l'affichage démarrera tout seul.
-        """
-        alert.addButton(withTitle: "Autoriser l'affichage des touches")
-        alert.addButton(withTitle: "Plus tard")
+        """)
+        alert.addButton(withTitle: String(localized: "Autoriser l'affichage des touches"))
+        alert.addButton(withTitle: String(localized: "Plus tard"))
         if alert.runModal() == .alertFirstButtonReturn {
             requestKeyPermission()
         }
@@ -238,15 +240,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func installEditMenu() {
         let main = NSMenu()
         let editItem = NSMenuItem()
-        let edit = NSMenu(title: "Édition")
-        edit.addItem(withTitle: "Annuler", action: Selector(("undo:")), keyEquivalent: "z")
-        let redo = edit.addItem(withTitle: "Rétablir", action: Selector(("redo:")), keyEquivalent: "z")
+        let edit = NSMenu(title: String(localized: "Édition"))
+        edit.addItem(withTitle: String(localized: "Annuler la frappe", defaultValue: "Annuler"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: String(localized: "Rétablir"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Couper", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copier", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Coller", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Tout sélectionner", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: String(localized: "Couper"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: String(localized: "Copier"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: String(localized: "Coller"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: String(localized: "Tout sélectionner"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main

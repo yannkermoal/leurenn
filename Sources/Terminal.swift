@@ -140,9 +140,7 @@ final class ShellSession: ObservableObject {
                 guard let self, let entry else { return }
                 if !rest.isEmpty, let text = String(data: rest, encoding: .utf8) { self.append(text, to: entry) }
                 if entry.output.contains("Operation not permitted") {
-                    self.append("\n→ macOS bloque cet accès pour Touch Present. Pour que ce terminal ait les mêmes accès que "
-                                + "l'app Terminal : Réglages Système › Confidentialité et sécurité › Accès complet au disque › "
-                                + "activer Touch Present (commande « Accès complet au disque » du lanceur).\n", to: entry)
+                    self.append("\n→ " + String(localized: "macOS bloque cet accès pour Touch Present. Pour que ce terminal ait les mêmes accès que l'app Terminal : Réglages Système › Confidentialité et sécurité › Accès complet au disque › activer Touch Present (commande « Accès complet au disque » du lanceur).") + "\n", to: entry)
                 }
                 entry.exitCode = proc.terminationStatus
                 entry.ended = Date()
@@ -160,7 +158,7 @@ final class ShellSession: ObservableObject {
             self.process = process
             running = entry
         } catch {
-            entry.output = "Impossible de lancer zsh : \(error.localizedDescription)"
+            entry.output = String(localized: "Impossible de lancer zsh : \(error.localizedDescription)")
             entry.exitCode = -1
             entry.ended = Date()
         }
@@ -210,7 +208,7 @@ final class ShellSession: ObservableObject {
     private func append(_ raw: String, to entry: Entry) {
         var text = entry.output + Self.clean(raw)
         if text.count > Self.maxOutput {
-            text = "… (début coupé)\n" + String(text.suffix(Self.maxOutput))
+            text = String(localized: "… (début coupé)") + "\n" + String(text.suffix(Self.maxOutput))
         }
         entry.output = text
     }
@@ -288,12 +286,12 @@ struct TerminalBrowser: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                hint("↩", "Exécuter la commande")
-                hint("↑ ↓", "Commandes précédentes")
-                hint("⌘↩", "Ouvrir dans l'app Terminal")
-                hint("⌃C", "Arrêter la commande en cours")
-                hint("⌘K", "Effacer")
-                hint("⌫", "Revenir au lanceur (ligne vide)")
+                hint("↩", String(localized: "Exécuter la commande"))
+                hint("↑ ↓", String(localized: "Commandes précédentes"))
+                hint("⌘↩", String(localized: "Ouvrir dans l'app Terminal"))
+                hint("⌃C", String(localized: "Arrêter la commande en cours"))
+                hint("⌘K", String(localized: "Effacer"))
+                hint("⌫", String(localized: "Revenir au lanceur (ligne vide)"))
             }
             Text("vim, top, ssh, sudo… ont besoin d'un vrai terminal : ils s'ouvrent dans l'app Terminal.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -336,7 +334,7 @@ private struct TerminalEntryView: View {
 
     @ViewBuilder private var status: some View {
         if entry.openedInTerminal {
-            badge("Ouvert dans Terminal", .secondary)
+            badge(String(localized: "Ouvert dans Terminal"), .secondary)
         } else if entry.isRunning {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
@@ -352,7 +350,7 @@ private struct TerminalEntryView: View {
                     Image(systemName: "doc.on.doc").font(.system(size: 10.5, weight: .semibold))
                 }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("Copier la sortie")
-                code == 0 ? badge("OK", Color.green) : badge("Code \(code)", Color.red)
+                code == 0 ? badge("OK", Color.green) : badge(String(localized: "Code \(Int(code))"), Color.red)
             }
         }
     }
@@ -466,13 +464,13 @@ struct CodingAgent {
     let printForms: [String]
 
     static let all = [
-        CodingAgent(command: "claude", title: "Claude Code", symbol: "sparkle", keywords: ["claude", "anthropic", "agent", "ia", "code"],
+        CodingAgent(command: "claude", title: "Claude Code", symbol: "sparkle", keywords: ["claude", "anthropic", "agent", "ia", "ai", "code"],
                     printForms: ["-p", "--print"]),
         CodingAgent(command: "opencode", title: "opencode", symbol: "chevron.left.forwardslash.chevron.right",
-                    keywords: ["opencode", "agent", "ia", "code"], printForms: ["run"]),
-        CodingAgent(command: "codex", title: "Codex", symbol: "circle.hexagongrid", keywords: ["codex", "openai", "agent", "ia", "code"],
+                    keywords: ["opencode", "agent", "ia", "ai", "code"], printForms: ["run"]),
+        CodingAgent(command: "codex", title: "Codex", symbol: "circle.hexagongrid", keywords: ["codex", "openai", "agent", "ia", "ai", "code"],
                     printForms: ["exec", "e"]),
-        CodingAgent(command: "gemini", title: "Gemini CLI", symbol: "sparkles", keywords: ["gemini", "google", "agent", "ia", "code"],
+        CodingAgent(command: "gemini", title: "Gemini CLI", symbol: "sparkles", keywords: ["gemini", "google", "agent", "ia", "ai", "code"],
                     printForms: ["-p", "--prompt"]),
     ]
 

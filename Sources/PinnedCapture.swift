@@ -270,7 +270,7 @@ final class PinnedCapture: NSObject {
         board.declareTypes([.png, .tiff], owner: nil)
         board.setData(png, forType: .png)
         if let tiff = NSImage(data: png)?.tiffRepresentation { board.setData(tiff, forType: .tiff) }
-        showToast("Copiée")
+        showToast(String(localized: "Copiée"))
     }
 
     func save() {
@@ -279,9 +279,9 @@ final class PinnedCapture: NSObject {
         do {
             try png.write(to: url)
             NSSound(named: "Tink")?.play()
-            showToast("Enregistrée sur le Bureau")
+            showToast(String(localized: "Enregistrée sur le Bureau"))
         } catch {
-            showToast("Échec de l'enregistrement")
+            showToast(String(localized: "Échec de l'enregistrement"))
         }
     }
 
@@ -296,18 +296,18 @@ final class PinnedCapture: NSObject {
 
     /// Reconnaît le texte de la capture (français et anglais) et le copie.
     func copyText() {
-        showToast("Lecture du texte…", sticky: true)
+        showToast(String(localized: "Lecture du texte…"), sticky: true)
         let cg = image
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let text = Self.recognizeText(in: cg)
             DispatchQueue.main.async {
                 guard let self else { return }
                 if text.isEmpty {
-                    self.showToast("Aucun texte trouvé")
+                    self.showToast(String(localized: "Aucun texte trouvé"))
                 } else {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
-                    self.showToast("Texte copié")
+                    self.showToast(String(localized: "Texte copié"))
                 }
             }
         }
@@ -439,12 +439,12 @@ private final class PinView: NSView {
             let i = ClosureMenuItem(title: title, keyEquivalent: key, action: action)
             menu.addItem(i)
         }
-        item("Annoter", "e") { [weak owner] in owner?.beginEditing() }
-        item("Copier", "c") { [weak owner] in owner?.copyToClipboard() }
-        item("Enregistrer sur le Bureau", "s") { [weak owner] in owner?.save() }
-        item("Copier le texte", "") { [weak owner] in owner?.copyText() }
+        item(String(localized: "Annoter"), "e") { [weak owner] in owner?.beginEditing() }
+        item(String(localized: "Copier"), "c") { [weak owner] in owner?.copyToClipboard() }
+        item(String(localized: "Enregistrer sur le Bureau"), "s") { [weak owner] in owner?.save() }
+        item(String(localized: "Copier le texte"), "") { [weak owner] in owner?.copyText() }
         menu.addItem(.separator())
-        item("Fermer", "w") { [weak owner] in owner?.close() }
+        item(String(localized: "Fermer"), "w") { [weak owner] in owner?.close() }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
 }
@@ -479,12 +479,12 @@ private final class PinActionBar: NSView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(stack)
 
-        stack.addArrangedSubview(button("pencil.tip.crop.circle", "Annoter (double-clic ou E)") { $0.beginEditing() })
-        stack.addArrangedSubview(button("doc.on.doc", "Copier (⌘C)") { $0.copyToClipboard() })
-        stack.addArrangedSubview(button("square.and.arrow.down", "Enregistrer sur le Bureau (⌘S)") { $0.save() })
+        stack.addArrangedSubview(button("pencil.tip.crop.circle", String(localized: "Annoter (double-clic ou E)")) { $0.beginEditing() })
+        stack.addArrangedSubview(button("doc.on.doc", String(localized: "Copier (⌘C)")) { $0.copyToClipboard() })
+        stack.addArrangedSubview(button("square.and.arrow.down", String(localized: "Enregistrer sur le Bureau (⌘S)")) { $0.save() })
         stack.addArrangedSubview(DragHandle(owner: owner))
-        stack.addArrangedSubview(button("text.viewfinder", "Copier le texte de l'image") { $0.copyText() })
-        stack.addArrangedSubview(button("xmark", "Fermer (Échap)") { $0.close() })
+        stack.addArrangedSubview(button("text.viewfinder", String(localized: "Copier le texte de l'image")) { $0.copyText() })
+        stack.addArrangedSubview(button("xmark", String(localized: "Fermer (Échap)")) { $0.close() })
 
         NSLayoutConstraint.activate([
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -558,7 +558,7 @@ private final class DragHandle: NSView, NSDraggingSource {
     init(owner: PinnedCapture) {
         self.owner = owner
         super.init(frame: .zero)
-        toolTip = "Glisser vers une app ou le Finder"
+        toolTip = String(localized: "Glisser vers une app ou le Finder")
         icon.image = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: toolTip)?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
         icon.contentTintColor = NSColor.white.withAlphaComponent(0.9)

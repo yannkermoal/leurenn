@@ -45,8 +45,8 @@ enum ScreenAgent {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Choisir"
-        panel.message = "Dossier du projet où chercher l'erreur"
+        panel.prompt = String(localized: "Choisir")
+        panel.message = String(localized: "Dossier du projet où chercher l'erreur")
         if let current = projectFolder { panel.directoryURL = URL(fileURLWithPath: current) }
         AppFront.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
@@ -56,8 +56,8 @@ enum ScreenAgent {
 
     static func start() {
         guard let agent else {
-            Toast.show(icon: "terminal", title: "Corriger l'erreur à l'écran",
-                       message: "Installez Claude Code, Codex ou Gemini CLI : la commande doit marcher dans le Terminal.", autoHide: 6)
+            Toast.show(icon: "terminal", title: String(localized: "Corriger l'erreur à l'écran"),
+                       message: String(localized: "Installez Claude Code, Codex ou Gemini CLI : la commande doit marcher dans le Terminal."), autoHide: 6)
             return
         }
         guard let folder = projectFolder ?? chooseFolder() else { return }
@@ -84,9 +84,9 @@ enum ScreenAgent {
             let line = command(agent: agent.command, image: file.path, prompt: prompt(image: file.path, text: text))
             DispatchQueue.main.async {
                 openTerminal(in: folder, command: line)
-                Toast.show(icon: "sparkle", title: "\(agent.title) cherche l'erreur",
-                           message: "Dans \((folder as NSString).lastPathComponent), dans le Terminal.",
-                           primary: ("Changer de dossier", { _ = chooseFolder() }), autoHide: 6)
+                Toast.show(icon: "sparkle", title: String(localized: "\(agent.title) cherche l'erreur"),
+                           message: String(localized: "Dans \((folder as NSString).lastPathComponent), dans le Terminal."),
+                           primary: (String(localized: "Changer de dossier"), { _ = chooseFolder() }), autoHide: 6)
             }
         }
     }

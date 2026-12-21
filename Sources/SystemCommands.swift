@@ -8,44 +8,44 @@ enum SystemCommands {
     static var items: [LauncherItem] {
         func item(_ id: String, _ title: String, _ symbol: String, _ color: Color, _ keywords: [String],
                   _ run: @escaping () -> Void) -> LauncherItem {
-            LauncherItem(id: "sys:" + id, title: title, subtitle: "Système", kind: "Système",
+            LauncherItem(id: "sys:" + id, title: title, subtitle: String(localized: "Système"), kind: String(localized: "Système"),
                          icon: .symbol(symbol, color), keywords: keywords, run: run)
         }
         return [
-            item("lock", "Verrouiller l'écran", "lock.fill", .gray, ["lock", "verrou", "sécurité", "partir"]) { lockScreen() },
-            item("sleep", "Mettre en veille", "moon.zzz.fill", .indigo, ["sleep", "dormir", "veille"]) {
+            item("lock", String(localized: "Verrouiller l'écran"), "lock.fill", .gray, ["lock", "verrou", "sécurité", "partir"]) { lockScreen() },
+            item("sleep", String(localized: "Mettre en veille"), "moon.zzz.fill", .indigo, ["sleep", "dormir", "veille"]) {
                 shell("/usr/bin/pmset", ["sleepnow"])
             },
-            item("displaySleep", "Éteindre l'écran", "display", .indigo, ["écran", "moniteur", "display", "noir"]) {
+            item("displaySleep", String(localized: "Éteindre l'écran"), "display", .indigo, ["écran", "moniteur", "display", "noir"]) {
                 shell("/usr/bin/pmset", ["displaysleepnow"])
             },
-            item("restart", "Redémarrer…", "arrow.clockwise.circle.fill", .orange, ["restart", "reboot", "redémarrage"]) {
+            item("restart", String(localized: "Redémarrer…"), "arrow.clockwise.circle.fill", .orange, ["restart", "reboot", "redémarrage"]) {
                 loginWindow("rrst")
             },
-            item("shutdown", "Éteindre le Mac…", "power", .red, ["shutdown", "arrêter", "éteindre", "off"]) {
+            item("shutdown", String(localized: "Éteindre le Mac…"), "power", .red, ["shutdown", "arrêter", "éteindre", "off"]) {
                 loginWindow("rsdn")
             },
-            item("logout", "Fermer la session…", "rectangle.portrait.and.arrow.right", .orange,
+            item("logout", String(localized: "Fermer la session…"), "rectangle.portrait.and.arrow.right", .orange,
                  ["logout", "déconnexion", "session", "quitter"]) { loginWindow("logo") },
-            item("screensaver", "Lancer l'économiseur d'écran", "sparkles.tv.fill", .teal, ["screensaver", "économiseur"]) {
+            item("screensaver", String(localized: "Lancer l'économiseur d'écran"), "sparkles.tv.fill", .teal, ["screensaver", "économiseur"]) {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app"))
             },
-            item("emptyTrash", "Vider la corbeille…", "trash.fill", .red, ["trash", "corbeille", "poubelle", "vider"]) {
+            item("emptyTrash", String(localized: "Vider la corbeille…"), "trash.fill", .red, ["trash", "corbeille", "poubelle", "vider"]) {
                 emptyTrash()
             },
-            item("eject", "Éjecter tous les disques", "eject.fill", .gray, ["eject", "éjecter", "clé", "usb", "disque"]) {
+            item("eject", String(localized: "Éjecter tous les disques"), "eject.fill", .gray, ["eject", "éjecter", "clé", "usb", "disque"]) {
                 ejectAll()
             },
-            item("mute", "Couper / rétablir le son", "speaker.slash.fill", .pink, ["mute", "son", "volume", "silence", "muet"]) {
+            item("mute", String(localized: "Couper / rétablir le son"), "speaker.slash.fill", .pink, ["mute", "son", "volume", "silence", "muet"]) {
                 appleScript("set volume output muted not (output muted of (get volume settings))")
             },
-            item("darkMode", "Basculer le mode sombre", "circle.lefthalf.filled", .purple,
+            item("darkMode", String(localized: "Basculer le mode sombre"), "circle.lefthalf.filled", .purple,
                  ["dark", "sombre", "clair", "apparence", "thème", "light"]) {
                 appleScript("tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode")
             },
-            item("hiddenFiles", "Afficher / masquer les fichiers cachés", "eye.slash.fill", .blue,
+            item("hiddenFiles", String(localized: "Afficher / masquer les fichiers cachés"), "eye.slash.fill", .blue,
                  ["cachés", "hidden", "finder", "dotfiles"]) { toggleHiddenFiles() },
-            item("quitAll", "Quitter toutes les apps…", "xmark.app.fill", .red, ["quit", "quitter", "fermer", "apps"]) {
+            item("quitAll", String(localized: "Quitter toutes les apps…"), "xmark.app.fill", .red, ["quit", "quitter", "fermer", "apps"]) {
                 quitAllApps()
             },
         ]
@@ -70,7 +70,8 @@ enum SystemCommands {
     }
 
     private static func emptyTrash() {
-        guard confirm("Vider la corbeille ?", "Les éléments de la corbeille seront supprimés définitivement.", "Vider")
+        guard confirm(String(localized: "Vider la corbeille ?"), String(localized: "Les éléments de la corbeille seront supprimés définitivement."),
+                      String(localized: "Vider"))
         else { return }
         appleScript("tell application \"Finder\" to empty trash")
     }
@@ -87,9 +88,10 @@ enum SystemCommands {
             catch { failed.append(url.lastPathComponent) }
         }
         let message = failed.isEmpty
-            ? (ejected == 0 ? "Aucun disque à éjecter." : "\(ejected) disque\(ejected > 1 ? "s" : "") éjecté\(ejected > 1 ? "s" : "").")
-            : "Encore utilisé : " + failed.joined(separator: ", ") + "."
-        Toast.show(icon: "eject.fill", title: "Éjecter les disques", message: message, autoHide: 4)
+            ? (ejected == 0 ? String(localized: "Aucun disque à éjecter.")
+               : ejected == 1 ? String(localized: "1 disque éjecté.") : String(localized: "\(ejected) disques éjectés."))
+            : String(localized: "Encore utilisé : \(failed.joined(separator: ", ")).")
+        Toast.show(icon: "eject.fill", title: String(localized: "Éjecter les disques"), message: message, autoHide: 4)
     }
 
     private static func toggleHiddenFiles() {
@@ -98,7 +100,7 @@ enum SystemCommands {
             shell("/usr/bin/killall", ["Finder"])
         }
         Toast.show(icon: "eye.fill", title: "Finder",
-                   message: shown ? "Fichiers cachés masqués." : "Fichiers cachés affichés.", autoHide: 3)
+                   message: shown ? String(localized: "Fichiers cachés masqués.") : String(localized: "Fichiers cachés affichés."), autoHide: 3)
     }
 
     private static func quitAllApps() {
@@ -108,7 +110,9 @@ enum SystemCommands {
         }
         guard !apps.isEmpty else { return }
         let names = apps.compactMap(\.localizedName).sorted().joined(separator: ", ")
-        guard confirm("Quitter toutes les apps ?", names + "\n\nChaque app peut demander d'enregistrer ses documents.", "Tout quitter")
+        guard confirm(String(localized: "Quitter toutes les apps ?"),
+                      names + "\n\n" + String(localized: "Chaque app peut demander d'enregistrer ses documents."),
+                      String(localized: "Tout quitter"))
         else { return }
         apps.forEach { $0.terminate() }
     }
@@ -122,7 +126,7 @@ enum SystemCommands {
         alert.informativeText = text
         alert.alertStyle = .warning
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Annuler")
+        alert.addButton(withTitle: String(localized: "Annuler"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -131,9 +135,9 @@ enum SystemCommands {
             var error: NSDictionary?
             NSAppleScript(source: source)?.executeAndReturnError(&error)
             if let error, (error[NSAppleScript.errorNumber] as? Int) != -128 {
-                let message = error[NSAppleScript.errorMessage] as? String ?? "Commande refusée par macOS."
+                let message = error[NSAppleScript.errorMessage] as? String ?? String(localized: "Commande refusée par macOS.")
                 DispatchQueue.main.async {
-                    Toast.show(icon: "exclamationmark.triangle.fill", title: "Commande système", message: message, autoHide: 6)
+                    Toast.show(icon: "exclamationmark.triangle.fill", title: String(localized: "Commande système"), message: message, autoHide: 6)
                 }
             }
         }
