@@ -91,6 +91,7 @@ final class Settings {
             "launcherCurrency": true,
             "glassIridescence": 1.0,
             "dockEnabled": true,
+            "menuBarMonitor": true,
             "clipboardHistory": true,
             "clipboardDays": 30,
             "clipboardMax": 300,
@@ -238,6 +239,8 @@ final class Settings {
     var launcherFiles: Bool { get { defaults.bool(forKey: "launcherFiles") } set { set(newValue, "launcherFiles") } }
     /// Dock « Îlots » au bord droit de l'écran (⌃⌥B).
     var dockEnabled: Bool { get { defaults.bool(forKey: "dockEnabled") } set { set(newValue, "dockEnabled") } }
+    /// Moniteur système dans la barre des menus (CPU et mémoire, clic : détail).
+    var menuBarMonitor: Bool { get { defaults.bool(forKey: "menuBarMonitor") } set { set(newValue, "menuBarMonitor") } }
     var launcherCurrency: Bool { get { defaults.bool(forKey: "launcherCurrency") } set { set(newValue, "launcherCurrency") } }
     var clipboardHistory: Bool { get { defaults.bool(forKey: "clipboardHistory") } set { set(newValue, "clipboardHistory") } }
     var clipboardDays: Int { get { defaults.integer(forKey: "clipboardDays") } set { set(newValue, "clipboardDays") } }

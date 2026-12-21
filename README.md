@@ -117,7 +117,24 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   passe et les apps exclues ne sont jamais enregistrés.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
-  ⌃C arrête, ⌘↩ ouvre dans l'app Terminal (vim, top, ssh, sudo y vont directement).
+  ⌃C arrête, ⌘↩ ouvre dans l'app Terminal (vim, top, ssh, sudo y vont directement). Depuis la recherche,
+  ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
+  variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
+  protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
+  (commande « Accès complet au disque pour le terminal »).
+- **Agents de code** : Claude Code, opencode, Codex et Gemini CLI apparaissent dans le lanceur s'ils sont
+  installés, et s'ouvrent dans l'app Terminal, dans le dossier courant. Leurs formes non interactives
+  (`claude -p …`, `opencode run …`) s'exécutent directement dans le lanceur.
+- **Commandes système** : verrouiller, mettre en veille, éteindre l'écran, redémarrer, éteindre, fermer la
+  session, économiseur d'écran, vider la corbeille, éjecter les disques, couper le son, mode sombre, fichiers
+  cachés, quitter toutes les apps. Les actions lourdes demandent confirmation.
+- **Arrêter un processus** : apps et processus triés par processeur, avec leur mémoire ; ↩ quitte proprement,
+  ⌘↩ force l'arrêt.
+- **Moniteur système** : mémoire (pression, app, câblée, compressée, swap), processeur par cœur, réseau
+  (débit, IP locale ; l'IP publique seulement si vous cliquez) et disque. Aussi dans la barre des menus
+  (processeur et mémoire, désactivable dans Réglages › Général › Apparence) ; un clic ouvre le détail.
+- **Serveurs localhost** : les ports en écoute, avec le dossier du projet et le framework ; ↩ ouvre dans le
+  navigateur, ⇧↩ copie l'adresse, ⌘↩ arrête le serveur.
 - **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
   puis tapez « ? » et votre question, ou le mot-clé de la bibliothèque suivi d'une espace. Les passages trouvés
   s'affichent avec leur extrait ; ↩ ouvre le PDF à la bonne page, mots surlignés. PDF, Markdown, texte, HTML et code.
@@ -154,6 +171,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - Chaque post-it est une pastille de sa couleur, avec le nombre de tâches à faire. Survol : son titre ;
   clic : il s'ouvre contre le rail, à sa hauteur (un seul à la fois), ou se range ; « + » : un nouveau post-it.
   Au lancement, seuls les post-it épinglés au premier plan restent ouverts ; les post-it vides partent à la Corbeille.
+- **Agrandissement au survol** : les icônes grossissent sous le pointeur, et le rail grandit avec elles
+  (désactivé si « Réduire les animations » est coché dans macOS).
 - **Minuteurs** dans la goutte du haut : ils se cumulent (5, 10, 15, 25, 45 min ou chronomètre, depuis le bouton
   des outils). Clic sur un minuteur : pause, +1 min, +5 min, arrêter.
 - Les **notifications** (appel détecté, mise à jour…) sortent de la goutte du haut au lieu de se poser
@@ -170,10 +189,12 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 ## Installation
 
 ### Télécharger
-1. Téléchargez `TouchPresent-x.y.zip` dans les [Releases](../../releases), décompressez-le
-   et glissez **Touch Present** dans **Applications**.
-2. Depuis la 1.10, l'app est signée et notariée par Apple : elle s'ouvre directement, sans avertissement.
-   Les versions précédentes demandaient **Réglages Système › Confidentialité et sécurité › Ouvrir quand même**.
+1. Téléchargez `TouchPresent-x.y.dmg` dans les [Releases](../../releases) et ouvrez-le.
+2. Glissez **Touch Present** sur **Applications**. Ou ouvrez-la directement depuis l'image disque :
+   elle propose de se ranger toute seule dans Applications (une version déjà installée est remplacée,
+   vos réglages et post-it sont conservés), se relance et éjecte l'image.
+   L'app est signée et notariée par Apple : elle s'ouvre sans avertissement. Les mises à jour
+   suivantes s'installent ensuite d'elles-mêmes (le `.zip` des releases leur sert).
 3. L'icône apparaît dans la barre des menus. Cliquez dessus pour ouvrir le panneau.
 
 ### Compiler soi-même
@@ -197,6 +218,7 @@ cd touch-present
 | Micro | dictée et réunions | demandé à la première dictée |
 | Accessibilité | coller la dictée automatiquement (sinon elle est seulement copiée) | Réglages Système › Confidentialité et sécurité |
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
+| Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
 Le son des participants d'une réunion utilise l'autorisation « Enregistrement de l'écran ».
 
@@ -259,7 +281,8 @@ en pause et l'historique s'efface dans les réglages.
 La dictée et les réunions sont transcrites sur le Mac : l'audio d'une dictée est effacé aussitôt transcrit,
 celui d'une réunion n'est gardé que si l'option est cochée. Le réseau ne sert qu'à télécharger un modèle
 à votre demande (Hugging Face), à vérifier les mises à jour (GitHub, désactivable) et à lire les taux de
-change de la BCE pour la calculatrice (désactivable). Les bibliothèques sont indexées sur ce Mac ; les
+change de la BCE pour la calculatrice (désactivable). Le moniteur système ne demande votre IP publique
+(api.ipify.org) que si vous cliquez dessus. Les bibliothèques sont indexées sur ce Mac ; les
 services d'IA ne sont appelés que si vous les activez dans Réglages › IA, et ne reçoivent que des passages
 et votre question (un serveur local garde tout chez vous). L'offre gratuite de Google AI Studio permet à
 Google d'utiliser ces textes pour améliorer ses produits.
@@ -271,10 +294,13 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 
 | Fichier | Rôle |
 |---|---|
-| `AppDelegate.swift` | icône de la barre des menus, raccourcis globaux, premier lancement |
+| `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
-| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5) et terminal du lanceur |
+| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5), terminal du lanceur et agents de code |
+| `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
+| `SystemMonitor.swift`, `MenuBarMonitor.swift` | moniteur système, dans le lanceur et la barre des menus |
+| `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
 | `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |
 | `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |

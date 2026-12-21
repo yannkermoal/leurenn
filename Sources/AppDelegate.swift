@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let keyMonitor = KeyMonitor()
     private var mouseMonitors: [Any] = []
     private var meetingClock: Timer?
+    /// Faux si l'app s'est arrêtée tout de suite pour se ranger dans Applications : rien à enregistrer.
+    private var launched = false
     private let settings = Settings.shared
     private var overlays: OverlayManager { OverlayManager.shared }
 
@@ -16,6 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private enum Key { static let d = 2, k = 40, c = 8, x = 7, s = 1, l = 37, p = 35, r = 15, t = 17, n = 45, o = 31, f = 3, j = 38, m = 46, b = 11, e = 14, g = 5 }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Lancée depuis l'image disque ou les Téléchargements : proposer de se ranger dans Applications.
+        if AppMover.offerIfNeeded() { return }
+        launched = true
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePanel)
@@ -39,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         AppHotkeys.shared.reload()
         MeetingRecorder.shared.startDetection()
         DockController.shared.start()
+        MenuBarMonitor.shared.start()
+        SecureInputWatcher.shared.start()
         // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus.
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
             LibraryStore.shared.refreshAll()
@@ -87,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard launched else { return }
         if FocusController.shared.isInSession { FocusController.shared.stopSession() }
         PostItController.shared.saveAll()
         ActivityTracker.shared.save()

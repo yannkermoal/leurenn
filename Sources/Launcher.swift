@@ -147,9 +147,30 @@ enum LauncherSources {
                          keywords: keywords, accessory: keys, keepsOpen: keepsOpen, run: run)
         }
         let s = Settings.shared
-        var list = [
+        // Agents de code installés : ouverts dans l'app Terminal, dans le dossier courant du terminal du lanceur.
+        let agents = CodingAgent.installed.map { agent in
+            LauncherItem(id: "agent:" + agent.command, title: agent.title,
+                         subtitle: "Dans " + ShellSession.abbreviate(ShellSession.shared.directory) + " · Terminal",
+                         kind: "Commande", icon: .symbol(agent.symbol, .orange), keywords: agent.keywords) {
+                ShellSession.shared.openInTerminal(agent.command)
+            }
+        }
+        var list = agents + [
             cmd("clipboard", "Historique du presse-papiers", "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
                 keepsOpen: true) { model.enterClipboard() },
+            cmd("servers", "Serveurs localhost", "server.rack", .green, nil,
+                ["localhost", "port", "ports", "serveur", "dev", "server", "next", "vite", "docker", "écoute", "lsof"],
+                keepsOpen: true) { model.enterServers() },
+            cmd("monitor", "Moniteur système", "gauge.with.dots.needle.67percent", .indigo, nil,
+                ["mémoire", "ram", "cpu", "processeur", "réseau", "débit", "disque", "stockage", "ip", "stats", "charge"],
+                keepsOpen: true) { model.enterMonitor() },
+            cmd("processes", "Arrêter un processus", "xmark.octagon.fill", .red, nil,
+                ["kill", "process", "processus", "tuer", "forcer", "quitter", "pid", "bloqué", "moniteur"],
+                keepsOpen: true) { model.enterProcesses() },
+            cmd("diskAccess", "Accès complet au disque pour le terminal", "lock.open.fill", .green, nil,
+                ["accès", "disque", "permission", "droits", "operation not permitted", "confidentialité"]) {
+                ShellCommands.openFullDiskAccessSettings()
+            },
             cmd("terminal", "Terminal : exécuter une commande", "terminal.fill", .green, ">", ["shell", "zsh", "commande", "bash", "console"],
                 keepsOpen: true) { model.enterTerminal() },
             cmd("library", "Chercher dans mes bibliothèques", "books.vertical.fill", .green, "?",
@@ -287,7 +308,7 @@ enum LauncherUsage {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library, vision }
+    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers }
 
     @Published var query = "" {
         didSet {
@@ -315,6 +336,11 @@ final class LauncherModel: ObservableObject {
     }
     @Published private(set) var sections: [LauncherSection] = []
     @Published private(set) var clips: [ClipItem] = []
+    /// Mode « Arrêter un processus » : dernière lecture, relue toutes les 3 s tant que le mode est ouvert.
+    private var processes: [ProcessList.Entry] = []
+    /// Mode « Serveurs localhost » : même principe, relu toutes les 3 s.
+    private var servers: [LocalServers.Server] = []
+    private var processTimer: Timer?
     @Published var selection = 0
     @Published private(set) var mode: Mode = .search
     /// Bibliothèque choisie par son mot-clé (nil : toutes).
@@ -362,6 +388,8 @@ final class LauncherModel: ObservableObject {
         self.mode = mode
         query = ""
         selection = 0
+        // Première ouverture : lit l'environnement du terminal (agents installés via nvm compris).
+        ShellCommands.prepare { [weak self] in self?.rebuildIndex() }
         if appsLoaded.map({ Date().timeIntervalSince($0) > 60 }) ?? true {
             appsLoaded = Date()
             DispatchQueue.global(qos: .userInitiated).async {
@@ -376,7 +404,7 @@ final class LauncherModel: ObservableObject {
     }
 
     private func rebuildIndex() {
-        index = LauncherSources.commands(self) + apps + LauncherSources.systemSettings + LauncherSources.folders()
+        index = LauncherSources.commands(self) + SystemCommands.items + apps + LauncherSources.systemSettings + LauncherSources.folders()
         update()
     }
 
@@ -387,7 +415,83 @@ final class LauncherModel: ObservableObject {
         update()
     }
 
+    func enterProcesses() {
+        mode = .processes
+        query = ""
+        selection = 0
+        sections = []
+        refreshProcesses()
+        processTimer?.invalidate()
+        processTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            guard let self, self.mode == .processes else { timer.invalidate(); return }
+            self.refreshProcesses()
+        }
+    }
+
+    func refreshProcesses() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let list = ProcessList.snapshot()
+            DispatchQueue.main.async {
+                guard self.mode == .processes else { return }
+                self.processes = list
+                self.update()
+            }
+        }
+    }
+
+    func enterServers() {
+        mode = .servers
+        query = ""
+        selection = 0
+        sections = []
+        refreshServers()
+        processTimer?.invalidate()
+        processTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            guard let self, self.mode == .servers else { timer.invalidate(); return }
+            self.refreshServers()
+        }
+    }
+
+    func refreshServers() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let list = LocalServers.snapshot()
+            DispatchQueue.main.async {
+                guard self.mode == .servers else { return }
+                self.servers = list
+                self.update()
+            }
+        }
+    }
+
+    private func selectedServer() -> LocalServers.Server? {
+        guard flat.indices.contains(selection) else { return nil }
+        let id = flat[selection].id
+        return servers.first { "srv:\($0.pid):\($0.port)" == id }
+    }
+
+    func enterMonitor() {
+        processTimer?.invalidate()
+        processTimer = nil
+        mode = .monitor
+        query = ""
+        selection = 0
+        sections = []
+        SystemMonitor.shared.start("launcher")
+    }
+
+    /// Lanceur fermé : on arrête de relire les processus et les mesures.
+    func didHide() {
+        processTimer?.invalidate()
+        processTimer = nil
+        SystemMonitor.shared.stop("launcher")
+    }
+
     func leaveClipboard() {
+        processTimer?.invalidate()
+        processTimer = nil
+        processes = []
+        servers = []
+        SystemMonitor.shared.stop("launcher")
         mode = .search
         query = ""
         update()
@@ -400,6 +504,12 @@ final class LauncherModel: ObservableObject {
     }
 
     func leaveTerminal() { leaveClipboard() }
+
+    /// Depuis la recherche : passe au terminal et y exécute le texte tapé.
+    func runInTerminal(_ command: String) {
+        enterTerminal()
+        ShellSession.shared.run(command)
+    }
 
     func enterLibrary(_ library: UUID?, query text: String = "") {
         mode = .library
@@ -508,7 +618,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func update() {
-        if mode == .terminal { return }
+        if mode == .terminal || mode == .monitor { return }
         if mode == .library {
             hits = LibraryStore.shared.search(query, in: libraryFilter)
             selection = min(selection, max(0, hits.count - 1))
@@ -516,6 +626,47 @@ final class LauncherModel: ObservableObject {
             return
         }
         let q = Fuzzy.fold(query.trimmingCharacters(in: .whitespaces))
+        if mode == .servers {
+            let selected = flat.indices.contains(selection) ? flat[selection].id : nil
+            let shown = servers.filter {
+                q.isEmpty || Fuzzy.fold("\($0.port) \($0.label) \($0.program) \($0.folder ?? "")").contains(q)
+            }
+            func row(_ server: LocalServers.Server) -> LauncherItem {
+                let app = NSRunningApplication(processIdentifier: server.pid)?.bundleURL?.path
+                return LauncherItem(id: "srv:\(server.pid):\(server.port)", title: "localhost:\(server.port)",
+                                    subtitle: LocalServers.describe(server), kind: server.isWeb ? "Serveur" : "Service",
+                                    icon: app.map { .file($0) } ?? .symbol(server.isWeb ? "globe" : "cylinder.split.1x2.fill",
+                                                                           server.isDev ? .green : .gray),
+                                    keepsOpen: true) { LocalServers.open(server) }
+            }
+            sections = [LauncherSection(title: "Projets et serveurs de dev", items: shown.filter(\.isDev).map(row)),
+                        LauncherSection(title: "Apps à l'écoute", items: shown.filter { !$0.isDev }.map(row))]
+                .filter { !$0.items.isEmpty }
+            let items = flat
+            selection = selected.flatMap { id in items.firstIndex { $0.id == id } } ?? min(selection, max(0, items.count - 1))
+            return
+        }
+        if mode == .processes {
+            // Garde la ligne choisie quand l'ordre change (tri par CPU).
+            let selected = flat.indices.contains(selection) ? flat[selection].id : nil
+            let shown = processes.filter { q.isEmpty || Fuzzy.fold($0.name + " \($0.pid)").contains(q) }
+            func row(_ p: ProcessList.Entry) -> LauncherItem {
+                LauncherItem(id: "proc:\(p.pid)", title: p.name, subtitle: ProcessList.describe(p),
+                             kind: p.isApp ? "Application" : "Processus",
+                             icon: p.appPath.map { .file($0) } ?? .symbol("gearshape.fill", .gray),
+                             keepsOpen: true) { [weak self] in
+                    ProcessList.stop(p, force: false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.refreshProcesses() }
+                }
+            }
+            let apps = shown.filter(\.isApp).map(row)
+            let others = shown.filter { !$0.isApp }.prefix(120).map(row)
+            sections = [LauncherSection(title: "Applications", items: apps),
+                        LauncherSection(title: "Processus", items: Array(others))].filter { !$0.items.isEmpty }
+            let items = flat
+            selection = selected.flatMap { id in items.firstIndex { $0.id == id } } ?? min(selection, max(0, items.count - 1))
+            return
+        }
         if mode == .clipboard {
             let all = ClipboardHistory.shared.items
             let pinned = all.filter(\.pinned), others = all.filter { !$0.pinned }
@@ -558,9 +709,19 @@ final class LauncherModel: ObservableObject {
             }
             .sorted { $0.1 > $1.1 }
             .prefix(14).map(\.0)
+            let text = query.trimmingCharacters(in: .whitespaces)
+            // Toute saisie peut s'exécuter dans le terminal, sans « > » : en tête si elle ressemble à une commande.
+            let shell = LauncherSection(title: "Terminal", items: [LauncherItem(
+                id: "terminal:run", title: "Exécuter « \(text) » dans le terminal", subtitle: ShellSession.abbreviate(ShellSession.shared.directory),
+                kind: "Terminal", icon: .symbol("terminal.fill", .green), accessory: "⇥", keepsOpen: true) { [weak self] in
+                self?.runInTerminal(text)
+            }])
+            // Un mot seul (« cal », « open ») reste derrière les apps trouvées : on tape peut-être « Calendrier ».
+            let commandFirst = ShellCommands.looksLikeCommand(text) && (text.contains(" ") || ranked.isEmpty)
+            if commandFirst { result.insert(shell, at: 0) }
             if !ranked.isEmpty { result.append(LauncherSection(title: "Résultats", items: ranked)) }
             if !files.isEmpty { result.append(LauncherSection(title: "Fichiers", items: files)) }
-            let text = query.trimmingCharacters(in: .whitespaces)
+            if !commandFirst { result.append(shell) }
             result.append(LauncherSection(title: "Sur le Web", items: [LauncherItem(
                 id: "web:google", title: "Rechercher « \(text) » sur Google", kind: "Web", icon: .symbol("globe", .blue)) {
                 var c = URLComponents(string: "https://www.google.com/search")!
@@ -698,6 +859,36 @@ final class LauncherModel: ObservableObject {
             query = ""
             return
         }
+        if mode == .servers {
+            guard let server = selectedServer() else { return }
+            switch action {
+            case .primary:
+                close()
+                LocalServers.open(server)
+            case .alternate:
+                LocalServers.copy(server)
+            case .secondary:
+                LocalServers.stop(server)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.refreshServers() }
+            }
+            return
+        }
+        if mode == .monitor {
+            if action == .secondary {
+                close()
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+            } else {
+                enterProcesses()
+            }
+            return
+        }
+        if mode == .processes {
+            guard flat.indices.contains(selection), let pid = pid_t(flat[selection].id.dropFirst(5)),
+                  let entry = processes.first(where: { $0.pid == pid }) else { return }
+            ProcessList.stop(entry, force: action == .secondary)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refreshProcesses() }
+            return
+        }
         if mode == .clipboard {
             guard clips.indices.contains(selection) else { return }
             let clip = clips[selection]
@@ -817,6 +1008,12 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     var shortcutTitle: String { KeyCombo(string: Settings.shared.launcherShortcut)?.display ?? "aucun" }
 
+    /// Ouvre directement la liste « Arrêter un processus ».
+    func showProcesses() {
+        show()
+        model.enterProcesses()
+    }
+
     func toggle(mode: LauncherModel.Mode = .search) {
         if isVisible, model.mode == mode { hide() } else { show(mode: mode) }
     }
@@ -850,6 +1047,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         guard let panel, panel.isVisible else { return }
         removeKeyMonitor()
         panel.orderOut(nil)
+        model.didHide()
     }
 
     func windowDidResignKey(_ notification: Notification) { hide() }
@@ -883,6 +1081,18 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// ↑↓ ↩ ⌘↩ ⇧↩ Échap ⌘P ⌘⌫ ⌘, ⌘1-9
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        // ⌘, : d'après le caractère tapé, pas la position de la touche (la virgule n'est pas au même
+        // endroit en AZERTY et en QWERTY). Marche dans tous les modes.
+        if flags == .command, event.charactersIgnoringModifiers == "," {
+            hide()
+            SettingsWindowController.shared.show(.launcher)
+            return true
+        }
+        // ⇥ dans la recherche : exécuter la saisie dans le terminal, quelle qu'elle soit.
+        if model.mode == .search, Int(event.keyCode) == 48, flags.isEmpty {
+            let text = model.query.trimmingCharacters(in: .whitespaces)
+            if !text.isEmpty { model.runInTerminal(text); return true }
+        }
         if model.mode == .library {
             switch Int(event.keyCode) {
             case 53:
@@ -940,19 +1150,16 @@ final class LauncherController: NSObject, NSWindowDelegate {
             model.perform(flags.contains(.command) ? .secondary : flags.contains(.shift) ? .alternate : .primary)
             return true
         case 53:
-            if !model.query.isEmpty { model.query = "" } else if model.mode == .clipboard { model.leaveClipboard() } else { hide() }
+            if !model.query.isEmpty { model.query = "" }
+            else if [.clipboard, .processes, .monitor, .servers].contains(model.mode) { model.leaveClipboard() } else { hide() }
             return true
         case 51 where flags == .command:
             model.deleteSelectedClip(); return true
-        case 51 where model.query.isEmpty && model.mode == .clipboard:
+        case 51 where model.query.isEmpty && [.clipboard, .processes, .monitor, .servers].contains(model.mode):
             model.leaveClipboard(); return true
         case 35 where flags == .command:
             model.togglePin(); return true
-        case 43 where flags == .command:
-            hide()
-            SettingsWindowController.shared.show(.launcher)
-            return true
-        case let code where flags == .command && Self.digits[code] != nil:
+        case let code where flags == .command && Self.digits[code] != nil && model.mode != .processes && model.mode != .servers:
             model.selection = Self.digits[code]!
             model.perform(.primary)
             return true
@@ -986,6 +1193,8 @@ struct LauncherView: View {
                         LibraryBrowser(model: model)
                     } else if model.mode == .vision {
                         VisionBrowser(model: model)
+                    } else if model.mode == .monitor {
+                        SystemMonitorView(monitor: SystemMonitor.shared)
                     } else {
                         resultsList
                     }
@@ -1022,6 +1231,9 @@ struct LauncherView: View {
                                      : model.mode == .terminal ? "Commande à exécuter…"
                                      : model.mode == .library ? "Votre question, un mot, une notion…"
                                      : model.mode == .vision ? "Question sur la capture…"
+                                     : model.mode == .processes ? "Nom ou PID du processus…"
+                                     : model.mode == .monitor ? "Moniteur système"
+                                     : model.mode == .servers ? "Port, projet ou framework…"
                                      : "Rechercher des apps, des commandes, calculer… (> pour le terminal)")
             if model.mode == .library {
                 HStack(spacing: 6) {
@@ -1042,6 +1254,18 @@ struct LauncherView: View {
                 Text("Capture").font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.purple.opacity(0.32)))
+            } else if model.mode == .servers {
+                Text("localhost").font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.green.opacity(0.3)))
+            } else if model.mode == .monitor {
+                Text("Système").font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.indigo.opacity(0.4)))
+            } else if model.mode == .processes {
+                Text("Processus").font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.red.opacity(0.32)))
             } else if model.mode == .clipboard {
                 Text("Presse-papiers").font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -1115,7 +1339,7 @@ struct LauncherView: View {
                                     CalculationCard(result: calc, selected: index == model.selection)
                                 } else {
                                     LauncherRow(item: item, selected: index == model.selection,
-                                                shortcut: index < 9 && index != model.selection ? "⌘\(index + 1)" : nil)
+                                                shortcut: index < 9 && index != model.selection && model.mode != .processes && model.mode != .servers ? "⌘\(index + 1)" : nil)
                                 }
                             }
                             .id(item.id)
@@ -1143,6 +1367,9 @@ struct LauncherView: View {
             Circle().fill(Nacre.glow).frame(width: 7, height: 7).shadow(color: Nacre.glow, radius: 5)
             Text(model.mode == .clipboard ? "\(model.clips.count) élément\(model.clips.count > 1 ? "s" : "")"
                  : model.mode == .terminal ? "zsh"
+                 : model.mode == .processes ? "\(model.flat.count) processus · mis à jour toutes les 3 s"
+                 : model.mode == .monitor ? "Mis à jour toutes les 1,5 s"
+                 : model.mode == .servers ? "\(model.flat.count) port\(model.flat.count > 1 ? "s" : "") à l'écoute"
                  : model.mode == .vision ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)" : "Capture prête")
                  : model.mode == .library ? (model.answering ? "\(model.answer.providerTitle) · \(model.answer.modelName)"
                     : "\(model.hits.count) passage\(model.hits.count > 1 ? "s" : "")"
@@ -1179,6 +1406,16 @@ struct LauncherView: View {
             if model.answering { return [("Copier la réponse", "↩"), ("Nouvelle question", "⎋")] }
             return [("Envoyer", "↩"), ("Suggestion", "⌘1–4"), ("Revenir", "⎋")]
         }
+        if model.mode == .servers {
+            return model.flat.isEmpty ? [("Revenir", "⌫")]
+                : [("Ouvrir", "↩"), ("Copier l'adresse", "⇧↩"), ("Arrêter", "⌘↩"), ("Revenir", "⎋")]
+        }
+        if model.mode == .monitor {
+            return [("Processus", "↩"), ("Moniteur d'activité", "⌘↩"), ("Revenir", "⎋")]
+        }
+        if model.mode == .processes {
+            return model.flat.isEmpty ? [("Revenir", "⌫")] : [("Quitter", "↩"), ("Forcer l'arrêt", "⌘↩"), ("Revenir", "⎋")]
+        }
         if model.mode == .terminal {
             return ShellSession.shared.isRunning ? [("Arrêter", "⌃C")]
                 : [("Exécuter", "↩"), ("Dans Terminal", "⌘↩"), ("Historique", "↑"), ("Effacer", "⌘K")]
@@ -1189,6 +1426,7 @@ struct LauncherView: View {
         if item.calculation != nil { return [("Copier", "↩"), ("Coller", "⇧↩")] }
         var list = [(item.kind == "Application" ? "Ouvrir" : item.kind == "Commande" ? "Lancer" : "Ouvrir", "↩")]
         if item.path != nil { list.append(("Afficher dans le Finder", "⌘↩")) }
+        if item.id != "terminal:run", !model.query.trimmingCharacters(in: .whitespaces).isEmpty { list.append(("Terminal", "⇥")) }
         list.append(("Réglages", "⌘,"))
         return list
     }

@@ -497,6 +497,7 @@ private struct SettingsDetail: View {
         Section {
             IrisSetting()
             Toggle("Dock Îlots au bord droit de l'écran (⌃⌥B)", isOn: bind(\.dockEnabled))
+            Toggle("Moniteur système dans la barre des menus (processeur et mémoire)", isOn: bind(\.menuBarMonitor))
         } header: {
             Text("Apparence")
         } footer: {

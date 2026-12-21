@@ -147,6 +147,8 @@ final class DockModel: ObservableObject {
 
 struct DockView: View {
     @ObservedObject var model: DockModel
+    @StateObject private var postItMagnifier = DockMagnifier()
+    @StateObject private var toolsMagnifier = DockMagnifier()
 
     var body: some View {
         let _ = model.tick
@@ -166,7 +168,7 @@ struct DockView: View {
             }
             .padding(.trailing, DockController.edgeMargin)
             .padding(.vertical, 8)
-            .offset(y: model.offset + model.drag)
+            .offset(y: model.offset + model.drag + postItMagnifier.shift + toolsMagnifier.shift)
         }
         // Au milieu du bord droit ; la poignée du haut le fait monter ou descendre.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -212,8 +214,9 @@ struct DockView: View {
         let shown = Array(notes.prefix(DockModel.maxBubbles))
         let rest = notes.count - shown.count
         return VStack(spacing: 8) {
-            ForEach(shown, id: \.url) { note in
+            ForEach(Array(shown.enumerated()), id: \.element.url) { index, note in
                 DockPostItBubble(note: note, model: model)
+                    .dockMagnified(index, postItMagnifier, space: "dockPostIts")
             }
             if rest > 0 {
                 Button { PostItController.shared.showAll() } label: {
@@ -223,23 +226,28 @@ struct DockView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Afficher tous les post-it")
+                .dockMagnified(shown.count, postItMagnifier, space: "dockPostIts", grows: false)
             }
             DockToolButton(symbol: "plus", color: .yellow, help: "Nouveau post-it (⌃⌥N)", active: false) {
                 PostItController.shared.newNote()
             }
+            .dockMagnified(shown.count + 1, postItMagnifier, space: "dockPostIts")
         }
         .padding(.vertical, 8)
         .frame(width: DockController.railWidth)
         .nacreGlass(Capsule())
+        .dockMagnifying(postItMagnifier, space: "dockPostIts")
     }
 
     private var toolsIsland: some View {
         VStack(spacing: 8) {
             DockToolButton(symbol: "pencil", color: brandColor, help: "Dessiner sur l'écran (⌃⌥D)",
                            active: OverlayManager.shared.isDrawing) { OverlayManager.shared.toggleDrawing() }
+                .dockMagnified(0, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: "Capturer une zone (⌃⌥R)", active: false) {
                 OverlayManager.shared.captureSelection()
             }
+            .dockMagnified(1, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "timer", color: .orange, help: "Nouveau minuteur (ils se cumulent)",
                            active: model.presetsOpen, hint: !model.presetsOpen) {
                 withAnimation(.easeOut(duration: 0.15)) { model.openTimer = nil; model.presetsOpen.toggle() }
@@ -257,14 +265,18 @@ struct DockView: View {
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
+            .dockMagnified(2, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "waveform", color: .purple, help: "Dicter en mains libres",
                            active: DictationController.shared.isActive) { DictationController.shared.toggleHandsFree() }
+                .dockMagnified(3, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "magnifyingglass", color: .pink, help: "Lanceur (\(LauncherController.shared.shortcutTitle))",
                            active: false) { LauncherController.shared.toggle() }
+                .dockMagnified(4, toolsMagnifier, space: "dockTools")
         }
         .padding(.vertical, 8)
         .frame(width: DockController.railWidth)
         .nacreGlass(Capsule())
+        .dockMagnifying(toolsMagnifier, space: "dockTools")
     }
 }
 
@@ -606,5 +618,88 @@ private struct DockNoticeView: View {
         .padding(16)
         .frame(width: 380)
         .nacreGlass(RoundedRectangle(cornerRadius: 30, style: .continuous), active: true)
+    }
+}
+
+// MARK: - Agrandissement au survol
+
+/// Comme le Dock de macOS : l'icône sous le pointeur grossit, ses voisines un peu moins. La goutte
+/// s'allonge pour les contenir (rien ne dépasse), en s'étirant autour du pointeur : l'icône visée reste
+/// sous la souris. Les tailles se calculent d'après la place des icônes au repos, figée pendant le
+/// survol, pour que l'agrandissement ne se nourrisse pas de lui-même.
+final class DockMagnifier: ObservableObject {
+    /// Position verticale du pointeur (coordonnées de la fenêtre), ou nil s'il n'est pas sur la goutte.
+    @Published var pointer: CGFloat?
+    /// Centre vertical de chaque icône au repos (coordonnées de la fenêtre).
+    private(set) var centers: [Int: CGFloat] = [:]
+    /// Icônes qui ne grossissent pas (« +3 »).
+    var fixed: Set<Int> = []
+
+    static let maxScale: CGFloat = 1.3
+    /// Distance (en points) au-delà de laquelle une icône ne grossit plus.
+    static let reach: CGFloat = 74
+
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Mesures de la mise en page : retenues seulement au repos.
+    func measured(_ values: [Int: CGFloat]) {
+        if pointer == nil { centers = values }
+    }
+
+    func scale(_ index: Int) -> CGFloat {
+        guard !reduceMotion, !fixed.contains(index), let pointer, let center = centers[index] else { return 1 }
+        let t = max(0, 1 - abs(pointer - center) / Self.reach)
+        // Courbe douce : maximale sous le pointeur, nulle au bord de la zone.
+        return 1 + (Self.maxScale - 1) * t * t * (3 - 2 * t)
+    }
+
+    /// Décalage du dock qui fait s'étirer la goutte autour du pointeur : vers le haut de la croissance
+    /// des icônes au-dessus, vers le bas de celle des icônes en dessous.
+    var shift: CGFloat {
+        guard let pointer else { return 0 }
+        var above: CGFloat = 0, total: CGFloat = 0
+        for (index, center) in centers {
+            let grow = (scale(index) - 1) * DockController.bubble
+            let fractionAbove = max(0, min(1, (pointer - center) / DockController.bubble + 0.5))
+            above += grow * fractionAbove
+            total += grow
+        }
+        return (total - 2 * above) / 2
+    }
+}
+
+private struct DockCenterKey: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+extension View {
+    /// Une icône de la goutte : sa place grandit avec elle, la goutte s'allonge d'autant.
+    fileprivate func dockMagnified(_ index: Int, _ magnifier: DockMagnifier, space: String, grows: Bool = true) -> some View {
+        if grows { magnifier.fixed.remove(index) } else { magnifier.fixed.insert(index) }
+        let scale = magnifier.scale(index)
+        return self
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: DockCenterKey.self, value: [index: geo.frame(in: .global).midY])
+            })
+            .scaleEffect(scale)
+            .frame(height: grows ? DockController.bubble * scale : nil)
+            .zIndex(Double(scale))
+    }
+
+    /// La goutte qui contient les icônes : suit le pointeur.
+    fileprivate func dockMagnifying(_ magnifier: DockMagnifier, space: String) -> some View {
+        self
+            .onPreferenceChange(DockCenterKey.self) { magnifier.measured($0) }
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                switch phase {
+                case .active(let location):
+                    withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.85)) { magnifier.pointer = location.y }
+                case .ended:
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { magnifier.pointer = nil }
+                }
+            }
     }
 }

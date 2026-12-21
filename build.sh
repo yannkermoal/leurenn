@@ -57,16 +57,23 @@ IDENTITY=""
 # Paquet public (release) ou SIGN_IDENTITY=- : signature « ad hoc », sans certificat personnel.
 CANDIDATES=("${SIGN_IDENTITY:-}" "TouchPresent Dev" "PresenTouche Dev")
 if [ "${1:-}" = "release" ] || [ "${SIGN_IDENTITY:-}" = "-" ]; then CANDIDATES=(); fi
+# Certificat Developer ID valide : utilisé en priorité, aussi pour « install », pour que l'app installée
+# garde la même signature que les releases (et que macOS garde ses autorisations).
+DEVELOPER_ID=""
+if [ -z "${SIGN_IDENTITY:-}" ]; then
+  DEVELOPER_ID=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Developer ID Application: / {print $2; exit}')
+fi
+if [ -n "$DEVELOPER_ID" ]; then CANDIDATES=(); IDENTITY="$DEVELOPER_ID"; fi
 for name in "${CANDIDATES[@]+"${CANDIDATES[@]}"}"; do
   [ -z "$name" ] && continue
   IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk -v n="\"$name\"" 'index($0, n) {print $2; exit}')
   [ -n "$IDENTITY" ] && break
 done
-# Release : certificat Developer ID s'il est là (identité valide uniquement).
+# Release : notarisée si le certificat Developer ID et le profil notarytool sont là.
 NOTARY_PROFILE="${NOTARY_PROFILE:-TouchPresent}"
 NOTARIZE=""
 if [ "${1:-}" = "release" ] && [ "${SIGN_IDENTITY:-}" != "-" ]; then
-  IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Developer ID Application: / {print $2; exit}')
+  IDENTITY="$DEVELOPER_ID"
   if [ -n "$IDENTITY" ]; then
     if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
       NOTARIZE=1
@@ -77,7 +84,7 @@ if [ "${1:-}" = "release" ] && [ "${SIGN_IDENTITY:-}" != "-" ]; then
 fi
 SIGN="${IDENTITY:--}"
 [ -z "$IDENTITY" ] && echo "   (signature « ad hoc », sans certificat)"
-if [ "${1:-}" = "release" ] && [ -n "$IDENTITY" ]; then
+if [ -n "$IDENTITY" ] && [ "$IDENTITY" = "$DEVELOPER_ID" ]; then
   # Exécution renforcée et horodatage : exigés par la notarisation.
   for lib in "$APP"/Contents/Frameworks/*.dylib; do
     codesign --force --timestamp --options runtime --sign "$SIGN" "$lib"
@@ -120,6 +127,35 @@ case "${1:-}" in
       ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
       spctl --assess --type execute "$APP" && echo "✅ Notariée et acceptée par Gatekeeper"
     fi
-    echo "✅ $ZIP (à joindre à une release GitHub)"
+    echo "✅ $ZIP (mises à jour automatiques)"
+
+    # Image disque pour une première installation : l'app et un raccourci vers Applications.
+    # Ouverte depuis l'image, l'app propose aussi de se ranger toute seule (AppMover.swift).
+    DMG="$BUILD_DIR/TouchPresent-$VERSION.dmg"
+    STAGE="$BUILD_DIR/dmg"
+    rm -rf "$STAGE" "$DMG"
+    mkdir -p "$STAGE"
+    ditto "$APP" "$STAGE/$APP_NAME.app"
+    ln -s /Applications "$STAGE/Applications"
+    hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
+    rm -rf "$STAGE"
+    if [ -n "$IDENTITY" ]; then
+      codesign --force --timestamp --sign "$SIGN" "$DMG"
+    fi
+    if [ -n "$NOTARIZE" ]; then
+      echo "→ Notarisation de l'image disque…"
+      RESULT=$(xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+      STATUS=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
+      if [ "$STATUS" != "Accepted" ]; then
+        SUBMISSION=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
+        echo "❌ Notarisation de l'image disque refusée ($STATUS). Détail :"
+        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" --keychain-profile "$NOTARY_PROFILE" || true
+        exit 1
+      fi
+      xcrun stapler staple "$DMG"
+      spctl --assess --type open --context context:primary-signature "$DMG" && echo "✅ Image disque notariée"
+    fi
+    echo "✅ $DMG (première installation)"
+    echo "   → joindre le .dmg et le .zip à la release GitHub"
     ;;
 esac

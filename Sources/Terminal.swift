@@ -41,7 +41,7 @@ final class ShellSession: ObservableObject {
     private static let interactive: Set<String> = ["vim", "vi", "nvim", "nano", "emacs", "top", "htop", "btop", "less",
                                                    "more", "man", "ssh", "sudo", "tmux", "screen"]
     /// Interpréteurs : dans l'app Terminal seulement lancés seuls (sinon « python3 script.py » s'exécute ici).
-    private static let repls: Set<String> = ["python3", "python", "node", "irb", "mysql", "psql", "sqlite3", "claude"]
+    private static let repls: Set<String> = ["python3", "python", "node", "irb", "mysql", "psql", "sqlite3"]
 
     var isRunning: Bool { running != nil }
 
@@ -74,7 +74,8 @@ final class ShellSession: ObservableObject {
         if command == "clear" { clear(); return }
         let first = command.split(separator: " ").first.map(String.init) ?? ""
         if (Self.interactive.contains(first) && !command.contains("|") && !command.contains("--version"))
-            || (Self.repls.contains(first) && command == first) {
+            || (Self.repls.contains(first) && command == first)
+            || CodingAgent.isInteractive(command) {
             let entry = Entry(command: command, directory: directory)
             entry.openedInTerminal = true
             entries.append(entry)
@@ -89,10 +90,13 @@ final class ShellSession: ObservableObject {
         let cwdFile = FileManager.default.temporaryDirectory
             .appendingPathComponent("touchpresent-cwd-\(entry.id.uuidString)")
         // La commande telle quelle, puis le dossier où elle a fini (pour que « cd » soit retenu).
+        // Alias du terminal de l'utilisateur, puis la commande telle quelle, puis le dossier où elle a fini
+        // (pour que « cd » soit retenu). La commande passe par eval pour que les alias s'y appliquent.
         let script = """
         trap 'print -r -- "$PWD" > "$TP_CWD_FILE" 2>/dev/null; exit 130' INT TERM
+        eval "$TP_ALIASES" 2>/dev/null
         cd -- "$TP_CWD" 2>/dev/null
-        \(command)
+        eval "$TP_COMMAND"
         __tp_status=$?
         print -r -- "$PWD" > "$TP_CWD_FILE" 2>/dev/null
         exit $__tp_status
@@ -100,8 +104,10 @@ final class ShellSession: ObservableObject {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-l", "-c", script]
-        var env = ProcessInfo.processInfo.environment
+        var env = ShellCommands.environment ?? ProcessInfo.processInfo.environment
         env["TP_CWD"] = directory
+        env["TP_ALIASES"] = ShellCommands.aliases
+        env["TP_COMMAND"] = command
         env["TP_CWD_FILE"] = cwdFile.path
         env["TERM"] = "dumb"
         env["NO_COLOR"] = "1"
@@ -133,6 +139,11 @@ final class ShellSession: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, let entry else { return }
                 if !rest.isEmpty, let text = String(data: rest, encoding: .utf8) { self.append(text, to: entry) }
+                if entry.output.contains("Operation not permitted") {
+                    self.append("\n→ macOS bloque cet accès pour Touch Present. Pour que ce terminal ait les mêmes accès que "
+                                + "l'app Terminal : Réglages Système › Confidentialité et sécurité › Accès complet au disque › "
+                                + "activer Touch Present (commande « Accès complet au disque » du lanceur).\n", to: entry)
+                }
                 entry.exitCode = proc.terminationStatus
                 entry.ended = Date()
                 if let newDirectory, !newDirectory.isEmpty, newDirectory != self.directory {
@@ -355,5 +366,126 @@ private struct TerminalEntryView: View {
 
     private static func duration(_ t: TimeInterval) -> String {
         t < 1 ? String(format: "%.0f ms", t * 1000) : t < 60 ? String(format: "%.1f s", t) : PresentationTimer.format(Int(t))
+    }
+}
+
+/// Reconnaît une saisie qui ressemble à une commande shell : premier mot présent dans le PATH,
+/// fonction intégrée de zsh, chemin, ou opérateurs du shell (|, &&, >, $…).
+enum ShellCommands {
+    private static let builtins: Set<String> = ["cd", "echo", "export", "alias", "source", "pwd", "type", "which",
+                                                "unset", "set", "history", "eval", "exec", "time", "for", "if", "print"]
+
+    // MARK: Environnement du terminal de l'utilisateur
+
+    /// Variables et alias d'un zsh interactif (ce que ~/.zprofile et ~/.zshrc définissent : PATH avec nvm,
+    /// pyenv…, variables exportées, alias). Lus une seule fois, à la première ouverture du lanceur, en
+    /// arrière-plan ; rien n'est préparé au démarrage de l'app.
+    private(set) static var environment: [String: String]?
+    private(set) static var aliases = ""
+    private static var preparing = false
+
+    /// Lance la lecture si elle n'a pas encore eu lieu (sans attendre).
+    static func prepare(then done: (() -> Void)? = nil) {
+        guard environment == nil, !preparing else { return }
+        preparing = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let captured = captureShell()
+            DispatchQueue.main.async {
+                environment = captured?.env ?? ProcessInfo.processInfo.environment
+                aliases = captured?.aliases ?? ""
+                preparing = false
+                done?()
+            }
+        }
+    }
+
+    static var path: String {
+        environment?["PATH"] ?? ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+    }
+
+    private static func captureShell() -> (env: [String: String], aliases: String)? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        // Repères : ~/.zshrc peut afficher autre chose avant.
+        process.arguments = ["-i", "-l", "-c", "print -rn -- __TP_ALIAS__; alias -L; print -rn -- __TP_ENV__; env -0"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        // Un ~/.zshrc qui attendrait quelque chose ne bloque pas le lanceur.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { if process.isRunning { process.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let text = String(decoding: data, as: UTF8.self)
+        guard let a = text.range(of: "__TP_ALIAS__", options: .backwards),
+              let e = text.range(of: "__TP_ENV__", options: .backwards), a.upperBound <= e.lowerBound else { return nil }
+        var env: [String: String] = [:]
+        for pair in text[e.upperBound...].split(separator: "\0") {
+            guard let eq = pair.firstIndex(of: "=") else { continue }
+            env[String(pair[..<eq])] = String(pair[pair.index(after: eq)...])
+        }
+        for key in ["PWD", "OLDPWD", "SHLVL", "_"] { env.removeValue(forKey: key) }
+        guard env["PATH"] != nil else { return nil }
+        return (env, String(text[a.upperBound..<e.lowerBound]))
+    }
+
+    /// Le programme existe-t-il dans le PATH du terminal ? (Quelques vérifications de fichiers, rien de gardé.)
+    static func isInstalled(_ name: String) -> Bool {
+        guard !name.isEmpty, !name.contains("/") else { return false }
+        let dirs = path.split(separator: ":") + ["/bin", "/usr/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin"]
+        return dirs.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(name)") }
+    }
+
+    // MARK: Accès aux fichiers
+
+    /// Les commandes lancées d'ici ont les droits de Touch Present, pas ceux de l'app Terminal.
+    static func openFullDiskAccessSettings() {
+        let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!
+        NSWorkspace.shared.open(url)
+    }
+
+    static func looksLikeCommand(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let first = trimmed.split(separator: " ").first.map(String.init), !first.isEmpty else { return false }
+        if first.hasPrefix("./") || first.hasPrefix("/") || first.hasPrefix("~/") { return true }
+        if trimmed.contains(" | ") || trimmed.contains("&&") || trimmed.contains("$(") || trimmed.contains(" > ") { return true }
+        // « git status », « ls -la » : un mot connu suivi d'options ou d'arguments, ou seul.
+        return builtins.contains(first) || aliases.contains("alias \(first)=") || isInstalled(first)
+    }
+}
+
+/// Agents de code en ligne de commande. Leur interface plein écran s'ouvre dans l'app Terminal ;
+/// leurs formes non interactives (« claude -p … », « opencode run … ») répondent dans le lanceur.
+struct CodingAgent {
+    let command: String
+    let title: String
+    let symbol: String
+    let keywords: [String]
+    /// Options ou sous-commandes qui donnent une réponse sans interface (affichée dans le lanceur).
+    let printForms: [String]
+
+    static let all = [
+        CodingAgent(command: "claude", title: "Claude Code", symbol: "sparkle", keywords: ["claude", "anthropic", "agent", "ia", "code"],
+                    printForms: ["-p", "--print"]),
+        CodingAgent(command: "opencode", title: "opencode", symbol: "chevron.left.forwardslash.chevron.right",
+                    keywords: ["opencode", "agent", "ia", "code"], printForms: ["run"]),
+        CodingAgent(command: "codex", title: "Codex", symbol: "circle.hexagongrid", keywords: ["codex", "openai", "agent", "ia", "code"],
+                    printForms: ["exec", "e"]),
+        CodingAgent(command: "gemini", title: "Gemini CLI", symbol: "sparkles", keywords: ["gemini", "google", "agent", "ia", "code"],
+                    printForms: ["-p", "--prompt"]),
+    ]
+
+    /// Les agents présents sur ce Mac.
+    static var installed: [CodingAgent] { all.filter { ShellCommands.isInstalled($0.command) } }
+
+    /// « claude », « opencode ~/projet », « claude "corrige le test" » : interface plein écran.
+    static func isInteractive(_ command: String) -> Bool {
+        let words = command.split(separator: " ").map(String.init)
+        guard let first = words.first, let agent = all.first(where: { $0.command == first }) else { return false }
+        let rest = words.dropFirst()
+        if rest.contains(where: { $0 == "--version" || $0 == "-v" || $0 == "--help" || $0 == "-h" }) { return false }
+        if command.contains("|") { return false }
+        return !rest.contains(where: { agent.printForms.contains($0) })
     }
 }
