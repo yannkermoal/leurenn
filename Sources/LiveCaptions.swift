@@ -12,6 +12,12 @@ final class LiveCaptions: ObservableObject {
     /// Phrases déjà terminées (les deux dernières restent affichées) et phrase en cours.
     @Published private(set) var done: [String] = []
     @Published private(set) var current = ""
+    /// Mots entendus avec leur heure (les 400 derniers) : diapos qui suivent la voix, coach en direct.
+    private(set) var heard: [(time: Date, word: String)] = []
+    @Published private(set) var heardCount = 0
+    /// Qui a besoin de la reconnaissance : « captions » (sous-titres visibles), « voice », « coach ».
+    private var clients: Set<String> = []
+    private var wordsInRequest = 0
 
     private let engine = AVAudioEngine()
     private var recognizer: SFSpeechRecognizer?
@@ -21,15 +27,40 @@ final class LiveCaptions: ObservableObject {
     private var silenceTimer: Timer?
     private var window: NSPanel?
 
-    func toggle() { isOn ? stop() : start() }
+    /// Sous-titres visibles affichés.
+    var showsCaptions: Bool { clients.contains("captions") }
 
-    func start() {
+    func toggle() { showsCaptions ? release("captions") : require("captions") }
+    func start() { require("captions") }
+    func stop() { release("captions") }
+
+    /// Démarre la reconnaissance pour `client` (sous-titres affichés seulement pour « captions »).
+    func require(_ client: String) {
+        clients.insert(client)
+        if isOn { updateWindow(); NotificationCenter.default.post(name: .captionsChanged, object: nil); return }
+        begin()
+    }
+
+    func release(_ client: String) {
+        clients.remove(client)
+        if clients.isEmpty { shutdown() } else { updateWindow() }
+        NotificationCenter.default.post(name: .captionsChanged, object: nil)
+    }
+
+    func uses(_ client: String) -> Bool { clients.contains(client) }
+
+    private func updateWindow() {
+        if showsCaptions, isOn { if window == nil { showWindow() } } else { window?.orderOut(nil); window = nil }
+    }
+
+    private func begin() {
         guard !isOn else { return }
         Task { @MainActor in
             let status = await withCheckedContinuation { cont in
                 SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
             }
             guard status == .authorized, await MicRecorder.permission() else {
+                self.clients.removeAll()
                 Toast.show(icon: "captions.bubble", title: "Sous-titres",
                            message: "Autorisez le micro et la reconnaissance vocale dans Réglages Système › Confidentialité.",
                            autoHide: 6)
@@ -65,12 +96,13 @@ final class LiveCaptions: ObservableObject {
             let timer = Timer(timeInterval: 50, repeats: true) { [weak self] _ in self?.beginRequest() }
             RunLoop.main.add(timer, forMode: .common)
             self.restartTimer = timer
-            self.showWindow()
+            self.heard = []
+            self.updateWindow()
             NotificationCenter.default.post(name: .captionsChanged, object: nil)
         }
     }
 
-    func stop() {
+    private func shutdown() {
         guard isOn else { return }
         isOn = false
         restartTimer?.invalidate()
@@ -97,15 +129,33 @@ final class LiveCaptions: ObservableObject {
         request.addsPunctuation = true
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
         self.request = request
+        wordsInRequest = 0
         task = recognizer.recognitionTask(with: request) { [weak self] result, _ in
             guard let self, let result else { return }
             DispatchQueue.main.async {
                 guard self.request === request else { return }
                 self.current = result.bestTranscription.formattedString
+                self.record(result.bestTranscription.segments.map(\.substring))
                 if result.isFinal { self.commit(self.current) }
                 self.scheduleSilence()
             }
         }
+    }
+
+    /// Ajoute les nouveaux mots de la reconnaissance en cours (elle renvoie toute la phrase à chaque fois).
+    private func record(_ words: [String]) {
+        guard words.count > wordsInRequest else { return }
+        let now = Date()
+        heard += words[wordsInRequest...].map { (now, $0) }
+        if heard.count > 400 { heard.removeFirst(heard.count - 400) }
+        wordsInRequest = words.count
+        heardCount += 1
+    }
+
+    /// Ajoute des mots comme s'ils venaient d'être entendus (essais).
+    func simulate(_ text: String, at time: Date = Date()) {
+        heard += text.split(separator: " ").map { (time, String($0)) }
+        heardCount += 1
     }
 
     private func commit(_ text: String) {

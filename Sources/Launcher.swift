@@ -165,9 +165,29 @@ enum LauncherSources {
             }
         }
         let rehearsal = RehearsalCoach.shared.isRecording
-        let captions = LiveCaptions.shared.isOn
+        let captions = LiveCaptions.shared.showsCaptions
         let recording = ScreenRecorder.shared.isRecording
         var list = agents + slideShows + [
+            cmd("fixError", "Corriger l'erreur à l'écran avec un agent de code", "ant.fill", .orange, nil,
+                ["erreur", "bug", "corriger", "fix", "agent", "claude", "codex", "capture", "debug", "terminal"]) {
+                ScreenAgent.start()
+            },
+            cmd("screenMemory", "Mémoire de l'écran : retrouver un texte vu", "brain.head.profile", .indigo, nil,
+                ["mémoire", "retrouver", "vu", "écran", "historique", "recherche", "rewind", "souvenir"]) {
+                ScreenMemory.shared.showSearch()
+            },
+            cmd("audience", "Questions du public (QR code)", "person.3.sequence.fill", .cyan, nil,
+                ["questions", "public", "audience", "q&a", "sondage", "voter", "salle"]) {
+                RemoteControl.shared.start(audience: true)
+            },
+            cmd("coach", LiveCoach.shared.isOn ? "Arrêter le coach en direct" : "Coach en direct (débit, « euh », temps)",
+                "gauge.with.needle.fill", .mint, nil, ["coach", "débit", "direct", "présentation", "parler", "euh", "live"]) {
+                LiveCoach.shared.toggle()
+            },
+            cmd("voiceFollow", VoiceFollow.shared.isOn ? "Ne plus suivre ma voix" : "Diapos qui suivent ma voix",
+                "waveform.and.mic", .purple, nil, ["voix", "diapo", "automatique", "suivre", "mains libres", "diaporama"]) {
+                VoiceFollow.shared.toggle()
+            },
             cmd("record", recording ? "Arrêter l'enregistrement vidéo" : "Enregistrer l'écran en vidéo",
                 recording ? "stop.circle.fill" : "record.circle", .red, nil,
                 ["vidéo", "enregistrer", "filmer", "screencast", "record", "tuto", "démo", "mp4"]) {
@@ -440,7 +460,7 @@ final class LauncherModel: ObservableObject {
     }
 
     private func rebuildIndex() {
-        index = LauncherSources.commands(self) + SystemCommands.items + WindowManager.launcherItems + SnippetStore.shared.launcherItems + apps + LauncherSources.systemSettings + LauncherSources.folders()
+        index = LauncherSources.commands(self) + SystemCommands.items + WindowManager.launcherItems + VideoStudio.launcherItems + SnippetStore.shared.launcherItems + apps + LauncherSources.systemSettings + LauncherSources.folders()
         update()
     }
 

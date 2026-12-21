@@ -78,6 +78,9 @@ final class Settings {
             "keepMeetingAudio": true,
             "detectMeetings": true,
             "demoOnScreenShare": true,
+            "screenMemoryEnabled": false,
+            "screenMemoryDays": 7,
+            "coachSlideSeconds": 120.0,
             "workHoursOnly": false,
             "workStart": 9 * 60,
             "workEnd": 18 * 60,
@@ -206,6 +209,12 @@ final class Settings {
     /// Proposer d'enregistrer quand une app de réunion est ouverte.
     var detectMeetings: Bool { get { bool("detectMeetings") } set { set(newValue, "detectMeetings") } }
     var demoOnScreenShare: Bool { get { bool("demoOnScreenShare") } set { set(newValue, "demoOnScreenShare") } }
+    /// Mémoire de l'écran : désactivée par défaut, seulement dans les apps choisies.
+    var screenMemoryEnabled: Bool { get { bool("screenMemoryEnabled") } set { set(newValue, "screenMemoryEnabled") } }
+    var screenMemoryApps: [String] {
+        get { defaults.stringArray(forKey: "screenMemoryApps") ?? [] } set { set(newValue, "screenMemoryApps") }
+    }
+    var screenMemoryDays: Int { get { defaults.integer(forKey: "screenMemoryDays") } set { set(newValue, "screenMemoryDays") } }
 
     // MARK: Temps et concentration (réglages façon Rize)
 

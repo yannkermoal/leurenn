@@ -637,6 +637,53 @@ private struct SettingsDetail: View {
             Text("Tapez le mot-clé n'importe où (par exemple « ;mail ») : il est remplacé par le texte. Aussi dans le lanceur. Variables : {date}, {heure}, {presse-papiers}. Demande « Surveillance de l'entrée » et « Accessibilité » ; les champs de mot de passe ne sont jamais lus.")
         }
         Section {
+            Toggle("Garder le texte des fenêtres que je lis", isOn: Binding(
+                get: { s.screenMemoryEnabled },
+                set: { s.screenMemoryEnabled = $0; ScreenMemory.shared.refresh() }))
+            if s.screenMemoryEnabled {
+                ForEach(s.screenMemoryApps, id: \.self) { id in
+                    HStack(spacing: 8) {
+                        AppIconView(bundleID: id)
+                        Text(AppNames.name(id))
+                        Spacer()
+                        Button {
+                            s.screenMemoryApps.removeAll { $0 == id }
+                            ScreenMemory.shared.refresh()
+                        } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                RunningAppMenu(title: "Lire aussi cette app…", exclude: s.screenMemoryApps) {
+                    s.screenMemoryApps.append($0)
+                    ScreenMemory.shared.refresh()
+                }
+                Picker("Garder pendant", selection: bind(\.screenMemoryDays)) {
+                    Text("1 jour").tag(1)
+                    Text("7 jours").tag(7)
+                    Text("1 mois").tag(30)
+                }
+                HStack {
+                    Button("Rechercher…") { ScreenMemory.shared.showSearch() }
+                    Spacer()
+                    Button("Tout effacer…", role: .destructive) {
+                        let alert = NSAlert()
+                        alert.messageText = "Effacer la mémoire de l'écran ?"
+                        alert.informativeText = "Tout le texte gardé est supprimé de ce Mac. Cette action est définitive."
+                        alert.addButton(withTitle: "Effacer")
+                        alert.addButton(withTitle: "Annuler")
+                        alert.buttons.first?.hasDestructiveAction = true
+                        if alert.runModal() == .alertFirstButtonReturn { ScreenMemory.shared.eraseAll() }
+                    }
+                }
+            }
+        } header: {
+            Text("Mémoire de l'écran")
+        } footer: {
+            Text("Toutes les 45 secondes, le texte de la fenêtre au premier plan est lu sur ce Mac, seulement dans les apps de cette liste. Aucune image n'est gardée, rien ne quitte le Mac, et les fenêtres de mots de passe ou de navigation privée sont ignorées. Retrouvez-le dans le lanceur : « Mémoire de l'écran ».")
+        }
+        Section {
             ForEach(s.clipboardExcluded, id: \.self) { id in
                 HStack(spacing: 8) {
                     AppIconView(bundleID: id)
@@ -1243,7 +1290,7 @@ private struct ModelRow: View {
     }
 }
 
-private struct AppIconView: View {
+struct AppIconView: View {
     let bundleID: String
     var body: some View {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {

@@ -13,17 +13,41 @@ final class RemoteControl: ObservableObject {
     @Published private(set) var isOn = false
     @Published private(set) var address: String?
     @Published private(set) var clients = 0
+    /// Adresse de la page publique des questions (sans les commandes de la télécommande).
+    @Published private(set) var publicAddress: String?
+    @Published private(set) var questions: [Question] = []
     private var listener: NWListener?
     private(set) var token = ""
+    private(set) var publicToken = ""
+    private var lastAsk: [String: Date] = [:]
+    private var nextQuestionID = 1
+
+    struct Question: Identifiable, Equatable {
+        let id: Int
+        let text: String
+        var votes = 0
+        var voters: Set<String> = []
+        var answered = false
+        let time = Date()
+    }
     private var window: NSPanel?
     private var lastSeen: [String: Date] = [:]
     private let queue = DispatchQueue(label: "TouchPresent.remote")
 
     func toggle() { isOn ? stop() : start() }
 
-    func start() {
-        guard !isOn else { showWindow(); return }
+    /// Onglet ouvert dans la fenêtre : la télécommande, ou le QR code des questions du public.
+    let tab = RemoteTab()
+
+    private var showsWindowWhenReady = true
+
+    /// `window: false` : sans fenêtre (le QR code est déjà sur les diapos).
+    func start(audience: Bool = false, window: Bool = true) {
+        tab.audience = audience
+        showsWindowWhenReady = window
+        guard !isOn else { if window { showWindow() }; return }
         token = Self.makeToken()
+        publicToken = Self.makeToken()
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
         let listener: NWListener
@@ -44,10 +68,12 @@ final class RemoteControl: ObservableObject {
                 case .ready:
                     if let port = listener.port?.rawValue, let ip = Self.localIPv4() {
                         self.address = "http://\(ip):\(port)/?t=\(self.token)"
+                        self.publicAddress = "http://\(ip):\(port)/q?p=\(self.publicToken)"
                     } else {
                         self.address = nil
+                        self.publicAddress = nil
                     }
-                    self.showWindow()
+                    if self.showsWindowWhenReady { self.showWindow() }
                 case .failed(let error):
                     Toast.show(icon: "iphone.slash", title: "Télécommande", message: error.localizedDescription, autoHide: 5)
                     self.stop()
@@ -61,10 +87,12 @@ final class RemoteControl: ObservableObject {
     }
 
     func stop() {
+        if SlideShow.shared.showsAudienceQR { SlideShow.shared.toggleAudienceQR() }
         listener?.cancel()
         listener = nil
         isOn = false
         address = nil
+        publicAddress = nil
         clients = 0
         window?.orderOut(nil)
         window = nil
@@ -109,7 +137,26 @@ final class RemoteControl: ObservableObject {
         guard parts.count >= 2, parts[0] == "GET" || parts[0] == "POST",
               let components = URLComponents(string: String(parts[1])) else { return Self.http(400, "text/plain", "Requête invalide") }
         let query = Dictionary((components.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
-        guard query["t"] == token, !token.isEmpty else { return Self.http(403, "text/plain", "Code de la télécommande manquant ou périmé.") }
+        let presenter = !token.isEmpty && query["t"] == token
+        let audience = !publicToken.isEmpty && query["p"] == publicToken
+        // Page publique : poser une question, voter. Jamais les commandes de la télécommande.
+        switch components.path {
+        case "/q" where audience:
+            return Self.http(200, "text/html; charset=utf-8", Self.publicPage)
+        case "/questions" where audience || presenter:
+            return Self.http(200, "application/json", questionsJSON(for: peer))
+        case "/ask" where audience:
+            ask(query["text"] ?? "", from: peer)
+            return Self.http(200, "application/json", questionsJSON(for: peer))
+        case "/vote" where audience:
+            vote(Int(query["id"] ?? "") ?? -1, from: peer)
+            return Self.http(200, "application/json", questionsJSON(for: peer))
+        case "/answer" where presenter:
+            if let i = questions.firstIndex(where: { $0.id == Int(query["id"] ?? "") }) { questions[i].answered.toggle() }
+            return Self.http(200, "application/json", questionsJSON(for: peer))
+        default: break
+        }
+        guard presenter else { return Self.http(403, "text/plain", "Code de la télécommande manquant ou périmé.") }
         lastSeen[peer] = Date()
         clients = lastSeen.values.filter { Date().timeIntervalSince($0) < 6 }.count
         switch components.path {
@@ -125,6 +172,46 @@ final class RemoteControl: ObservableObject {
         }
     }
 
+    // MARK: Questions du public
+
+    func ask(_ raw: String, from peer: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+        guard (3...280).contains(text.count), questions.count < 300 else { return }
+        // Une question toutes les 15 s par appareil, pas de doublon.
+        if let last = lastAsk[peer], Date().timeIntervalSince(last) < 15 { return }
+        guard !questions.contains(where: { $0.text.lowercased() == text.lowercased() }) else { return }
+        lastAsk[peer] = Date()
+        questions.append(Question(id: nextQuestionID, text: text, votes: 1, voters: [peer]))
+        nextQuestionID += 1
+    }
+
+    func toggleAnswered(_ id: Int) {
+        if let i = questions.firstIndex(where: { $0.id == id }) { questions[i].answered.toggle() }
+    }
+
+    func vote(_ id: Int, from peer: String) {
+        guard let i = questions.firstIndex(where: { $0.id == id }), !questions[i].voters.contains(peer) else { return }
+        questions[i].voters.insert(peer)
+        questions[i].votes += 1
+    }
+
+    /// Questions sans réponse d'abord, les plus votées en tête.
+    var ranked: [Question] {
+        questions.sorted { a, b in
+            if a.answered != b.answered { return !a.answered }
+            if a.votes != b.votes { return a.votes > b.votes }
+            return a.time < b.time
+        }
+    }
+
+    func questionsJSON(for peer: String) -> String {
+        let list: [[String: Any]] = ranked.map {
+            ["id": $0.id, "text": $0.text, "votes": $0.votes, "answered": $0.answered, "mine": $0.voters.contains(peer)]
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: ["questions": list])) ?? Data("{}".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+
     func perform(_ command: String) {
         let show = SlideShow.shared
         switch command {
@@ -136,6 +223,7 @@ final class RemoteControl: ObservableObject {
         case "timer": OverlayManager.shared.timer.toggle()
         case "captions": LiveCaptions.shared.toggle()
         case "spotlight": OverlayManager.shared.toggleSpotlight()
+        case "qr": SlideShow.shared.toggleAudienceQR()
         default: break
         }
     }
@@ -148,7 +236,7 @@ final class RemoteControl: ObservableObject {
             "elapsed": Int(timer.elapsed),
             "timerRunning": timer.isRunning,
             "drawing": OverlayManager.shared.isDrawing,
-            "captions": LiveCaptions.shared.isOn,
+            "captions": LiveCaptions.shared.showsCaptions,
         ]
         if show.isOn, let slide = show.current {
             state["index"] = show.index + 1
@@ -211,7 +299,7 @@ final class RemoteControl: ObservableObject {
 
     private func showWindow() {
         if let window { window.orderFrontRegardless(); return }
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 470),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 500),
                             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "Télécommande"
         panel.titlebarAppearsTransparent = true
@@ -258,8 +346,18 @@ final class RemoteControl: ObservableObject {
     <button onclick="cmd('clear')">🧽<br>Effacer</button>
     <button id="timerBtn" onclick="cmd('timer')">⏱<br>Minuteur</button>
     <button id="captions" onclick="cmd('captions')">💬<br>Sous-titres</button></div>
+    <div class="card" id="qcard" style="display:none;margin-top:12px"><div class="count">Questions du public
+    <button style="float:right;height:28px;font-size:12px;padding:0 10px" onclick="cmd('qr')">QR à l'écran</button></div>
+    <div id="qlist"></div></div>
     <div class="muted" id="status"></div>
     <script>
+    async function questions(){try{const r=await fetch('/questions?t='+t,{cache:'no-store'});const d=await r.json();
+    const q=d.questions||[];$('qcard').style.display='block';const l=$('qlist');l.innerHTML='';
+    if(!q.length){l.textContent='Aucune question pour l’instant.';l.className='next';return}l.className='';
+    q.slice(0,8).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #ffffff10'+(x.answered?';opacity:.45':'');
+    const v=document.createElement('b');v.textContent='▲ '+x.votes;v.style.minWidth='44px';const tx=document.createElement('span');tx.textContent=x.text;tx.style.flex='1';
+    const b=document.createElement('button');b.textContent=x.answered?'↺':'✓';b.style.cssText='height:34px;width:40px;font-size:15px';
+    b.onclick=()=>fetch('/answer?t='+t+'&id='+x.id).then(questions);row.append(v,tx,b);l.append(row)})}catch(e){}}
     const t=new URLSearchParams(location.search).get('t');
     const $=id=>document.getElementById(id);
     function fmt(s){const m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0')}
@@ -273,27 +371,94 @@ final class RemoteControl: ObservableObject {
     async function get(path){try{const r=await fetch(path+(path.includes('?')?'&':'?')+'t='+t,{cache:'no-store'});
     if(!r.ok)throw 0;show(await r.json())}catch(e){$('status').textContent='Mac injoignable : même Wi-Fi ?'}}
     function cmd(c){if(navigator.vibrate)navigator.vibrate(10);get('/cmd?c='+c)}
-    get('/state');setInterval(()=>get('/state'),1000);
+    get('/state');setInterval(()=>get('/state'),1000);questions();setInterval(questions,2500);
+    </script></body></html>
+    """
+}
+
+extension RemoteControl {
+    static let publicPage = """
+    <!doctype html><html lang="fr"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Questions</title>
+    <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:16px -apple-system,system-ui,sans-serif;
+    background:#09090f;color:#f2f2f7;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+    h1{font-size:22px;margin:6px 0 14px}textarea{width:100%;min-height:86px;border-radius:16px;border:1px solid #ffffff22;
+    background:#15151f;color:#fff;font:16px -apple-system;padding:12px}button{border:0;border-radius:14px;color:#fff;
+    font:600 16px -apple-system;background:linear-gradient(135deg,#7cf9ff44,#b08cff77,#ff8ad944);padding:12px 18px;margin:10px 0 18px;width:100%}
+    .q{display:flex;gap:12px;align-items:center;background:#15151f;border:1px solid #ffffff14;border-radius:16px;padding:12px;margin-bottom:10px}
+    .q span{flex:1}.v{width:64px;margin:0;padding:8px 0;background:#1d1d2a}.v.mine{background:#b08cff66}.done{opacity:.45}
+    .muted{color:#9b9bb0;font-size:13px}</style></head><body>
+    <h1>Posez votre question</h1>
+    <textarea id="text" maxlength="280" placeholder="Votre question, anonyme"></textarea>
+    <button onclick="ask()">Envoyer</button><div class="muted" id="msg"></div>
+    <h1 style="font-size:17px">Questions (votez pour celles qui vous intéressent)</h1><div id="list"></div>
+    <script>
+    const p=new URLSearchParams(location.search).get('p');const $=id=>document.getElementById(id);
+    function render(d){const l=$('list');l.innerHTML='';(d.questions||[]).forEach(x=>{const row=document.createElement('div');
+    row.className='q'+(x.answered?' done':'');const s=document.createElement('span');s.textContent=x.text;
+    const b=document.createElement('button');b.className='v'+(x.mine?' mine':'');b.textContent='▲ '+x.votes;
+    b.onclick=()=>call('/vote?id='+x.id);row.append(s,b);l.append(row)});if(!(d.questions||[]).length)l.innerHTML='<div class="muted">Aucune question pour l’instant.</div>'}
+    async function call(path){try{const r=await fetch(path+(path.includes('?')?'&':'?')+'p='+p,{cache:'no-store'});render(await r.json())}catch(e){}}
+    function ask(){const t=$('text').value.trim();if(t.length<3)return;call('/ask?text='+encodeURIComponent(t));$('text').value='';
+    $('msg').textContent='Merci, votre question est envoyée.';setTimeout(()=>$('msg').textContent='',4000)}
+    call('/questions');setInterval(()=>call('/questions'),3000);
     </script></body></html>
     """
 }
 
 struct RemoteControlView: View {
     @ObservedObject var remote: RemoteControl
+    @ObservedObject private var tab: RemoteTab
+
+    init(remote: RemoteControl) {
+        self.remote = remote
+        tab = remote.tab
+    }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Text("Scannez avec l'appareil photo du téléphone")
+        VStack(spacing: 12) {
+            Picker("", selection: $tab.audience) {
+                Text("Ma télécommande").tag(false)
+                Text("Questions du public").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.top, 30)
+            Text(tab.audience ? "À montrer au public (Q dans le diaporama)" : "Scannez avec l'appareil photo du téléphone")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                .padding(.top, 30)
-            if let address = remote.address, let image = RemoteControl.qrImage(address) {
-                Image(nsImage: image).interpolation(.none).resizable().frame(width: 230, height: 230)
+            if let address = tab.audience ? remote.publicAddress : remote.address, let image = RemoteControl.qrImage(address) {
+                // Avec des questions, le QR code rétrécit pour laisser la place à la liste.
+                let side: CGFloat = tab.audience && !remote.questions.isEmpty ? 130 : 230
+                Image(nsImage: image).interpolation(.none).resizable().frame(width: side, height: side)
                     .padding(10).background(RoundedRectangle(cornerRadius: 18).fill(.white))
                 Text(address).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary)
                     .textSelection(.enabled).lineLimit(2).multilineTextAlignment(.center)
             } else {
                 Text("Pas de réseau local : connectez le Mac en Wi-Fi ou en Ethernet.")
                     .font(.system(size: 13)).multilineTextAlignment(.center).frame(height: 250)
+            }
+            if tab.audience, !remote.questions.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(remote.ranked) { q in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text("▲ \(q.votes)").font(.system(size: 11.5, weight: .bold).monospacedDigit())
+                                    .frame(width: 38, alignment: .leading)
+                                Text(q.text).font(.system(size: 12.5)).lineLimit(3)
+                                Spacer(minLength: 0)
+                                Button { remote.toggleAnswered(q.id) } label: {
+                                    Image(systemName: q.answered ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                                }
+                                .buttonStyle(.plain)
+                                .help(q.answered ? "Remettre dans la liste" : "Répondu")
+                            }
+                            .opacity(q.answered ? 0.45 : 1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            } else {
+                Spacer(minLength: 0)
             }
             Text(remote.clients > 0 ? "Téléphone connecté" : "Le téléphone doit être sur le même réseau Wi-Fi.")
                 .font(.system(size: 12)).foregroundStyle(remote.clients > 0 ? .green : .secondary)
@@ -305,6 +470,10 @@ struct RemoteControlView: View {
             .controlSize(.small)
         }
         .padding(.horizontal, 20).padding(.bottom, 16)
-        .frame(width: 340, height: 470)
+        .frame(width: 340, height: 500)
     }
+}
+
+final class RemoteTab: ObservableObject {
+    @Published var audience = false
 }

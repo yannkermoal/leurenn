@@ -376,7 +376,8 @@ final class PostItController: NSObject, NSWindowDelegate {
             onCollapse: { [weak self, weak note] in if let note { self?.setCollapsed(note, !note.collapsed) } },
             onPin: { [weak self, weak note] in if let note { self?.setPinned(note, !note.pinned) } },
             onAlign: { [weak self] in self?.alignAll() },
-            onPresent: { [weak note] in if let note { SlideShow.shared.present(note.text) } }))
+            onPresent: { [weak note] in if let note { SlideShow.shared.present(note.text) } },
+            onSlidesAI: { [weak note] in if let note { SlideAI.generate(from: note) } }))
         // La fenêtre décide de la taille (réduit ou déplié), pas le contenu SwiftUI.
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -657,6 +658,7 @@ struct PostItView: View {
     var onPin: () -> Void = {}
     var onAlign: () -> Void = {}
     var onPresent: () -> Void = {}
+    var onSlidesAI: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -673,6 +675,9 @@ struct PostItView: View {
                 }
                 Spacer(minLength: 4)
                 if !note.collapsed {
+                    Button(action: onSlidesAI) { Image(systemName: "sparkles") }
+                        .buttonStyle(.plain)
+                        .help("Transformer en diaporama avec l'IA (Claude ou Gemini) : un nouveau post-it, prêt à présenter")
                     Button(action: onPresent) { Image(systemName: "play.rectangle") }
                         .buttonStyle(.plain)
                         .help("Présenter en diaporama plein écran (une diapo par titre # ou ##, ou par ligne ---)")

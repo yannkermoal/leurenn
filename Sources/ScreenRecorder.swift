@@ -42,6 +42,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
                 if #available(macOS 15.0, *) { withMic = await MicRecorder.permission() } else { withMic = false }
                 if camera { await CameraBubble.shared.show(on: screen) }
                 try self.begin(display: display, scale: screen.backingScaleFactor, mic: withMic)
+                RecordingTracker.shared.start(screenFrame: screen.frame)
             } catch {
                 CameraBubble.shared.hide()
                 Toast.show(icon: "record.circle", title: "Enregistrement impossible",
@@ -140,6 +141,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
         let stream = self.stream
         self.stream = nil
         let url = output
+        let track = RecordingTracker.shared.stop()
         Task { @MainActor in
             try? await stream?.stopCapture()
             let writer: AVAssetWriter? = self.queue.sync {
@@ -162,9 +164,12 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
                            message: writer.error?.localizedDescription ?? "Erreur inconnue.", autoHide: 8)
                 return
             }
+            // Clics et curseur à côté de la vidéo : zoom automatique et version verticale.
+            track.save(for: url)
             Toast.show(icon: "film", title: "Vidéo enregistrée", message: url.deletingPathExtension().lastPathComponent,
                        primary: ("Ouvrir", { NSWorkspace.shared.open(url) }),
-                       secondary: ("Afficher", { NSWorkspace.shared.activateFileViewerSelecting([url]) }), autoHide: 12)
+                       secondary: track.clicks.isEmpty ? ("Afficher", { NSWorkspace.shared.activateFileViewerSelecting([url]) })
+                                                       : ("Zoom auto", { VideoStudio.makeZoom(url) }), autoHide: 12)
         }
     }
 

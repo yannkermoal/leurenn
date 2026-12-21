@@ -78,13 +78,20 @@ enum SlideParser {
 }
 
 /// Diaporama plein écran à partir d'un post-it (ou de tout texte Markdown).
-/// → Espace ↓ clic : suivante · ← ↑ clic droit : précédente · Début / Fin · D : dessiner · R : répétition · S : sous-titres · Échap : quitter.
+/// → Espace ↓ clic : suivante · ← ↑ clic droit : précédente · Début / Fin · D : dessiner · R : répétition · S : sous-titres ·
+/// V : suivre ma voix · C : coach en direct · Q : QR des questions du public · Échap : quitter.
 final class SlideShow: ObservableObject {
     static let shared = SlideShow()
 
     @Published private(set) var slides: [Slide] = []
     @Published private(set) var index = 0
     @Published private(set) var started = Date()
+    /// QR code des questions du public affiché sur les diapos (Q).
+    @Published private(set) var showsAudienceQR = false
+    /// Dernier diaporama présenté (pour la page de partage).
+    private(set) var lastMarkdown: String?
+    /// Heure d'affichage de la diapo en cours.
+    @Published private(set) var shownAt = Date()
     private var window: NSWindow?
     private var keyMonitor: Any?
     private var mouseMonitor: Any?
@@ -98,8 +105,10 @@ final class SlideShow: ObservableObject {
         let parsed = SlideParser.parse(markdown)
         guard !parsed.isEmpty else { return false }
         slides = parsed
+        lastMarkdown = markdown
         index = 0
         started = Date()
+        shownAt = started
         return true
     }
 
@@ -130,6 +139,11 @@ final class SlideShow: ObservableObject {
         NotificationCenter.default.post(name: .slideShowChanged, object: nil)
     }
 
+    func toggleAudienceQR() {
+        if !RemoteControl.shared.isOn { RemoteControl.shared.start(audience: true, window: false) }
+        withAnimation(.easeOut(duration: 0.2)) { showsAudienceQR.toggle() }
+    }
+
     func next() { go(to: index + 1) }
     func previous() { go(to: index - 1) }
 
@@ -138,11 +152,13 @@ final class SlideShow: ObservableObject {
         let clamped = max(0, min(slides.count - 1, newIndex))
         guard clamped != index else { return }
         withAnimation(.easeInOut(duration: 0.28)) { index = clamped }
+        shownAt = Date()
         NotificationCenter.default.post(name: .slideShowChanged, object: nil)
     }
 
     func stop() {
         guard let window else { return }
+        if VoiceFollow.shared.isOn { VoiceFollow.shared.toggle() }
         if OverlayManager.shared.isDrawing { OverlayManager.shared.toggleDrawing() }
         removeMonitors()
         window.orderOut(nil)
@@ -185,6 +201,9 @@ final class SlideShow: ObservableObject {
             case "d": OverlayManager.shared.toggleDrawing()
             case "r": RehearsalCoach.shared.toggle()
             case "s": LiveCaptions.shared.toggle()
+            case "v": VoiceFollow.shared.toggle()
+            case "c": LiveCoach.shared.toggle()
+            case "q": toggleAudienceQR()
             case "n": next()
             case "p": previous()
             default: return false
@@ -207,6 +226,7 @@ extension Notification.Name {
 
 struct SlideShowView: View {
     @ObservedObject var show: SlideShow
+    @ObservedObject var remote = RemoteControl.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -232,6 +252,21 @@ struct SlideShowView: View {
                     .padding(.horizontal, unit * 1.6)
                     .padding(.bottom, unit * 1.1)
                     progress(width: geo.size.width)
+                }
+                if show.showsAudienceQR, let address = remote.publicAddress, let qr = RemoteControl.qrImage(address) {
+                    VStack(spacing: unit * 0.4) {
+                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: unit * 6, height: unit * 6)
+                        Text("Vos questions").font(.system(size: unit * 0.75, weight: .bold, design: .rounded)).foregroundStyle(.black)
+                        if !remote.questions.isEmpty {
+                            Text("\(remote.questions.count) posée\(remote.questions.count > 1 ? "s" : "")")
+                                .font(.system(size: unit * 0.55)).foregroundStyle(.black.opacity(0.6))
+                        }
+                    }
+                    .padding(unit * 0.6)
+                    .background(RoundedRectangle(cornerRadius: unit * 0.6, style: .continuous).fill(.white))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(unit * 1.4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
                 }
             }
         }
@@ -378,5 +413,68 @@ private struct SlideView: View {
     func inline(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
+    }
+}
+
+// MARK: Diapos par l'IA
+
+/// Transforme un texte brut (notes, plan, article) en diaporama Markdown prêt à présenter, dans un nouveau post-it.
+/// Passe par Claude, ou Gemini à défaut (Réglages › IA) ; seul le texte du post-it est envoyé.
+enum SlideAI {
+    static let instructions = """
+        Tu prépares des présentations claires et percutantes, en français sauf si le texte est dans une autre langue.
+        Tu réponds uniquement avec du Markdown, sans phrase d'introduction ni bloc de code autour.
+        """
+
+    static func request(for text: String) -> String {
+        """
+        Transforme ce contenu en diaporama Markdown :
+        - une première diapo de titre : « # Titre » seul ;
+        - puis une diapo par idée, chacune commence par « ## Titre court » ;
+        - 3 à 5 puces courtes par diapo (« - »), 12 mots au plus par puce, sans phrase complète inutile ;
+        - sous chaque diapo, une ligne « Note : … » avec ce que l'orateur dit à voix haute (2 phrases au plus) ;
+        - 6 à 12 diapos au total, la dernière pour conclure (« ## Ce qu'il faut retenir » ou « ## Merci ») ;
+        - n'invente aucun chiffre, nom ou fait absent du contenu.
+
+        Contenu :
+        \(text)
+        """
+    }
+
+    /// Garde seulement le Markdown (retire un éventuel bloc ```markdown autour).
+    static func clean(_ answer: String) -> String {
+        var text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```") {
+            text = text.components(separatedBy: "\n").dropFirst().joined(separator: "\n")
+            if text.hasSuffix("```") { text = String(text.dropLast(3)) }
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+    }
+
+    static func generate(from note: PostIt) {
+        guard !note.isEmpty else {
+            Toast.show(icon: "sparkles", title: "Diapos par l'IA", message: "Écrivez d'abord vos idées dans le post-it.", autoHide: 3)
+            return
+        }
+        guard let provider = OnlineAI.title else {
+            Toast.show(icon: "sparkles", title: "Diapos par l'IA",
+                       message: "Ajoutez une clé Claude ou Gemini dans Réglages › IA.", autoHide: 5)
+            return
+        }
+        Toast.show(icon: "sparkles", title: "Diapos par l'IA", message: "\(provider) prépare vos diapos…", autoHide: 4)
+        Task { @MainActor in
+            do {
+                let answer = try await OnlineAI.complete(system: instructions, prompt: request(for: String(note.text.prefix(60_000))),
+                                                         maxTokens: 4000)
+                let markdown = clean(answer)
+                let slides = SlideParser.parse(markdown)
+                guard slides.count >= 2 else { throw OnlineAI.Failure(message: "La réponse ne ressemble pas à un diaporama.") }
+                PostItController.shared.addNote(text: markdown)
+                Toast.show(icon: "play.rectangle.fill", title: "Diaporama prêt", message: "\(slides.count) diapos dans un nouveau post-it.",
+                           primary: ("Présenter", { SlideShow.shared.present(markdown) }), autoHide: 10)
+            } catch {
+                Toast.show(icon: "exclamationmark.triangle", title: "Diapos par l'IA", message: error.localizedDescription, autoHide: 8)
+            }
+        }
     }
 }

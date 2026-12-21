@@ -46,17 +46,35 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Diaporama depuis un post-it** : le bouton ▶︎ d'un post-it (ou « Présenter : … » dans le lanceur) le montre en
   plein écran, une diapo par titre `#` ou `##` (ou par ligne `---`). Puces, cases à cocher, code, gras.
   Les lignes « Note : … » sont pour l'orateur. → Espace clic : suivante · ← clic droit : précédente ·
-  D : dessiner · R : répétition · S : sous-titres · Échap : quitter.
+  D : dessiner · R : répétition · S : sous-titres · V : suivre ma voix · C : coach en direct ·
+  Q : QR code des questions du public · Échap : quitter.
+- **Diapos qui suivent votre voix** (V) : la suivante s'affiche quand vous prononcez la fin de la diapo
+  (la fin de ses notes, sinon de son texte). Mains libres, sans télécommande.
+- **Diapos par l'IA** : le bouton ✦ d'un post-it transforme vos idées en vrai diaporama (titres, puces courtes,
+  notes de l'orateur) dans un nouveau post-it, prêt à présenter. Par Claude ou Gemini, avec votre clé ;
+  seul le texte du post-it est envoyé.
 - **Coach de répétition** : présentez à voix haute (R dans le diaporama, ou le lanceur) ; à la fin, débit en mots
   par minute, mots de remplissage (« euh », « du coup »…), silences et temps par diapo, avec des conseils.
   Transcrit sur ce Mac ; le bilan est rangé dans le dossier des notes, sous « Répétitions ».
+- **Coach en direct** (C, ou le lanceur) : pendant la vraie présentation, un petit cadran que vous seul voyez
+  (invisible au partage d'écran et dans les vidéos) montre votre débit, les « euh » de la dernière minute et le
+  temps passé sur la diapo, et vous prévient : « Ralentissez », « Faites une pause », « Passez à la suite ».
 - **Sous-titres en direct** : ce que vous dites s'affiche en bas de l'écran, pour le public et le partage d'écran
   (reconnaissance vocale d'Apple, sur le Mac quand la langue le permet).
 - **Télécommande sur iPhone** : scannez le QR code, une page s'ouvre sur le téléphone (même Wi-Fi, rien à installer) :
   diapo suivante ou précédente (diaporama de Touch Present, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
   sous-titres. Un code secret dans l'adresse protège l'accès.
+- **Questions du public** : un second QR code (Q sur les diapos, ou le lanceur) ouvre une page où la salle pose
+  ses questions, anonymement, et vote pour celles des autres. Vous les voyez sur la télécommande, les plus votées
+  en tête, et les marquez « répondu ». Cette page ne peut pas piloter les diapos.
 - **Enregistrement vidéo** de l'écran, avec les touches, le curseur et les dessins, le son de l'ordinateur et votre
   micro, et si vous voulez votre caméra dans une bulle. MP4 dans Vidéos › Touch Present ; la pastille d'arrêt n'est pas filmée.
+- **Montage automatique** (lanceur, « Vidéo : … ») : **zoom** façon Screen Studio sur chaque clic (la caméra
+  s'approche, suit les clics rapprochés, puis recule), **version verticale** 9:16 qui suit le curseur pour les
+  réseaux, et **chapitres, résumé et sous-titres** `.srt` (transcription sur ce Mac ; chapitres par Apple
+  Intelligence, sinon Claude ou Gemini avec votre clé, sinon découpage simple).
+- **Page de partage** : la dernière vidéo, ses sous-titres et ses chapitres cliquables, les diapos avec leurs notes
+  et le bilan de répétition, dans un dossier autonome (`index.html`) à envoyer ou mettre en ligne.
 - **Mode Démo automatique** : dès que vous partagez votre écran (Zoom, Meet, Teams, Webex…), le mode Démo se lance,
   et tout revient comme avant à la fin du partage (désactivable dans Réglages › Effets).
 
@@ -154,6 +172,13 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   ⌃⌥⌫ la remet comme avant ; tiers, quarts, centrer et écran suivant dans le lanceur (« Fenêtre : … »).
 - **Raccourcis de texte** : « ;mail » devient votre adresse, n'importe où (Réglages › Presse-papiers).
   Variables {date}, {heure}, {presse-papiers}. Aussi dans le lanceur.
+- **Mémoire de l'écran** (désactivée par défaut) : toutes les 45 s, le texte de la fenêtre au premier plan est lu
+  sur ce Mac, seulement dans les apps que vous choisissez (Réglages › Presse-papiers). Retrouvez ensuite
+  « le devis Durand » ou « le tableau de mardi » dans le lanceur. Aucune image gardée, rien ne quitte le Mac,
+  fenêtres de mots de passe et navigation privée ignorées, effacé après 1, 7 ou 30 jours.
+- **Corriger l'erreur à l'écran** : entourez une erreur, Touch Present lit son texte et ouvre Claude Code
+  (ou Codex, ou Gemini CLI) dans le dossier de votre projet avec la capture ; l'agent explique la cause et
+  montre le correctif avant de toucher un fichier.
 - **Serveurs localhost** : les ports en écoute, avec le dossier du projet et le framework ; ↩ ouvre dans le
   navigateur, ⇧↩ copie l'adresse, ⌘↩ arrête le serveur.
 - **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
@@ -324,7 +349,10 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
 | `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct |
-| `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone, enregistrement vidéo, mode Démo au partage d'écran |
+| `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone et questions du public, enregistrement vidéo, mode Démo au partage d'écran |
+| `PresenterAssist.swift` | diapos qui suivent la voix, coach en direct |
+| `VideoStudio.swift`, `SharePage.swift` | zoom automatique, version verticale, chapitres et sous-titres, page de partage |
+| `ScreenMemory.swift`, `ScreenAgent.swift` | mémoire de l'écran, « corriger l'erreur à l'écran » avec un agent de code |
 | `WindowManager.swift`, `Snippets.swift` | fenêtres au clavier, raccourcis de texte |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
 | `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |
