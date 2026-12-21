@@ -44,7 +44,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         AppHotkeys.shared.reload()
         MeetingRecorder.shared.startDetection()
         DockController.shared.start()
-        MenuBarMonitor.shared.start()
         SecureInputWatcher.shared.start()
         // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus.
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {

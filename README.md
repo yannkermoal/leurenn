@@ -131,8 +131,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Arrêter un processus** : apps et processus triés par processeur, avec leur mémoire ; ↩ quitte proprement,
   ⌘↩ force l'arrêt.
 - **Moniteur système** : mémoire (pression, app, câblée, compressée, swap), processeur par cœur, réseau
-  (débit, IP locale ; l'IP publique seulement si vous cliquez) et disque. Aussi dans la barre des menus
-  (processeur et mémoire, désactivable dans Réglages › Général › Apparence) ; un clic ouvre le détail.
+  (débit, IP locale ; l'IP publique seulement si vous cliquez) et disque. Aussi en bulle depuis le
+  bouton jauge du dock.
 - **Serveurs localhost** : les ports en écoute, avec le dossier du projet et le framework ; ↩ ouvre dans le
   navigateur, ⇧↩ copie l'adresse, ⌘↩ arrête le serveur.
 - **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
@@ -167,7 +167,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 
 - Un rail en gouttes de verre au bord droit de l'écran : l'**activité en direct** en haut
   (enregistrement de réunion, minuteur, session de concentration, dictée), les **post-it** au milieu,
-  les **outils** en bas (dessin, capture, dictée, lanceur).
+  les **outils** en bas (dessin, capture, minuteur, dictée, moniteur système, lanceur).
 - Chaque post-it est une pastille de sa couleur, avec le nombre de tâches à faire. Survol : son titre ;
   clic : il s'ouvre contre le rail, à sa hauteur (un seul à la fois), ou se range ; « + » : un nouveau post-it.
   Au lancement, seuls les post-it épinglés au premier plan restent ouverts ; les post-it vides partent à la Corbeille.
@@ -299,7 +299,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
 | `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5), terminal du lanceur et agents de code |
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
-| `SystemMonitor.swift`, `MenuBarMonitor.swift` | moniteur système, dans le lanceur et la barre des menus |
+| `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
 | `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |

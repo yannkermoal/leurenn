@@ -72,6 +72,16 @@ final class DockController {
                               width: width, height: visible.height - 40), display: true)
     }
 
+    /// Ouvre ou ferme le moniteur système, en bulle à gauche du bouton cliqué.
+    func toggleMonitor() {
+        guard let view = panel?.contentView, let window = view.window else { return }
+        let mouse = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+        let point = view.convert(mouse, from: nil)
+        let rect = NSRect(x: view.bounds.maxX - Self.railWidth - Self.edgeMargin - 4, y: point.y - Self.bubble / 2,
+                          width: Self.railWidth, height: Self.bubble)
+        MonitorPopover.shared.toggle(relativeTo: rect, of: view)
+    }
+
     /// Notification qui sort du haut du dock (remplace le petit panneau en haut à droite).
     func notify(icon: String, title: String, message: String,
                 primary: (String, () -> Void)?, secondary: (String, () -> Void)?, autoHide: TimeInterval) {
@@ -122,6 +132,8 @@ final class DockModel: ObservableObject {
     @Published var openTimer: ObjectIdentifier?
     /// Choix de la durée d'un nouveau minuteur, ouvert depuis le bouton des outils.
     @Published var presetsOpen = false
+    /// Bulle du moniteur système ouverte.
+    @Published var monitorOpen = false
     /// Décalage vertical du dock par rapport au milieu de l'écran (glissé avec la poignée, retenu).
     @Published var offset: CGFloat = CGFloat(UserDefaults.standard.double(forKey: "dockOffset"))
     @Published var drag: CGFloat = 0
@@ -269,9 +281,13 @@ struct DockView: View {
             DockToolButton(symbol: "waveform", color: .purple, help: "Dicter en mains libres",
                            active: DictationController.shared.isActive) { DictationController.shared.toggleHandsFree() }
                 .dockMagnified(3, toolsMagnifier, space: "dockTools")
+            DockToolButton(symbol: "gauge.with.dots.needle.67percent", color: .indigo,
+                           help: "Moniteur système (mémoire, processeur, réseau, disque)",
+                           active: model.monitorOpen, hint: !model.monitorOpen) { DockController.shared.toggleMonitor() }
+                .dockMagnified(4, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "magnifyingglass", color: .pink, help: "Lanceur (\(LauncherController.shared.shortcutTitle))",
                            active: false) { LauncherController.shared.toggle() }
-                .dockMagnified(4, toolsMagnifier, space: "dockTools")
+                .dockMagnified(5, toolsMagnifier, space: "dockTools")
         }
         .padding(.vertical, 8)
         .frame(width: DockController.railWidth)
