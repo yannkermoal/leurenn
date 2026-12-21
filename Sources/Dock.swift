@@ -250,7 +250,7 @@ struct DockView: View {
                 .help("Afficher tous les post-it")
                 .dockMagnified(shown.count, postItMagnifier, space: "dockPostIts", grows: false)
             }
-            DockToolButton(symbol: "plus", color: .yellow, help: String(localized: "Nouveau post-it (⌃⌥N)"), active: false) {
+            DockToolButton(symbol: "plus", color: .yellow, help: String(localized: "Nouveau post-it") + Shortcut.postit.hint, active: false) {
                 PostItController.shared.newNote()
             }
             .dockMagnified(shown.count + 1, postItMagnifier, space: "dockPostIts")
@@ -263,10 +263,10 @@ struct DockView: View {
 
     private var toolsIsland: some View {
         VStack(spacing: 8) {
-            DockToolButton(symbol: "pencil", color: brandColor, help: String(localized: "Dessiner sur l'écran (⌃⌥D)"),
+            DockToolButton(symbol: "pencil", color: brandColor, help: String(localized: "Dessiner sur l'écran") + Shortcut.draw.hint,
                            active: OverlayManager.shared.isDrawing) { OverlayManager.shared.toggleDrawing() }
                 .dockMagnified(0, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: String(localized: "Capturer une zone (⌃⌥R)"), active: false) {
+            DockToolButton(symbol: "camera.viewfinder", color: .cyan, help: String(localized: "Capturer une zone") + Shortcut.captureZone.hint, active: false) {
                 OverlayManager.shared.captureSelection()
             }
             .dockMagnified(1, toolsMagnifier, space: "dockTools")

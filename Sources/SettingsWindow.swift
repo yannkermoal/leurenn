@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Rubriques de la fenêtre de réglages, comme dans les Réglages Système.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, launcher, libraries, ai, clipboard, updates
+    case general, shortcuts, launcher, libraries, ai, clipboard, updates
     case keys, cursor, drawing, effects
     case notes, dictation, meetings
     case tracking, focus, categories, projects, privacy
@@ -16,6 +16,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: return String(localized: "Général")
+        case .shortcuts: return String(localized: "Raccourcis")
         case .updates: return String(localized: "Mises à jour")
         case .launcher: return String(localized: "Lanceur")
         case .libraries: return String(localized: "Bibliothèques")
@@ -39,6 +40,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .general: return String(localized: "Démarrage, raccourcis et dossier de vos notes.")
+        case .shortcuts: return String(localized: "Changez les raccourcis de l'app, ou désactivez ceux dont vous ne vous servez pas.")
         case .updates: return String(localized: "Touch Present se tient à jour tout seul et vous montre les nouveautés.")
         case .launcher: return String(localized: "Ouvrez les apps, lancez les commandes et calculez, au clavier, comme avec Raycast.")
         case .ai: return String(localized: "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif et désactivé par défaut.")
@@ -62,6 +64,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .general: return "gearshape.fill"
+        case .shortcuts: return "command"
         case .updates: return "arrow.down.circle.fill"
         case .launcher: return "magnifyingglass"
         case .libraries: return "books.vertical.fill"
@@ -85,6 +88,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .general: return .gray
+        case .shortcuts: return .mint
         case .updates: return .blue
         case .launcher: return .pink
         case .libraries: return .green
@@ -106,7 +110,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(title: String, panes: [SettingsPane])] = [
-        ("Touch Present", [.general, .launcher, .libraries, .ai, .clipboard, .updates]),
+        ("Touch Present", [.general, .shortcuts, .launcher, .libraries, .ai, .clipboard, .updates]),
         (String(localized: "Présentation"), [.keys, .cursor, .drawing, .effects]),
         (String(localized: "Notes et voix"), [.notes, .dictation, .meetings]),
         (String(localized: "Temps et concentration"), [.tracking, .focus, .categories, .projects, .privacy]),
@@ -332,6 +336,13 @@ extension Section where Header == Text, Footer == EmptyView {
     }
 }
 
+extension Section where Header == Text, Footer == EmptyView {
+    /// Titre déjà traduit : il contient un raccourci, qui peut changer.
+    init(verbatim title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(verbatim: title) }, footer: { EmptyView() })
+    }
+}
+
 extension Section where Footer == EmptyView {
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
         self.init(content: content, header: header, footer: { EmptyView() })
@@ -459,6 +470,7 @@ private struct SettingsDetail: View {
     @ViewBuilder private var content: some View {
         switch pane {
         case .general: general
+        case .shortcuts: ShortcutsEditor(model: model)
         case .updates: updates
         case .launcher: launcher
         case .libraries: LibrariesSettings(store: LibraryStore.shared)
@@ -495,7 +507,7 @@ private struct SettingsDetail: View {
         }
         Section {
             IrisSetting()
-            Toggle("Dock Îlots au bord droit de l'écran (⌃⌥B)", isOn: bind(\.dockEnabled))
+            Toggle(String(localized: "Dock Îlots au bord droit de l'écran") + Shortcut.dock.hint, isOn: bind(\.dockEnabled))
             Toggle("Masquer le dock automatiquement", isOn: bind(\.dockAutoHide))
                 .disabled(!Settings.shared.dockEnabled)
             if Settings.shared.dockEnabled && Settings.shared.dockAutoHide {
@@ -510,14 +522,18 @@ private struct SettingsDetail: View {
         }
         Section("Raccourcis") {
             ShortcutLine(keys: LauncherController.shared.shortcutTitle, text: "Lanceur")
-            ShortcutLine(keys: "⌃⌥V", text: "Historique du presse-papiers")
-            ShortcutLine(keys: "⌃⌥B", text: "Afficher ou masquer le dock")
-            ShortcutLine(keys: "⌃⌥D", text: "Dessiner sur l'écran")
-            ShortcutLine(keys: "⌃⌥R", text: "Capturer une zone")
             ShortcutLine(keys: DictationShortcut.current.title, text: "Dicter (maintenir)")
-            ShortcutLine(keys: "⌃⌥M", text: "Enregistrer une réunion")
-            ShortcutLine(keys: "⌃⌥J", text: "Ma journée")
-            ShortcutLine(keys: "⌃⌥F", text: "Session de concentration")
+            ForEach([Shortcut.clipboard, .dock, .draw, .captureZone, .meeting, .day, .focus]) { shortcut in
+                if !shortcut.keys.isEmpty {
+                    HStack {
+                        Text(shortcut.title)
+                        Spacer()
+                        KeyCap(text: shortcut.keys, strong: true)
+                    }
+                }
+            }
+            Button("Modifier les raccourcis…") { model.pane = .shortcuts }
+                .buttonStyle(.link)
             Button("Tous les raccourcis…") { (NSApp.delegate as? AppDelegate)?.showShortcuts() }
                 .buttonStyle(.link)
         }
@@ -628,7 +644,7 @@ private struct SettingsDetail: View {
                 ForEach([100, 300, 1000, 3000], id: \.self) { Text("\($0)").tag($0) }
             }
             HStack {
-                Button("Ouvrir l'historique (⌃⌥V)") { LauncherController.shared.show(mode: .clipboard) }
+                Button(String(localized: "Ouvrir l'historique") + Shortcut.clipboard.hint) { LauncherController.shared.show(mode: .clipboard) }
                 Spacer()
                 (history.items.count > 1 ? Text("\(history.items.count) éléments") : Text("\(history.items.count) élément"))
                     .foregroundStyle(.secondary)
@@ -857,7 +873,7 @@ private struct SettingsDetail: View {
                 set: { UserDefaults.standard.set($0, forKey: "prompterAutoAnswer")
                        NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
         } header: {
-            Text("Prompteur · ⌃⌥E")
+            Text(verbatim: Shortcut.prompter.titled(String(localized: "Prompteur")))
         } footer: {
             Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le dernier réglage, leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
@@ -869,7 +885,7 @@ private struct SettingsDetail: View {
                                                         NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
             }
         } header: {
-            Text("Mode Démo · ⌃⌥G")
+            Text(verbatim: Shortcut.demo.titled(String(localized: "Mode Démo")))
         } footer: {
             Text("Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Lancé par un partage d'écran (Zoom, Meet, Teams, Webex…), il s'arrête tout seul à la fin du partage. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer.")
         }
@@ -952,7 +968,8 @@ private struct SettingsDetail: View {
                 Button("Ouvrir le dossier") { MeetingRecorder.revealFolder() }
             }
         } footer: {
-            Text("⌃⌥M lance ou arrête l'enregistrement. Votre micro est noté « Moi », le son de l'ordinateur « Participants » (autorisation « Enregistrement de l'écran »). La transcription utilise le modèle de la dictée.")
+            Text(verbatim: (Shortcut.meeting.keys.isEmpty ? "" : String(localized: "\(Shortcut.meeting.keys) lance ou arrête l'enregistrement.") + " ")
+                 + String(localized: "Votre micro est noté « Moi », le son de l'ordinateur « Participants » (autorisation « Enregistrement de l'écran »). La transcription utilise le modèle de la dictée."))
         }
     }
 
@@ -1040,7 +1057,7 @@ private struct SettingsDetail: View {
     }
 
     @ViewBuilder private var focus: some View {
-        Section("Sessions de concentration (⌃⌥F)") {
+        Section(verbatim: String(localized: "Sessions de concentration") + Shortcut.focus.hint) {
             Picker("Durée d'une session", selection: bind(\.focusMinutes)) {
                 ForEach([15, 25, 45, 50, 60, 90], id: \.self) { Text("\($0) min").tag($0) }
             }
@@ -1363,6 +1380,8 @@ private struct RunningAppMenu: View {
 struct KeyRecorder: View {
     @Binding var value: String
     var allowEmpty = true
+    /// Ce qu'on lit quand il n'y a pas de raccourci.
+    var emptyTitle = String(localized: "Enregistrer un raccourci")
     @StateObject private var state = RecorderState()
 
     var body: some View {
@@ -1372,7 +1391,7 @@ struct KeyRecorder: View {
                 if let new { value = new.string } else if allowEmpty { value = "" }
             }
         } label: {
-            Text(state.recording ? String(localized: "Tapez le raccourci…") : combo?.display ?? String(localized: "Enregistrer un raccourci"))
+            Text(state.recording ? String(localized: "Tapez le raccourci…") : combo?.display ?? emptyTitle)
                 .font(.system(size: 12, weight: .medium).monospaced())
                 .foregroundStyle(state.recording ? brandColor : combo == nil ? Color.secondary : Color.primary)
                 .frame(minWidth: 150)
@@ -1389,6 +1408,8 @@ final class RecorderState: ObservableObject {
     func start(_ done: @escaping (KeyCombo?) -> Void) {
         stop()
         recording = true
+        // Les raccourcis de l'app sont relâchés le temps de la saisie : la combinaison arrive ici au lieu d'agir.
+        ShortcutStore.shared.suspend()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             switch event.keyCode {
@@ -1407,6 +1428,102 @@ final class RecorderState: ObservableObject {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if recording { recording = false }
+        ShortcutStore.shared.resume()
+    }
+}
+
+// MARK: - Raccourcis modifiables
+
+/// Réglages › Raccourcis : chaque raccourci global se change (clic, puis la combinaison), se désactive (⌫)
+/// ou revient à sa valeur par défaut.
+struct ShortcutsEditor: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject private var store = ShortcutStore.shared
+    /// Refus affiché sous la ligne : la combinaison tapée sert déjà à autre chose dans l'app.
+    @State private var refusals: [Shortcut: String] = [:]
+
+    var body: some View {
+        Section {
+            LabeledContent("Lanceur") {
+                KeyRecorder(value: Binding(get: { Settings.shared.launcherShortcut },
+                                           set: { Settings.shared.launcherShortcut = $0 }), allowEmpty: false)
+            }
+            LabeledContent("Dictée") {
+                HStack(spacing: 10) {
+                    KeyCap(text: DictationShortcut.current.title, strong: true)
+                    Button("Changer…") { model.pane = .dictation }
+                }
+            }
+        } footer: {
+            Text("Cliquez sur un raccourci, puis tapez la nouvelle combinaison : avec ⌘, ⌃ ou ⌥, ou une touche de fonction seule. ⌫ le désactive, Échap annule.")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        ForEach(Shortcut.Group.allCases) { group in
+            Section(verbatim: group.title) {
+                ForEach(group.shortcuts) { shortcut in row(shortcut) }
+            }
+        }
+        Section {
+            HStack {
+                Button("Rétablir tous les raccourcis par défaut") {
+                    store.resetAll()
+                    refusals = [:]
+                }
+                .disabled(!store.hasCustom)
+                Spacer()
+                Button("Tous les raccourcis…") { (NSApp.delegate as? AppDelegate)?.showShortcuts() }
+                    .buttonStyle(.link)
+            }
+        }
+    }
+
+    private func note(_ shortcut: Shortcut) -> String? {
+        if let refusal = refusals[shortcut] { return refusal }
+        if store.unavailable.contains(shortcut), let combo = store.combo(shortcut) {
+            return String(localized: "\(combo.display) est réservé par macOS ou déjà pris : choisissez-en un autre.")
+        }
+        return nil
+    }
+
+    private func row(_ shortcut: Shortcut) -> some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                if store.isCustom(shortcut) {
+                    Button {
+                        if let owner = store.reset(shortcut) {
+                            refusals[shortcut] = String(localized: "\(shortcut.defaultCombo.display) sert maintenant à « \(owner) ».")
+                        } else {
+                            refusals[shortcut] = nil
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Revenir à \(shortcut.defaultCombo.display)")
+                }
+                KeyRecorder(value: Binding(get: { store.combo(shortcut)?.string ?? "" },
+                                           set: { change(shortcut, to: $0) }),
+                            emptyTitle: String(localized: "Désactivé"))
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(shortcut.title)
+                if let note = note(shortcut) {
+                    Text(note).font(.system(size: 11)).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func change(_ shortcut: Shortcut, to value: String) {
+        let combo = KeyCombo(string: value)
+        if let combo, let owner = store.set(shortcut, to: combo) {
+            refusals[shortcut] = String(localized: "\(combo.display) sert déjà à « \(owner) ».")
+        } else {
+            if combo == nil { store.set(shortcut, to: nil) }
+            refusals[shortcut] = nil
+        }
     }
 }
 

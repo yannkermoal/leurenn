@@ -60,16 +60,16 @@ private struct MainPage: View {
 
             GlassGroup(spacing: 14) {
               HStack(alignment: .top, spacing: 0) {
-                RoundToggle(icon: "keyboard", title: String(localized: "Touches"), shortcut: "⌃⌥K", isOn: settings.showKeys) {
+                RoundToggle(icon: "keyboard", title: String(localized: "Touches"), shortcut: Shortcut.keys.keys, isOn: settings.showKeys) {
                     settings.showKeys.toggle()
                 }
-                RoundToggle(icon: "cursorarrow.rays", title: String(localized: "Curseur"), shortcut: "⌃⌥C", isOn: settings.highlightCursor) {
+                RoundToggle(icon: "cursorarrow.rays", title: String(localized: "Curseur"), shortcut: Shortcut.cursor.keys, isOn: settings.highlightCursor) {
                     settings.highlightCursor.toggle()
                 }
-                RoundToggle(icon: "flashlight.on.fill", title: String(localized: "Projecteur"), shortcut: "⌃⌥S", isOn: manager.spotlightOn) {
+                RoundToggle(icon: "flashlight.on.fill", title: String(localized: "Projecteur"), shortcut: Shortcut.spotlight.keys, isOn: manager.spotlightOn) {
                     model.closeThen { OverlayManager.shared.toggleSpotlight() }
                 }
-                RoundToggle(icon: "plus.magnifyingglass", title: String(localized: "Loupe"), shortcut: "⌃⌥L", isOn: manager.magnifier.isActive) {
+                RoundToggle(icon: "plus.magnifyingglass", title: String(localized: "Loupe"), shortcut: Shortcut.magnifier.keys, isOn: manager.magnifier.isActive) {
                     model.closeThen { OverlayManager.shared.toggleMagnifier() }
                 }
               }
@@ -170,7 +170,7 @@ private struct MainPage: View {
         return ToolRow(model: model, id: "draw", icon: drawing ? "stop.fill" : "pencil.tip", color: brandColor,
                        title: drawing ? String(localized: "Arrêter de dessiner") : String(localized: "Dessiner sur l'écran"),
                        subtitle: drawing ? String(localized: "Échap pour quitter") : String(localized: "Stylo, formes et texte"),
-                       shortcut: "⌃⌥D", active: drawing,
+                       shortcut: Shortcut.draw.keys, active: drawing,
                        action: { model.closeThen { OverlayManager.shared.toggleDrawing() } }) {
             EmptyView()
         }
@@ -217,14 +217,14 @@ private struct MainPage: View {
                 : String(localized: "Score \(stats.score) · \(DayStats.format(stats.activeTime)) actives")
         }
         return ToolRow(model: model, id: "focus", icon: focus.isOnBreak ? "cup.and.saucer.fill" : "scope", color: .indigo,
-                       title: title, subtitle: subtitle, shortcut: "⌃⌥J",
+                       title: title, subtitle: subtitle, shortcut: Shortcut.day.keys,
                        action: { model.closeThen { DashboardController.shared.show() } }) {
             if focus.isOnBreak {
                 RowAccessory(icon: "play.fill", help: String(localized: "Terminer la pause")) { focus.endBreak(early: true) }
             } else {
                 RowAccessory(icon: focus.isInSession ? "stop.fill" : "play.fill",
-                             help: focus.isInSession ? String(localized: "Arrêter la session (⌃⌥F)")
-                                 : String(localized: "Session de concentration de \(settings.focusMinutes) min (⌃⌥F)")) {
+                             help: focus.isInSession ? String(localized: "Arrêter la session") + Shortcut.focus.hint
+                                 : String(localized: "Session de concentration de \(settings.focusMinutes) min") + Shortcut.focus.hint) {
                     focus.toggleSession()
                 }
             }
@@ -256,7 +256,7 @@ private struct MainPage: View {
             : meetings.notes.isEmpty ? String(localized: "Enregistrer et transcrire un appel") : (meetings.notes.count == 1 ? String(localized: "1 compte rendu") : String(localized: "\(meetings.notes.count) comptes rendus")))
         return ToolRow(model: model, id: "meeting", icon: meetings.isRecording ? "stop.fill" : "record.circle", color: .red,
                        title: meetings.isRecording ? String(localized: "Réunion \(meetings.menuBarText ?? "")") : String(localized: "Réunion"),
-                       subtitle: subtitle, shortcut: "⌃⌥M", monospaced: meetings.isRecording,
+                       subtitle: subtitle, shortcut: Shortcut.meeting.keys, monospaced: meetings.isRecording,
                        action: { meetings.toggle(); model.refresh() }) {
             RowAccessory(icon: "list.bullet", help: String(localized: "Comptes rendus")) {
                 model.closeThen {
@@ -268,9 +268,9 @@ private struct MainPage: View {
 
     private var captureRow: some View {
         ToolRow(model: model, id: "capture", icon: "camera.viewfinder", color: .cyan,
-                title: String(localized: "Capture"), subtitle: String(localized: "Zone copiée et épinglée"), shortcut: "⌃⌥R",
+                title: String(localized: "Capture"), subtitle: String(localized: "Zone copiée et épinglée"), shortcut: Shortcut.captureZone.keys,
                 action: { model.closeThen { OverlayManager.shared.captureSelection() } }) {
-            RowAccessory(icon: "rectangle.dashed", help: String(localized: "Capturer tout l'écran (⌃⌥P)")) {
+            RowAccessory(icon: "rectangle.dashed", help: String(localized: "Capturer tout l'écran") + Shortcut.captureScreen.hint) {
                 model.closeThen { OverlayManager.shared.captureScreen() }
             }
         }
@@ -281,7 +281,7 @@ private struct MainPage: View {
         let subtitle = timer.isRunning ? String(localized: "En cours") : (timer.hasStarted ? String(localized: "En pause") :
             (settings.timerMinutes == 0 ? String(localized: "Chronomètre") : String(localized: "Compte à rebours \(settings.timerMinutes) min")))
         return ToolRow(model: model, id: "timer", icon: timer.isRunning ? "pause.fill" : "timer", color: .orange,
-                       title: timer.hasStarted ? timer.shortText : String(localized: "Minuteur"), subtitle: subtitle, shortcut: "⌃⌥T",
+                       title: timer.hasStarted ? timer.shortText : String(localized: "Minuteur"), subtitle: subtitle, shortcut: Shortcut.timer.keys,
                        monospaced: timer.hasStarted, action: { timer.toggle() }) {
             if timer.hasStarted {
                 RowAccessory(icon: "arrow.counterclockwise", help: String(localized: "Remettre à zéro")) { timer.reset() }
@@ -293,7 +293,7 @@ private struct MainPage: View {
         let notes = PostItController.shared
         return ToolRow(model: model, id: "postit", icon: "note.text", color: .yellow,
                        title: String(localized: "Post-it"), subtitle: notes.count == 0 ? String(localized: "Aucun post-it") : String(localized: "\(notes.count) post-it · \(NotesStorage.cloudName)"),
-                       shortcut: "⌃⌥N", action: { model.closeThen { PostItController.shared.newNote() } }) {
+                       shortcut: Shortcut.postit.keys, action: { model.closeThen { PostItController.shared.newNote() } }) {
             if notes.visibleCount > 1 {
                 RowAccessory(icon: "rectangle.grid.1x2", help: String(localized: "Aligner les post-it")) { notes.alignAll() }
                 RowAccessory(icon: "rectangle.compress.vertical", help: String(localized: "Réduire / déplier tous les post-it")) {
@@ -311,7 +311,7 @@ private struct MainPage: View {
         let remaining = TodoStore.shared.remaining
         return ToolRow(model: model, id: "todo", icon: "checklist", color: .green,
                        title: String(localized: "Tâches"), subtitle: remaining == 0 ? String(localized: "Tout est fait") : String(localized: "\(remaining) à faire"),
-                       shortcut: "⌃⌥O", action: { model.closeThen { TodoPanelController.shared.toggle() } }) {
+                       shortcut: Shortcut.todo.keys, action: { model.closeThen { TodoPanelController.shared.toggle() } }) {
             EmptyView()
         }
     }
@@ -355,7 +355,7 @@ private struct RoundToggle: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
-        .help("\(title) (\(shortcut))")
+        .help(shortcut.isEmpty ? title : "\(title) (\(shortcut))")
     }
 }
 

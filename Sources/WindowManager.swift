@@ -57,12 +57,12 @@ enum WindowAction: String, CaseIterable {
 
     var shortcut: String? {
         switch self {
-        case .leftHalf: return "⌃⌥←"
-        case .rightHalf: return "⌃⌥→"
-        case .topHalf: return "⌃⌥↑"
-        case .bottomHalf: return "⌃⌥↓"
-        case .maximize: return "⌃⌥↩"
-        case .restore: return "⌃⌥⌫"
+        case .leftHalf: return Shortcut.winLeft.keysOrNil
+        case .rightHalf: return Shortcut.winRight.keysOrNil
+        case .topHalf: return Shortcut.winTop.keysOrNil
+        case .bottomHalf: return Shortcut.winBottom.keysOrNil
+        case .maximize: return Shortcut.winMax.keysOrNil
+        case .restore: return Shortcut.winRestore.keysOrNil
         default: return nil
         }
     }
@@ -108,13 +108,6 @@ enum WindowManager {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { perform(action) }
             }
         }
-    }
-
-    static func registerShortcuts() {
-        let hk = HotKeyCenter.shared
-        let keys: [(Int, WindowAction)] = [(123, .leftHalf), (124, .rightHalf), (126, .topHalf), (125, .bottomHalf),
-                                           (36, .maximize), (51, .restore)]
-        for (code, action) in keys { hk.register(keyCode: code) { perform(action) } }
     }
 
     static func perform(_ action: WindowAction) {

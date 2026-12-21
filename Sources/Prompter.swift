@@ -522,7 +522,7 @@ struct PrompterView: View {
             control(model.editing ? "checkmark" : "pencil", help: model.editing ? "Terminer (⌘E)" : "Modifier le texte (⌘E)") {
                 model.toggleEditing()
             }
-            control("xmark", help: "Fermer (Échap ou ⌃⌥E)", action: close)
+            control("xmark", help: Shortcut.prompter.keys.isEmpty ? "Fermer (Échap)" : "Fermer (Échap ou \(Shortcut.prompter.keys))", action: close)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom))

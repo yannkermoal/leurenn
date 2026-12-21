@@ -225,7 +225,7 @@ enum LauncherSources {
                 ["répéter", "répétition", "coach", "entraîner", "débit", "oral", "euh", "rehearse"]) {
                 RehearsalCoach.shared.toggle()
             },
-            cmd("clipboard", String(localized: "Historique du presse-papiers"), "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
+            cmd("clipboard", String(localized: "Historique du presse-papiers"), "doc.on.clipboard.fill", .orange, Shortcut.clipboard.keysOrNil, ["copier", "coller", "clipboard"],
                 keepsOpen: true) { model.enterClipboard() },
             cmd("servers", String(localized: "Serveurs localhost"), "server.rack", .green, nil,
                 ["localhost", "port", "ports", "serveur", "dev", "server", "next", "vite", "docker", "écoute", "lsof"],
@@ -245,16 +245,16 @@ enum LauncherSources {
             cmd("library", String(localized: "Chercher dans mes bibliothèques"), "books.vertical.fill", .green, "?",
                 ["bibliothèque", "cours", "documentation", "doc", "rag", "notes"],
                 keepsOpen: true) { model.enterLibrary(nil) },
-            cmd("draw", String(localized: "Dessiner sur l'écran"), "pencil.tip", brandColor, "⌃⌥D", ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
-            cmd("clear", String(localized: "Effacer les dessins"), "eraser.fill", brandColor, "⌃⌥X") { OverlayManager.shared.clearDrawings() },
-            cmd("captureZone", String(localized: "Capturer une zone"), "camera.viewfinder", .teal, "⌃⌥R", ["capture", "screenshot", "copie d'écran"]) {
+            cmd("draw", String(localized: "Dessiner sur l'écran"), "pencil.tip", brandColor, Shortcut.draw.keysOrNil, ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
+            cmd("clear", String(localized: "Effacer les dessins"), "eraser.fill", brandColor, Shortcut.clear.keysOrNil) { OverlayManager.shared.clearDrawings() },
+            cmd("captureZone", String(localized: "Capturer une zone"), "camera.viewfinder", .teal, Shortcut.captureZone.keysOrNil, ["capture", "screenshot", "copie d'écran"]) {
                 OverlayManager.shared.captureSelection()
             },
-            cmd("captureScreen", String(localized: "Capturer l'écran"), "camera.fill", .teal, "⌃⌥P", ["capture", "screenshot"]) { OverlayManager.shared.captureScreen() },
-            cmd("spotlight", String(localized: "Projecteur"), "flashlight.on.fill", .orange, "⌃⌥S", ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
-            cmd("magnifier", String(localized: "Loupe"), "plus.magnifyingglass", .orange, "⌃⌥L", ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
-            cmd("timer", String(localized: "Minuteur de présentation"), "timer", .orange, "⌃⌥T", ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
-            cmd("prompter", PrompterController.shared.isVisible ? String(localized: "Fermer le prompteur") : String(localized: "Prompteur"), "text.alignleft", .orange, "⌃⌥E",
+            cmd("captureScreen", String(localized: "Capturer l'écran"), "camera.fill", .teal, Shortcut.captureScreen.keysOrNil, ["capture", "screenshot"]) { OverlayManager.shared.captureScreen() },
+            cmd("spotlight", String(localized: "Projecteur"), "flashlight.on.fill", .orange, Shortcut.spotlight.keysOrNil, ["spotlight"]) { OverlayManager.shared.toggleSpotlight() },
+            cmd("magnifier", String(localized: "Loupe"), "plus.magnifyingglass", .orange, Shortcut.magnifier.keysOrNil, ["zoom"]) { OverlayManager.shared.toggleMagnifier() },
+            cmd("timer", String(localized: "Minuteur de présentation"), "timer", .orange, Shortcut.timer.keysOrNil, ["chronomètre"]) { OverlayManager.shared.timer.toggle() },
+            cmd("prompter", PrompterController.shared.isVisible ? String(localized: "Fermer le prompteur") : String(localized: "Prompteur"), "text.alignleft", .orange, Shortcut.prompter.keysOrNil,
                 ["notes", "teleprompter", "texte", "discours"]) { PrompterController.shared.toggle() },
             cmd("prompterQuestions", String(localized: "Prompteur : préparer les questions probables"), "sparkles", .orange, nil,
                 ["questions", "réponses", "anticiper", "q&a", "faq", "ia"]) {
@@ -265,39 +265,39 @@ enum LauncherSources {
                 ["questions", "réponses", "anticiper", "q&a", "faq", "public", "answers"]) {
                 PrompterController.shared.showAnswers()
             },
-            cmd("demo", DemoMode.shared.isOn ? String(localized: "Quitter le mode Démo") : String(localized: "Mode Démo"), "play.rectangle.fill", .orange, "⌃⌥G",
+            cmd("demo", DemoMode.shared.isOn ? String(localized: "Quitter le mode Démo") : String(localized: "Mode Démo"), "play.rectangle.fill", .orange, Shortcut.demo.keysOrNil,
                 ["présentation", "partage d'écran", "démo", "presenter"]) { DemoMode.shared.toggle() },
             cmd("captureAI", String(localized: "Capture → IA : montrer une zone de l'écran"), "camera.viewfinder", .purple, nil,
                 ["capture", "image", "vision", "claude", "expliquer", "ocr"]) {
                 DispatchQueue.main.async { model.captureForAI() }
             },
-            cmd("postit", String(localized: "Nouveau post-it"), "note.text.badge.plus", .yellow, "⌃⌥N", ["note", "post it"]) { PostItController.shared.newNote() },
+            cmd("postit", String(localized: "Nouveau post-it"), "note.text.badge.plus", .yellow, Shortcut.postit.keysOrNil, ["note", "post it"]) { PostItController.shared.newNote() },
             cmd("postits", PostItController.shared.areVisible ? String(localized: "Masquer les post-it") : String(localized: "Afficher les post-it"), "note.text", .yellow, nil,
                 ["post it"]) { PostItController.shared.toggleAll() },
             cmd("alignPostits", String(localized: "Aligner les post-it"), "rectangle.grid.1x2.fill", .yellow, nil, ["ranger", "post it"]) {
                 PostItController.shared.alignAll()
             },
-            cmd("todo", String(localized: "Liste de tâches"), "checklist", .green, "⌃⌥O", ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
-            cmd("focus", String(localized: "Session de concentration"), "scope", .indigo, "⌃⌥F", ["pomodoro", "focus", "concentration"]) {
+            cmd("todo", String(localized: "Liste de tâches"), "checklist", .green, Shortcut.todo.keysOrNil, ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
+            cmd("focus", String(localized: "Session de concentration"), "scope", .indigo, Shortcut.focus.keysOrNil, ["pomodoro", "focus", "concentration"]) {
                 FocusController.shared.toggleSession()
             },
-            cmd("day", String(localized: "Ma journée"), "chart.bar.fill", .blue, "⌃⌥J", ["temps", "rize", "statistiques"]) { DashboardController.shared.show() },
+            cmd("day", String(localized: "Ma journée"), "chart.bar.fill", .blue, Shortcut.day.keysOrNil, ["temps", "rize", "statistiques"]) { DashboardController.shared.show() },
             cmd("projects", String(localized: "Projets et facturation"), "briefcase.fill", .green, nil, ["factures", "clients", "heures"]) {
                 DashboardController.shared.show()
                 DashboardModel.shared.tab = .projects
             },
             cmd("meeting", MeetingRecorder.shared.isRecording ? String(localized: "Arrêter l'enregistrement de la réunion") : String(localized: "Enregistrer une réunion"),
-                "record.circle", .red, "⌃⌥M", ["appel", "visio", "zoom", "meet", "transcription"]) { MeetingRecorder.shared.toggle() },
+                "record.circle", .red, Shortcut.meeting.keysOrNil, ["appel", "visio", "zoom", "meet", "transcription"]) { MeetingRecorder.shared.toggle() },
             cmd("dictations", String(localized: "Historique des dictées"), "waveform", .purple, nil, ["dictée", "transcription"]) {
                 DictationHistoryController.shared.show(tab: 0)
             },
             cmd("meetings", String(localized: "Comptes rendus de réunion"), "doc.text.fill", .red, nil, ["réunions", "résumés"]) {
                 DictationHistoryController.shared.show(tab: 1)
             },
-            cmd("keys", s.showKeys ? String(localized: "Masquer les touches") : String(localized: "Afficher les touches"), "keyboard.fill", .indigo, "⌃⌥K") {
+            cmd("keys", s.showKeys ? String(localized: "Masquer les touches") : String(localized: "Afficher les touches"), "keyboard.fill", .indigo, Shortcut.keys.keysOrNil) {
                 Settings.shared.showKeys.toggle()
             },
-            cmd("cursor", s.highlightCursor ? String(localized: "Ne plus surligner le curseur") : String(localized: "Surligner le curseur"), "cursorarrow.rays", .cyan, "⌃⌥C") {
+            cmd("cursor", s.highlightCursor ? String(localized: "Ne plus surligner le curseur") : String(localized: "Surligner le curseur"), "cursorarrow.rays", .cyan, Shortcut.cursor.keysOrNil) {
                 Settings.shared.highlightCursor.toggle()
             },
             cmd("settings", String(localized: "Réglages de Touch Present"), "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
@@ -1194,19 +1194,14 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private var panel: LauncherPanel?
     private var keyMonitor: Any?
     private var hotkey: UInt32?
-    private var clipboardHotkey: UInt32?
     private var installedShortcut = ""
 
     var isVisible: Bool { panel?.isVisible == true }
 
-    /// Enregistre le raccourci du lanceur et ⌃⌥V (presse-papiers).
+    /// Enregistre le raccourci du lanceur (celui du presse-papiers est dans `ShortcutStore`).
     func installShortcut() {
         if Settings.shared.launcherShortcut.isEmpty { pickDefaultShortcut() }
         let value = Settings.shared.launcherShortcut
-        if clipboardHotkey == nil {
-            clipboardHotkey = HotKeyCenter.shared.register(keyCode: 9, modifiers: HotKeyCenter.modifiers,
-                                                           onPress: { [weak self] in self?.toggle(mode: .clipboard) })
-        }
         guard value != installedShortcut else { return }
         installedShortcut = value
         HotKeyCenter.shared.unregister(hotkey)
@@ -1575,7 +1570,7 @@ struct LauncherView: View {
         .buttonStyle(.plain)
         .nacreGlass(Circle(), active: model.mode == .clipboard, interactive: true)
         .nacreHover(Circle(), fill: false)
-        .help("Historique du presse-papiers (⌃⌥V)")
+        .help(String(localized: "Historique du presse-papiers") + Shortcut.clipboard.hint)
     }
 
     private var resultsList: some View {

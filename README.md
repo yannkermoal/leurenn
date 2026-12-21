@@ -318,6 +318,10 @@ et agrafe le ticket. Sans certificat, la release reste signée « ad hoc ».
 
 ## Raccourcis
 
+Ce sont les raccourcis par défaut. Chacun se change ou se désactive dans **Réglages › Raccourcis** : cliquez sur le
+raccourci, tapez la nouvelle combinaison (⌫ le désactive, Échap annule). L'app refuse une combinaison qui sert déjà à
+une autre de ses actions, et affiche partout le raccourci du moment (menu, dock, lanceur, fenêtre d'aide).
+
 | Raccourci | Action |
 |---|---|
 | `⌃⌥D` | Dessiner sur l'écran (Échap pour arrêter) |
@@ -393,7 +397,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
 | `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |
 | `AreaSelector.swift`, `PinnedCapture.swift`, `Capture.swift` | captures |
-| `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift` | touches et raccourcis |
+| `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift`, `ShortcutStore.swift` | touches, raccourcis globaux et leurs réglages |
 | `CursorView.swift`, `Effects.swift`, `Magnifier.swift`, `PresentationTimer.swift` | curseur, projecteur, loupe, minuteur |
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |

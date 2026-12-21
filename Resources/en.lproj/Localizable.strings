@@ -21,12 +21,16 @@
 "%@ en %@" = "%@ in %@";
 "%@ est déjà utilisé par une autre app." = "%@ is already used by another app.";
 "%@ est prêt" = "%@ is ready";
+"%@ est réservé par macOS ou déjà pris : choisissez-en un autre." = "%@ is reserved by macOS or already taken: choose another one.";
 "%@ est utilisé par une autre app. Choisissez-en un autre dans les réglages." = "%@ is used by another app. Choose a different one in Settings.";
 "%@ et %@" = "%@ and %@";
 "%@ et %lld autre" = "%@ and %lld other";
 "%@ et %lld autres" = "%@ and %lld others";
+"%@ lance ou arrête l'enregistrement." = "%@ starts or stops recording.";
 "%@ lit les %lld passages trouvés…" = "%1$@ is reading the %2$lld passages found…";
 "%@ par jour" = "%@ per day";
+"%@ pour arrêter." = "%@ to stop.";
+"%@ pour revenir comme avant." = "%@ to restore everything.";
 "%@ prépare les questions…" = "%@ is preparing the questions…";
 "%@ prépare vos diapos…" = "%@ is preparing your slides…";
 "%@ regarde la capture…" = "%@ is looking at the screenshot…";
@@ -35,6 +39,8 @@
 "%@ restantes · %lld min" = "%@ left · %lld min";
 "%@ répond : vecteur de %lld dimensions en %lld ms." = "%@ responds: %lld-dimensional vector in %lld ms.";
 "%@ répond et classe juste, en %lld ms." = "%@ responds and ranks correctly, in %lld ms.";
+"%@ sert déjà à « %@ »." = "%@ is already used for “%@”.";
+"%@ sert maintenant à « %@ »." = "%@ is now used for “%@”.";
 "%@ · %@ actives · score %lld" = "%@ · %@ active · score %lld";
 "%@ · %lld passages" = "%@ · %lld passages";
 "%@… (quelques instants)" = "%@… (a few moments)";
@@ -304,12 +310,14 @@
 "Capture" = "Capture";
 "Capture d'une zone" = "Area capture";
 "Capture d'écran et prompteur" = "Screenshot and teleprompter";
+"Capture et presse-papiers" = "Capture and clipboard";
 "Capture prête" = "Screenshot ready";
 "Capture sur le Bureau · copiée" = "Screenshot on Desktop · copied";
 "Capture → IA" = "Capture → AI";
 "Capture → IA : montrer une zone de l'écran" = "Capture → AI: show an area of the screen";
 "Capturer et transcrire" = "Capture and transcribe";
 "Capturer l'écran" = "Capture the screen";
+"Capturer tout l'écran" = "Capture the whole screen";
 "Capturer tout l'écran (⌃⌥P)" = "Capture the whole screen (⌃⌥P)";
 "Capturer tout l'écran (⌘S)" = "Capture the whole screen (⌘S)";
 "Capturer une zone" = "Capture an area";
@@ -331,6 +339,7 @@
 "Centrer" = "Center";
 "Cercle" = "Circle";
 "Ces apps et sites ne sont ni comptés ni enregistrés." = "These apps and websites are neither counted nor recorded.";
+"Ces raccourcis se changent dans Réglages › Raccourcis." = "These shortcuts can be changed in Settings › Shortcuts.";
 "Ces règles correspondent à %@ sur les 30 derniers jours." = "These rules match %@ over the last 30 days.";
 "Cette app a activé la saisie sécurisée (champ de mot de passe ou option « Saisie sécurisée »). Fermez ce champ ou désactivez l'option pour retrouver les raccourcis." = "This app turned on secure input (a password field or a “Secure Keyboard Entry” option). Close that field or turn off the option to get your shortcuts back.";
 "Cette clé n'a pas accès à ce modèle. Choisissez-en un autre dans les réglages." = "This key doesn’t have access to this model. Choose another one in Settings.";
@@ -339,6 +348,8 @@
 "Changements" = "Switches";
 "Changer de dossier" = "Change folder";
 "Changer de dossier…" = "Change folder…";
+"Changer…" = "Change…";
+"Changez les raccourcis de l'app, ou désactivez ceux dont vous ne vous servez pas." = "Change the app’s shortcuts, or turn off the ones you don’t use.";
 "Chapitres et sous-titres" = "Chapters and subtitles";
 "Chapitres et sous-titres prêts" = "Chapters and subtitles ready";
 "Chaque app peut demander d'enregistrer ses documents." = "Each app may ask to save its documents.";
@@ -380,6 +391,7 @@
 "Cliquez sur l'icône en haut à droite de l'écran pour ouvrir le panneau de contrôle.\n\nRaccourcis à retenir :\n⌃⌥D  dessiner sur l'écran (Échap pour arrêter)\n⌃⌥K  afficher / masquer les touches\n⌃⌥S  projecteur      ⌃⌥L  loupe\n\nPour afficher les touches, macOS va vous demander l'autorisation « Surveillance de l'entrée ». Activez Touch Present dans Réglages Système, l'affichage démarrera tout seul." = "Click the icon at the top right of the screen to open the control panel.\n\nShortcuts to remember:\n⌃⌥D  draw on the screen (Esc to stop)\n⌃⌥K  show / hide keystrokes\n⌃⌥S  spotlight      ⌃⌥L  magnifier\n\nTo show keystrokes, macOS will ask for the “Input Monitoring” permission. Turn on Touch Present in System Settings and the display starts on its own.";
 "Cliquez sur un jour pour l'ouvrir" = "Click a day to open it";
 "Cliquez sur un projet pour le changer" = "Click a project to change it";
+"Cliquez sur un raccourci, puis tapez la nouvelle combinaison : avec ⌘, ⌃ ou ⌥, ou une touche de fonction seule. ⌫ le désactive, Échap annule." = "Click a shortcut, then type the new combination: with ⌘, ⌃ or ⌥, or a function key on its own. ⌫ turns it off, Esc cancels.";
 "Clé (facultative)" = "Key (optional)";
 "Clé API" = "API key";
 "Clé API refusée : vérifiez-la dans Réglages › IA." = "API key rejected: check it in Settings › AI.";
@@ -509,6 +521,7 @@
 "Disque de démarrage" = "Startup disk";
 "Distractions" = "Distractions";
 "Divertissement" = "Entertainment";
+"Dock Îlots au bord droit de l'écran" = "Islands dock on the right edge of the screen";
 "Dock Îlots au bord droit de l'écran (⌃⌥B)" = "Islands dock on the right edge of the screen (⌃⌥B)";
 "Documents" = "Documents";
 "Données" = "Data";
@@ -536,6 +549,7 @@
 "Déplacer le dock (double-clic : recentrer)" = "Move the dock (double-click: recenter)";
 "Déplacer sans aimant" = "Move without snapping";
 "Déplier (ou double-clic)" = "Expand (or double-click)";
+"Désactivé" = "Off";
 "Désactivé." = "Turned off.";
 "Désarchiver" = "Unarchive";
 "Désépingler" = "Unpin";
@@ -612,10 +626,18 @@
 "Faites une pause" = "Take a break";
 "Fenêtre" = "Window";
 "Fenêtre : %@" = "Window: %@";
+"Fenêtre : moitié basse" = "Window: bottom half";
+"Fenêtre : moitié droite" = "Window: right half";
+"Fenêtre : moitié gauche" = "Window: left half";
+"Fenêtre : moitié haute" = "Window: top half";
+"Fenêtre : plein écran" = "Window: full screen";
+"Fenêtre : taille d'avant" = "Window: previous size";
 "Fenêtre au premier plan" = "Frontmost window";
 "Fenêtre en plein écran · taille d'avant" = "Fill the screen · previous size";
+"Fenêtres" = "Windows";
 "Fermer" = "Close";
 "Fermer (la liste reste sauvegardée)" = "Close (the list stays saved)";
+"Fermer (Échap ou %@)" = "Close (Esc or %@)";
 "Fermer (Échap ou ⌃⌥E)" = "Close (Esc or ⌃⌥E)";
 "Fermer (Échap)" = "Close (Esc)";
 "Fermer la session…" = "Log out…";
@@ -855,6 +877,7 @@
 "Modifier" = "Change";
 "Modifier le projet" = "Edit project";
 "Modifier le texte (⌘E)" = "Edit text (⌘E)";
+"Modifier les raccourcis…" = "Edit shortcuts…";
 "Modèle" = "Model";
 "Modèle de dictée · %@" = "Dictation model · %@";
 "Modèle de transcription" = "Transcription model";
@@ -925,6 +948,7 @@
 "Ouvrir dans le navigateur" = "Open in browser";
 "Ouvrir directement" = "Open directly";
 "Ouvrir l'app" = "Open app";
+"Ouvrir l'historique" = "Open history";
 "Ouvrir l'historique (⌃⌥V)" = "Open history (⌃⌥V)";
 "Ouvrir la 1re source" = "Open the first source";
 "Ouvrir la source à la page" = "Open the source at its page";
@@ -1039,6 +1063,7 @@
 "Quitter toutes les apps ?" = "Quit all apps?";
 "Quitter toutes les apps…" = "Quit all apps…";
 "Raccourci" = "Shortcut";
+"Raccourci d'une app" = "An app shortcut";
 "Raccourci du lanceur déjà pris" = "Launcher shortcut already in use";
 "Raccourcis" = "Shortcuts";
 "Raccourcis bloqués par macOS" = "Shortcuts blocked by macOS";
@@ -1075,6 +1100,7 @@
 "Rectangle" = "Rectangle";
 "Redémarrer…" = "Restart…";
 "Relancer maintenant" = "Relaunch now";
+"Relancez le mode Démo pour revenir comme avant." = "Run Demo mode again to restore everything.";
 "Remettre dans la liste" = "Put back in the list";
 "Remettre le presse-papiers après le collage" = "Restore the clipboard after pasting";
 "Remettre à zéro" = "Reset";
@@ -1102,6 +1128,7 @@
 "Revenir au lanceur (recherche vide)" = "Back to the launcher (empty search)";
 "Revenir au travail" = "Back to work";
 "Revenir aux notes (⇥ ou Échap)" = "Back to notes (⇥ or Esc)";
+"Revenir à %@" = "Back to %@";
 "Rien pour le moment. Copiez du texte, un lien ou une image." = "Nothing yet. Copy some text, a link or an image.";
 "Rien trouvé." = "Nothing found.";
 "Rien à partager pour l'instant : enregistrez une vidéo ou présentez un diaporama." = "Nothing to share yet: record a video or present a slideshow.";
@@ -1148,6 +1175,7 @@
 "Résumé avec Apple Intelligence…" = "Summarizing with Apple Intelligence…";
 "Résumé par Apple Intelligence" = "Summary by Apple Intelligence";
 "Rétablir" = "Redo";
+"Rétablir tous les raccourcis par défaut" = "Restore all default shortcuts";
 "Réunion" = "Meeting";
 "Réunion %@" = "Meeting %@";
 "Réunion en cours d'enregistrement : cliquez pour arrêter" = "Recording the meeting: click to stop";
@@ -1178,11 +1206,13 @@
 "Session %lld min" = "%lld-min session";
 "Session de concentration" = "Focus session";
 "Session de concentration : ouvrir Ma journée" = "Focus session: open My Day";
+"Session de concentration de %lld min" = "%lld-min focus session";
 "Session de concentration de %lld min (⌃⌥F)" = "%lld-min focus session (⌃⌥F)";
 "Session de concentration · %lld min" = "Focus session · %lld min";
 "Session en cours" = "Session in progress";
 "Session préparée avec Touch Present" = "Session prepared with Touch Present";
 "Session terminée" = "Session complete";
+"Sessions de concentration" = "Focus sessions";
 "Sessions de concentration (⌃⌥F)" = "Focus sessions (⌃⌥F)";
 "Sessions de concentration, pauses et écran anti-distraction." = "Focus sessions, breaks and the distraction blocker.";
 "Seul votre micro est enregistré : autorisez « Enregistrement de l'écran » pour entendre les participants." = "Only your microphone is recorded: allow “Screen Recording” to hear the other participants.";
@@ -1379,8 +1409,10 @@
 "Vos dossiers de cours, de documentation ou de notes, consultables depuis le lanceur. L'index reste sur ce Mac." = "Your course, documentation or notes folders, searchable from the launcher. The index stays on this Mac.";
 "Vos notes défilent près de la caméra ; la fenêtre n'apparaît pas dans le partage d'écran ni dans les captures." = "Your notes scroll near the camera; the window doesn’t appear in screen sharing or screenshots.";
 "Vos questions" = "Your questions";
+"Votre micro est noté « Moi », le son de l'ordinateur « Participants » (autorisation « Enregistrement de l'écran »). La transcription utilise le modèle de la dictée." = "Your mic is labeled “Moi”, the computer’s sound “Participants” (requires the “Screen Recording” permission). Transcription uses the dictation model.";
 "Votre question, anonyme" = "Your question, anonymous";
 "Votre question, un mot, une notion…" = "Your question, a word, a concept…";
+"Votre voix et celle des participants sont enregistrées sur ce Mac." = "Your voice and the participants’ are recorded on this Mac.";
 "Votre voix et celle des participants sont enregistrées sur ce Mac. ⌃⌥M pour arrêter." = "Your voice and the participants’ voices are recorded on this Mac. Press ⌃⌥M to stop.";
 "Votre écran est revenu comme avant." = "Your screen is back to how it was.";
 "Vous avez la %@." = "You have version %@.";

@@ -42,7 +42,8 @@ final class DemoMode {
         startedTimer = Option.timer.enabled && !timer.isRunning
         if startedTimer { timer.start() }
         Toast.show(icon: "play.rectangle.fill", title: String(localized: "Mode Démo"),
-                   message: (reason.map { $0 + " " } ?? "") + String(localized: "⌃⌥G pour revenir comme avant."), autoHide: reason == nil ? 2.5 : 4)
+                   message: (reason.map { $0 + " " } ?? "") + (Shortcut.demo.keys.isEmpty ? String(localized: "Relancez le mode Démo pour revenir comme avant.")
+                                                                           : String(localized: "\(Shortcut.demo.keys) pour revenir comme avant.")), autoHide: reason == nil ? 2.5 : 4)
     }
 
     func stop() {

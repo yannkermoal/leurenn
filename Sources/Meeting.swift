@@ -79,7 +79,8 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
             Toast.show(icon: "record.circle", title: String(localized: "Enregistrement de la réunion"),
                        message: self.systemAudioMissing
                            ? String(localized: "Seul votre micro est enregistré : autorisez « Enregistrement de l'écran » pour entendre les participants.")
-                           : String(localized: "Votre voix et celle des participants sont enregistrées sur ce Mac. ⌃⌥M pour arrêter."),
+                           : String(localized: "Votre voix et celle des participants sont enregistrées sur ce Mac.")
+                               + (Shortcut.meeting.keys.isEmpty ? "" : " " + String(localized: "\(Shortcut.meeting.keys) pour arrêter.")),
                        primary: (String(localized: "Arrêter"), { [weak self] in self?.stop() }), autoHide: 6)
         }
     }
