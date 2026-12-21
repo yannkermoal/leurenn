@@ -16,6 +16,8 @@
 "%@ : impossible" = "%@: failed";
 "%@ cherche l'erreur" = "%@ is looking for the error";
 "%@ cherche la réponse…" = "%@ is looking for the answer…";
+"%@ cherche sur le Web : « %@ »…" = "%@ is searching the web: “%@”…";
+"%@ cherche sur le Web…" = "%@ is searching the web…";
 "%@ de travail sans arrêt. Quelques minutes loin de l'écran aident à rester concentré." = "%@ of nonstop work. A few minutes away from the screen help you stay focused.";
 "%@ du temps" = "%@ of the time";
 "%@ en %@" = "%@ in %@";
@@ -27,6 +29,8 @@
 "%@ et %lld autre" = "%@ and %lld other";
 "%@ et %lld autres" = "%@ and %lld others";
 "%@ lance ou arrête l'enregistrement." = "%@ starts or stops recording.";
+"%@ lit les %lld passages et regarde l'image…" = "%@ is reading the %lld passages and looking at the image…";
+"%@ lit les %lld passages et regarde les %lld images…" = "%@ is reading the %lld passages and looking at the %lld images…";
 "%@ lit les %lld passages trouvés…" = "%1$@ is reading the %2$lld passages found…";
 "%@ par jour" = "%@ per day";
 "%@ pour arrêter." = "%@ to stop.";
@@ -37,12 +41,15 @@
 "%@ restantes" = "%@ left";
 "%@ restantes sur %lld min" = "%@ left of %lld min";
 "%@ restantes · %lld min" = "%@ left · %lld min";
+"%@ rédige la réponse…" = "%@ is writing the answer…";
 "%@ répond : vecteur de %lld dimensions en %lld ms." = "%@ responds: %lld-dimensional vector in %lld ms.";
 "%@ répond et classe juste, en %lld ms." = "%@ responds and ranks correctly, in %lld ms.";
 "%@ sert déjà à « %@ »." = "%@ is already used for “%@”.";
 "%@ sert maintenant à « %@ »." = "%@ is now used for “%@”.";
 "%@ · %@ actives · score %lld" = "%@ · %@ active · score %lld";
 "%@ · %lld passages" = "%@ · %lld passages";
+"%@ · image la plus proche de la demande, non citée par l'IA" = "%@ · closest image to your request, not cited by the AI";
+"%@ · vue par l'IA" = "%@ · seen by the AI";
 "%@… (quelques instants)" = "%@… (a few moments)";
 "%lld %%" = "%lld%%";
 "%lld %% de %@" = "%lld%% of %@";
@@ -54,6 +61,7 @@
 "%lld appels à l'IA par question, sur %lld passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle." = "%lld AI calls per question, across %lld passages: slower and more expensive than Simple mode (about 30 s to 1 min). The launcher’s “Answers: … mode” commands switch modes at any time. In search, depuis:2025 or avant:2024-06 keeps only the files modified in that range.";
 "%lld appels à l'IA par question, sur %lld passages." = "%lld AI calls per question, across %lld passages.";
 "%lld autre passage lu sans être cité." = "%lld other passage read but not cited.";
+"%lld autres de moins d'une minute : %@ en tout." = "%lld others under a minute: %@ in total.";
 "%lld autres passages lus sans être cités." = "%lld other passages read but not cited.";
 "%lld comptes rendus" = "%lld summaries";
 "%lld diapos dans un nouveau post-it." = "%lld slides in a new sticky note.";
@@ -88,6 +96,7 @@
 "%lld questions en cours…" = "%lld questions in progress…";
 "%lld questions préparées par %@%@. ⇥ pour les réponses." = "%1$lld questions prepared by %2$@%3$@. ⇥ for the answers.";
 "%lld questions préparées par %@%@. ⌘↓ pour y aller." = "%1$lld questions prepared by %2$@%3$@. ⌘↓ to jump there.";
+"%lld recherches sur le Web." = "%lld web searches.";
 "%lld s" = "%lld s";
 "%lld tâches à faire" = "%lld tasks to do";
 "%lld à faire" = "%lld to do";
@@ -110,10 +119,12 @@
 "- **Temps actif** : %@" = "- **Active time**: %@";
 "0 jour" = "0 days";
 "1 an" = "1 year";
+"1 autre de moins d'une minute." = "1 other under a minute.";
 "1 compte rendu" = "1 summary";
 "1 disque éjecté." = "1 disk ejected.";
 "1 jour" = "1 day";
 "1 mois" = "1 month";
+"1 recherche sur le Web." = "1 web search.";
 "1 tâche à faire" = "1 task to do";
 "1,1 Go" = "1.1 GB";
 "1,1 Go · précis, plus lent" = "1.1 GB · accurate, slower";
@@ -149,6 +160,7 @@
 "Afficher / masquer les fichiers cachés" = "Show / hide hidden files";
 "Afficher dans le Finder" = "Show in Finder";
 "Afficher le dock" = "Show the dock";
+"Afficher les %lld autres · %@" = "Show the %lld others · %@";
 "Afficher les %lld blocs" = "Show all %lld blocks";
 "Afficher les fichiers d'historique" = "Show history files";
 "Afficher les post-it" = "Show sticky notes";
@@ -160,7 +172,10 @@
 "Affiché · cliquer pour masquer" = "Shown · click to hide";
 "Affirmations vérifiées" = "Claims verified";
 "Ajouter" = "Add";
+"Ajouter aux favoris" = "Add to favorites";
+"Ajouter aux favoris, ou en retirer" = "Add to or remove from favorites";
 "Ajouter cinq minutes" = "Add five minutes";
+"Ajouter les documents liés" = "Add linked documents";
 "Ajouter un dossier…" = "Add a folder…";
 "Ajouter un raccourci de texte" = "Add a text shortcut";
 "Ajouter une app ou un site récent…" = "Add a recent app or website…";
@@ -177,6 +192,7 @@
 "Ajoutez une clé API Claude ou Gemini dans Réglages › IA." = "Add a Claude or Gemini API key in Settings › AI.";
 "Ajoutez une clé Claude ou Gemini dans Réglages › IA." = "Add a Claude or Gemini key in Settings › AI.";
 "Ajoutez vos dossiers dans Réglages › Bibliothèques. Réponses rédigées et recherche par le sens, en local ou en ligne : Réglages › IA." = "Add your folders in Settings › Libraries. Written answers and search by meaning, local or online: Settings › AI.";
+"Ajouté aux favoris" = "Added to favorites";
 "Aligner les post-it" = "Align sticky notes";
 "Aligner les post-it en haut à droite de l'écran" = "Align sticky notes at the top right of the screen";
 "Allemand" = "German";
@@ -200,6 +216,7 @@
 "Applications" = "Applications";
 "Apps et sites" = "Apps and sites";
 "Apps et sites des 30 derniers jours" = "Apps and websites from the last 30 days";
+"Apps récentes" = "Recent apps";
 "Apps · Mémoire réservée · Compressée" = "Apps · Wired memory · Compressed";
 "Apps à l'écoute" = "Listening apps";
 "Appui bref : mains libres, nouvel appui pour coller" = "Quick press: hands-free, press again to paste";
@@ -214,6 +231,7 @@
 "Arrêter l'enregistrement" = "Stop recording";
 "Arrêter l'enregistrement de la réunion" = "Stop recording the meeting";
 "Arrêter l'enregistrement vidéo" = "Stop video recording";
+"Arrêter l'écoute du son de l'ordinateur (⌘L)" = "Stop listening to the computer’s sound (⌘L)";
 "Arrêter la commande" = "Stop the command";
 "Arrêter la commande en cours" = "Stop the running command";
 "Arrêter la répétition et voir le bilan" = "Stop the rehearsal and see the report";
@@ -320,6 +338,7 @@
 "Capturer tout l'écran" = "Capture the whole screen";
 "Capturer tout l'écran (⌃⌥P)" = "Capture the whole screen (⌃⌥P)";
 "Capturer tout l'écran (⌘S)" = "Capture the whole screen (⌘S)";
+"Capturer une autre zone" = "Capture another area";
 "Capturer une zone" = "Capture an area";
 "Capturer une zone (⌃⌥R)" = "Capture an area (⌃⌥R)";
 "Capturer une zone (⌘⇧S)" = "Capture an area (⌘⇧S)";
@@ -360,6 +379,7 @@
 "Chercher dans mes bibliothèques" = "Search my libraries";
 "Chercher dans toutes les bibliothèques" = "Search all libraries";
 "Chercher dans une seule" = "Search a single one";
+"Chercher sur le Web quand vos documents ne répondent pas" = "Search the web when your documents don't answer";
 "Chercher « %@ » dans les bibliothèques" = "Search libraries for “%@”";
 "Choisir" = "Choose";
 "Choisir ce qui distrait…" = "Choose what distracts you…";
@@ -486,10 +506,16 @@
 "Demain" = "Tomorrow";
 "Demande l'adresse publique au service ipify.org (une requête, sur demande seulement)." = "Asks the ipify.org service for the public address (one request, only on demand).";
 "Demande whisper.cpp : brew install whisper-cpp" = "Requires whisper.cpp: brew install whisper-cpp";
+"Demander" = "Ask";
 "Demander au modèle local (%@)" = "Ask the local model (%@)";
 "Demander en mode %@" = "Ask in %@ mode";
+"Demander la réponse à l'IA dès qu'une question est entendue" = "Ask the AI for the answer as soon as a question is heard";
+"Demander « %@ » à %@" = "Ask %2$@ “%1$@”";
 "Demander à %@" = "Ask %@";
 "Demander à %@ · %@" = "Ask %@ · %@";
+"Demander à l'IA" = "Ask the AI";
+"Demander à l'IA : la capture s'ouvre dans le lanceur" = "Ask the AI: the screenshot opens in the launcher";
+"Demander à l'IA : la capture s'ouvre dans le lanceur (I)" = "Ask the AI: the screenshot opens in the launcher (I)";
 "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour s'installent toutes seules. Une version déjà installée sera remplacée ; vos post-it, notes et réglages sont conservés." = "When Touch Present runs from the Applications folder, macOS keeps its permissions and updates install on their own. Any version already installed will be replaced; your sticky notes, notes and settings are kept.";
 "Dernier enregistrement de l'écran" = "Latest screen recording";
 "Dernière diapo" = "Last slide";
@@ -498,6 +524,7 @@
 "Dessin (bouton)" = "Draw";
 "Dessiner sur l'écran" = "Draw on screen";
 "Dessiner sur l'écran (⌃⌥D)" = "Draw on screen (⌃⌥D)";
+"Deux passages au plus, pris dans d'autres documents qui traitent du même sujet que les premiers résultats, partent aussi avec la question." = "Up to two passages, taken from other documents on the same subject as the first results, are also sent with the question.";
 "Deux tiers à droite" = "Right two thirds";
 "Deux tiers à gauche" = "Left two thirds";
 "Diapo" = "Slide";
@@ -523,7 +550,9 @@
 "Divertissement" = "Entertainment";
 "Dock Îlots au bord droit de l'écran" = "Islands dock on the right edge of the screen";
 "Dock Îlots au bord droit de l'écran (⌃⌥B)" = "Islands dock on the right edge of the screen (⌃⌥B)";
+"Document lié : %@" = "Linked document: %@";
 "Documents" = "Documents";
+"Documents liés" = "Linked documents";
 "Données" = "Data";
 "Dossier" = "Folder";
 "Dossier de départ" = "Home";
@@ -596,6 +625,7 @@
 "Enregistrez et transcrivez vos appels, avec un compte rendu résumé." = "Record and transcribe your calls, and get a summary.";
 "Enregistrée sur le Bureau" = "Saved to Desktop";
 "Ensuite :" = "Next:";
+"Entendue" = "Heard";
 "Envoyer" = "Send";
 "Erreur %lld de Google AI Studio." = "Google AI Studio error %lld.";
 "Erreur %lld de Voyage AI." = "Voyage AI error %lld.";
@@ -605,6 +635,7 @@
 "Espace" = "Space";
 "Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte · ✦ : l'IA lit vos notes (et les passages proches de vos bibliothèques) et ajoute à la fin les questions probables du public avec leurs réponses, ⌘↓ pour y aller. Elle passe par Claude, ou Gemini à défaut (Réglages › IA). Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter." = "Space: pause or resume · ↑ ↓: speed · scroll wheel: by hand · ⌘E: edit the text · ✦: AI reads your notes (and nearby passages from your libraries) and adds the audience’s likely questions with their answers at the end, ⌘↓ to jump there. It uses Claude, or Gemini otherwise (Settings › AI). Some recent video call apps capture the screen differently and may show the window: do a test before presenting.";
 "Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le dernier réglage, leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter." = "Space: pause or resume · ↑ ↓: speed · scroll wheel: by hand · ⌘E: edit the text. ✦: the AI anticipates the audience’s questions from your notes, looks up each answer in your libraries and notes the document that backs it; when no passage answers, it answers on its own and flags it “(to be checked)”. ⇥ while presenting: type a few words of the question asked and the closest prepared answer appears; ↩ (or ⌘↩ for the exact question) asks your libraries and the AI for a new one. Audience questions (QR code) come first; with the last setting, their answers are prepared as soon as they arrive (one AI call per question, 12 at most). The AI is Claude, or Gemini if there’s no Claude key (Settings › AI): it only receives your notes and the selected passages. Some recent video-call apps capture the screen differently and may show the window: test before you present.";
+"Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le réglage « Préparer d'avance », leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). Écoute (bouton oreille ou ⌘L) : le son de l'ordinateur (une vidéo, les participants d'une visio) est transcrit dans la langue de la dictée, sur ce Mac quand la langue le permet, sans rien enregistrer ; chaque question entendue affiche la réponse préparée la plus proche, et ↩ en demande une nouvelle. Votre micro n'est pas écouté. L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter." = "Space: pause or resume · ↑ ↓: speed · scroll wheel: by hand · ⌘E: edit the text. ✦: the AI anticipates the audience’s questions from your notes, looks up each answer in your libraries and notes the document that backs it; when no passage answers, it answers on its own and flags it “(to be checked)”. ⇥ while presenting: type a few words of the question asked and the closest prepared answer appears; ↩ (or ⌘↩ for the exact question) asks your libraries and the AI for a new one. Audience questions (QR code) come first; with the “Prepare answers… in advance” setting, their answers are prepared as soon as they arrive (one AI call per question, 12 at most). Listening (ear button or ⌘L): the computer’s sound (a video, the other people on a call) is transcribed in the dictation language, on this Mac when the language allows it, and nothing is recorded; each question heard brings up the closest prepared answer, and ↩ asks for a new one. Your microphone is not listened to. The AI is Claude, or Gemini if there’s no Claude key (Settings › AI): it only receives your notes and the selected passages. Some recent video-call apps capture the screen differently and may show the window: test before you present.";
 "Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le dernier réglage, leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter." = "Space: pause or resume · ↑ ↓: speed · scroll wheel: by hand · ⌘E: edit the text. ✦: the AI anticipates the audience’s questions from your notes, looks up each answer in your libraries and notes the document that backs it; when no passage answers, it answers on its own and flags it “(to be checked)”. ⇥ while presenting: type a few words of the question asked and the closest prepared answer appears; ↩ asks your libraries and the AI for a new one. Audience questions (QR code) come first; with the last setting, their answers are prepared as soon as they arrive (one AI call per question, 12 at most). The AI is Claude, or Gemini if there’s no Claude key (Settings › AI): it only receives your notes and the selected passages. Some recent video-call apps capture the screen differently and may show the window: test before you present.";
 "Espagnol" = "Spanish";
 "Essayez un autre mot, ou le terme exact (nom de fonction, de notion…)." = "Try another word, or the exact term (function name, concept…).";
@@ -618,12 +649,14 @@
 "Exécuter dans zsh" = "Run in zsh";
 "Exécuter la commande" = "Run the command";
 "Exécuter la commande, ou répondre au programme en cours" = "Run the command, or answer the running program";
+"Exécuter la saisie dans le terminal" = "Run what you typed in the terminal";
 "Exécuter « %@ » dans le terminal" = "Run “%@” in the terminal";
 "Facturable" = "Billable";
 "Facturable : %@" = "Billable: %@";
 "Facultative : seulement si votre serveur en demande une" = "Optional: only if your server requires one";
 "Faire suivre les dessins quand la page défile" = "Move drawings with the page as it scrolls";
 "Faites une pause" = "Take a break";
+"Favoris" = "Favorites";
 "Fenêtre" = "Window";
 "Fenêtre : %@" = "Window: %@";
 "Fenêtre : moitié basse" = "Window: bottom half";
@@ -707,7 +740,7 @@
 "Ignorer cette version" = "Skip this version";
 "Il y a %lld jours" = "%lld days ago";
 "Image" = "Image";
-"Images" = "Pictures";
+"Images" = "Images";
 "Importer" = "Import";
 "Impossible d'arrêter" = "Couldn’t stop";
 "Impossible de charger le modèle (%@)." = "Couldn’t load the model (%@).";
@@ -757,6 +790,7 @@
 "L'image part vers Google AI Studio (Gemini). En offre gratuite, Google peut s'en servir pour améliorer ses produits : évitez d'y envoyer des données confidentielles." = "The image is sent to Google AI Studio (Gemini). On the free tier, Google may use it to improve its products: avoid sending confidential data.";
 "L'image part vers l'API d'Anthropic (Claude) ; elle n'est pas enregistrée sur le disque." = "The image is sent to the Anthropic API (Claude); it isn’t saved to disk.";
 "L'indexation tourne en arrière-plan. Vous pouvez chercher dès les premiers fichiers ; les fichiers eux-mêmes ne sont ni copiés ni modifiés." = "Indexing runs in the background. You can search as soon as the first files are in; the files themselves are never copied or changed.";
+"L'écoute du son de l'ordinateur s'est arrêtée." = "Listening to the computer’s sound has stopped.";
 "La capture a échoué" = "Screenshot failed";
 "La capture est copiée et reste épinglée à l'écran ; glissez-la pour la déplacer." = "The screenshot is copied and stays pinned on screen; drag it to move it.";
 "La capture n'a pas pu être préparée." = "The screenshot couldn’t be prepared.";
@@ -769,6 +803,7 @@
 "La mise à jour est téléchargée depuis les versions publiées sur GitHub, puis installée à la place de l'app. macOS peut redemander certaines autorisations après une mise à jour." = "The update is downloaded from the releases published on GitHub, then installed in place of the app. macOS may ask for some permissions again after an update.";
 "La mémoire de l'écran est désactivée." = "Screen memory is turned off.";
 "La nouvelle langue s'applique au prochain lancement." = "The new language applies the next time Touch Present opens.";
+"La recherche sur le Web n'a pas abouti (%@)." = "The web search failed (%@).";
 "La reconnaissance vocale d'Apple n'est pas disponible pour %@." = "Apple speech recognition isn’t available for %@.";
 "La réponse n'a pas pu arriver (%@)." = "The answer didn’t come through (%@).";
 "La réponse ne ressemble pas à un diaporama." = "The response doesn’t look like a slideshow.";
@@ -817,6 +852,7 @@
 "Les commandes s'exécutent dans zsh, dans %@." = "Commands run in zsh, in %@.";
 "Les comptes rendus (résumé et transcription « Moi / Participants ») sont enregistrés en Markdown dans %@ › Réunions." = "Meeting notes (summary and “Moi / Participants” transcript) are saved as Markdown in %@ › Réunions.";
 "Les distractions seront interceptées" = "Distractions will be blocked";
+"Les images des deux premiers passages (un schéma, la capture d'une note) partent avec la question : l'IA les décrit au lieu de s'en tenir au texte lu dedans." = "The images of the first two passages (a diagram, a screenshot in a note) are sent with the question: the AI describes them instead of relying only on the text read in them.";
 "Les outils pour guider le regard du public." = "Tools to guide your audience’s attention.";
 "Les titres des fenêtres demandent « Enregistrement de l'écran » ; l'adresse des sites, « Automatisation » du navigateur. Les apps ignorées et la navigation privée ne sont jamais détaillées. Rien n'est envoyé sur Internet." = "Window titles require “Screen Recording”; website URLs require the browser’s “Automation”. Ignored apps and private browsing are never detailed. Nothing is sent over the Internet.";
 "Les touches ne s'affichent jamais dans les champs de mot de passe ni dans les apps ignorées." = "Keystrokes are never shown in password fields or in ignored apps.";
@@ -847,6 +883,7 @@
 "Masquer les icônes du bureau" = "Hide desktop icons";
 "Masquer les post-it" = "Hide sticky notes";
 "Masquer les touches" = "Hide keystrokes";
+"Menu des actions de la sélection (ou ⌘K)" = "Actions menu for the selection (or ⌘K)";
 "Merci, votre question est envoyée." = "Thanks, your question has been sent.";
 "Messagerie" = "Messaging";
 "Mesure de la recherche" = "Search benchmark";
@@ -897,6 +934,7 @@
 "Moniteur système (mémoire, processeur, réseau, disque)" = "System monitor (memory, CPU, network, disk)";
 "Moniteurs" = "Displays";
 "Montrer les clics" = "Show clicks";
+"Montrer à l'IA les images trouvées" = "Show the AI the images found";
 "Montrer ⌘ + clic, ⇧ + clic…" = "Show ⌘ + click, ⇧ + click…";
 "Mot de passe (masqué), puis ↩" = "Password (hidden), then ↩";
 "Mot-clé" = "Keyword";
@@ -950,6 +988,7 @@
 "Ouvrir l'app" = "Open app";
 "Ouvrir l'historique" = "Open history";
 "Ouvrir l'historique (⌃⌥V)" = "Open history (⌃⌥V)";
+"Ouvrir l'image" = "Open the image";
 "Ouvrir la 1re source" = "Open the first source";
 "Ouvrir la source à la page" = "Open the source at its page";
 "Ouvrir le bilan et la transcription" = "Open report and transcript";
@@ -985,6 +1024,7 @@
 "Pas encore d'activité enregistrée." = "No activity recorded yet.";
 "Pas encore indexée" = "Not indexed yet";
 "Pas maintenant" = "Not now";
+"Passage" = "Passage";
 "Passage copié" = "Passage copied";
 "Pastille numérotée" = "Numbered badge";
 "Pause" = "Break";
@@ -1004,11 +1044,14 @@
 "Pointeur laser" = "Laser pointer";
 "Port, projet ou framework…" = "Port, project or framework…";
 "Portugais" = "Portuguese";
+"Poser la saisie à l'IA (si activée)" = "Ask the AI what you typed (if enabled)";
 "Posez votre question" = "Ask your question";
 "Post-it" = "Sticky notes";
 "Post-it et tâches" = "Sticky notes and tasks";
 "Post-it vide" = "Empty sticky note";
 "Post-it, tâches, journal, comptes rendus et facturation sont de simples fichiers Markdown : choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…) pour les retrouver partout." = "Sticky notes, tasks, journal, meeting notes and billing are plain Markdown files: choose a synced folder (Google Drive, iCloud Drive, Dropbox…) to have them on all your devices.";
+"Pour une question posée depuis le lanceur sans passage à l'appui, Claude peut lancer jusqu'à %lld recherches sur le Web et cite les pages. Anthropic facture chaque recherche environ 1 centime de dollar, en plus de la réponse." = "For a question asked from the launcher with no supporting passage, Claude can run up to %lld web searches and cites the pages. Anthropic bills each search about 1 US cent, on top of the answer.";
+"Pour écouter le son de l'ordinateur, autorisez « Enregistrement de l'écran » dans Réglages Système › Confidentialité." = "To listen to the computer’s sound, allow “Screen Recording” in System Settings › Privacy & Security.";
 "Presque plein écran" = "Almost full screen";
 "Presse-papiers" = "Clipboard";
 "Pression mémoire" = "Memory pressure";
@@ -1048,6 +1091,9 @@
 "Quart en haut à droite" = "Top right quarter";
 "Quart en haut à gauche" = "Top left quarter";
 "Question du public" = "Audience question";
+"Question entendue : « %@ »" = "Question heard: “%@”";
+"Question entendue : « %@ » · ⇥ pour la réponse" = "Question heard: “%@” · ⇥ for the answer";
+"Question entendue dans le son de l'ordinateur" = "Question heard in the computer’s sound";
 "Question posée : quelques mots suffisent" = "Question asked: a few words are enough";
 "Question sur la capture…" = "Question about the screenshot…";
 "Questions" = "Questions";
@@ -1082,7 +1128,9 @@
 "Rapport Markdown" = "Markdown report";
 "Rapport non écrit (%@)." = "Report not written (%@).";
 "Recherche" = "Search";
+"Recherche Web indisponible sur ce compte (Console Claude › Capabilities) : réponse sans recherche." = "Web search is unavailable on this account (Claude Console › Capabilities): answered without searching.";
 "Recherche des fichiers…" = "Finding files…";
+"Recherche interrompue avant la fin : la réponse peut être incomplète." = "The search was interrupted before the end: the answer may be incomplete.";
 "Recherche par le sens" = "Search by meaning";
 "Recherche par le sens · offre gratuite possible" = "Search by meaning · free tier available";
 "Rechercher" = "Search";
@@ -1114,8 +1162,10 @@
 "Requête invalide" = "Invalid request";
 "Reranker : erreur %lld%@." = "Reranker: error %lld%@.";
 "Retirer" = "Remove";
+"Retirer des favoris" = "Remove from favorites";
 "Retirer la bibliothèque" = "Remove library";
 "Retirer les tâches terminées" = "Remove completed tasks";
+"Retiré des favoris" = "Removed from favorites";
 "Retranscris le texte de la capture." = "Transcribe the text in the screenshot.";
 "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses." = "Finds a passage even when your words differ from its own, without anything leaving your network. For French documents, use a multilingual model like bge-m3: with Ollama on this Mac (ollama pull bge-m3, empty address), or on another machine with a TEI server (its address, for example http://192.168.1.20:8080/v1). This address can differ from the one used for answers.";
 "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à Voyage AI (MongoDB) pour calculer son vecteur, puis seule votre question part, à chaque recherche. Les vecteurs restent sur ce Mac ; facturé sur votre compte Atlas." = "Finds a passage even when your words differ from its own. Each passage is sent once to Voyage AI (MongoDB) to compute its vector, then only your question is sent, on each search. Vectors stay on this Mac; billed to your Atlas account.";
@@ -1148,6 +1198,10 @@
 "Réponse avec sources, par Claude ou un modèle local (si activé)" = "Answer with sources, by Claude or a local model (if enabled)";
 "Réponse copiée" = "Answer copied";
 "Réponse coupée : elle dépassait la longueur prévue." = "Answer cut off: it ran past the length limit.";
+"Réponse de l'IA" = "AI answer";
+"Réponse de l'IA après recherche sur le Web, sans page citée" = "AI answer after a web search, no page cited";
+"Réponse de l'IA, avec le Web au besoin" = "AI answer, with the web if needed";
+"Réponse de l'IA, avec vos bibliothèques" = "AI answer, using your libraries";
 "Réponse de l'IA, sans document à l'appui" = "AI answer, not backed by a document";
 "Réponse du reranker illisible : est-ce bien un serveur de reranking (/rerank) ?" = "Unreadable reranker response: is this really a reranking server (/rerank)?";
 "Réponse préparée pour : « %@ »" = "Answer prepared for: “%@”";
@@ -1449,6 +1503,7 @@
 "de %@ à %@" = "from %@ to %@";
 "depuis %@" = "since %@";
 "diapo" = "slide";
+"document lié" = "linked document";
 "désactivé" = "off";
 "environ 1 centime par réponse" = "about 1 cent per answer";
 "erreur" = "error";
@@ -1509,6 +1564,7 @@
 "« %@ » revient %lld fois : remplacez-le par un court silence." = "“%@” comes up %lld times: replace it with a short pause.";
 "« %@ » × %lld" = "“%@” × %lld";
 "« euh »/min" = "“um”s/min";
+"À l'écoute du son de l'ordinateur…" = "Listening to the computer’s sound…";
 "À montrer au public (Q dans le diaporama)" = "Show to the audience (Q in the slideshow)";
 "À propos" = "About";
 "Échap" = "Esc";
@@ -1516,6 +1572,8 @@
 "Échec de l'enregistrement" = "Couldn’t save";
 "Échec du téléchargement (%lld)" = "Download failed (%lld)";
 "Économiseur d'écran" = "Screen Saver";
+"Écouter le son de l'ordinateur : chaque question entendue affiche sa réponse (⌘L)" = "Listen to the computer’s sound: each question heard brings up its answer (⌘L)";
+"Écouter le son de l'ordinateur dès l'ouverture du prompteur" = "Listen to the computer’s sound as soon as the teleprompter opens";
 "Écoute…" = "Listening…";
 "Écran introuvable." = "Screen not found.";
 "Écran suivant" = "Next display";
@@ -1542,6 +1600,7 @@
 "étapes : %@" = "steps: %@";
 "… (début coupé)" = "… (beginning cut off)";
 "↩ : marquer comme répondue" = "↩: mark as answered";
+"↩ : retirer de la liste" = "↩: remove from the list";
 "⌃C pour arrêter" = "⌃C to stop";
 "⌃C pour interrompre" = "⌃C to interrupt";
 "⌃⌥ Espace" = "⌃⌥ Space";

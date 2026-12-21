@@ -118,7 +118,7 @@ enum Reranker {
     static func rerank(_ query: String, _ hits: [PassageHit]) async throws -> [PassageHit] {
         let head = Array(hits.prefix(RerankConfig.candidates))
         guard head.count > 1 else { return hits }
-        let texts = head.map { hit in String((hit.title + "\n" + LibraryStore.shared.body(of: hit)).prefix(RerankConfig.characters)) }
+        let texts = head.map { hit in String((hit.fullTitle + "\n" + LibraryStore.shared.body(of: hit)).prefix(RerankConfig.characters)) }
         let scores = try await scores(query: query, texts: texts)
         let order = head.indices.sorted { scores[$0] != scores[$1] ? scores[$0] > scores[$1] : $0 < $1 }
         return order.map { head[$0] } + hits.dropFirst(head.count)

@@ -8,6 +8,8 @@ struct LauncherItem: Identifiable {
     enum Icon {
         case file(String)
         case symbol(String, Color)
+        /// Aperçu d'un fichier image.
+        case picture(String)
     }
 
     let id: String
@@ -23,6 +25,8 @@ struct LauncherItem: Identifiable {
     var calculation: Calculator.Result?
     /// Ne ferme pas le lanceur (ex. : ouvrir l'historique du presse-papiers).
     var keepsOpen = false
+    /// Dernière ouverture d'une app, d'après Spotlight.
+    var lastUsed: Date?
     let run: () -> Void
 
     /// Type affiché à droite : `kind` reste l'identifiant français (comparé dans le code), traduit seulement à l'affichage.
@@ -54,8 +58,9 @@ enum LauncherSources {
             let name = fm.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
             var keywords: [String] = []
             if let english = bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String, english != name { keywords.append(english) }
+            let used = MDItemCreate(nil, path as CFString).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }
             items.append(LauncherItem(id: "app:" + id, title: name, kind: "Application", icon: .file(path),
-                                      keywords: keywords, path: path) {
+                                      keywords: keywords, path: path, lastUsed: used) {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             })
         }
@@ -378,6 +383,23 @@ enum LauncherUsage {
     }
 }
 
+/// Lignes du lanceur mises en favoris (apps, commandes, textes…), dans l'ordre où elles ont été ajoutées :
+/// elles ouvrent l'écran vide.
+enum LauncherFavorites {
+    private static let key = "launcherFavorites"
+
+    static var all: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    static func contains(_ id: String) -> Bool { all.contains(id) }
+
+    /// Ajoute ou retire ; renvoie vrai si la ligne est maintenant un favori.
+    @discardableResult
+    static func toggle(_ id: String) -> Bool {
+        let added = !contains(id)
+        UserDefaults.standard.set(added ? all + [id] : all.filter { $0 != id }, forKey: key)
+        return added
+    }
+}
+
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
@@ -396,12 +418,12 @@ final class LauncherModel: ObservableObject {
             }
             // « ? » : chercher dans toutes les bibliothèques ; « motclé » + espace : dans une seule.
             if mode == .search, query.hasPrefix("?") {
-                enterLibrary(nil, query: String(query.dropFirst()).trimmingCharacters(in: .whitespaces))
+                enterLibrary(nil, query: String(query.dropFirst()).trimmingCharacters(in: .whitespaces), prefix: true)
                 return
             }
             if mode == .search, query.hasSuffix(" "), !query.dropLast().contains(" "),
                let lib = LibraryStore.shared.enabled.first(where: { $0.keyword == query.dropLast().lowercased() }) {
-                enterLibrary(lib.id, query: "")
+                enterLibrary(lib.id, query: "", prefix: true)
                 return
             }
             selection = 0
@@ -415,14 +437,18 @@ final class LauncherModel: ObservableObject {
     /// Mode « Serveurs localhost » : même principe, relu toutes les 3 s.
     private var servers: [LocalServers.Server] = []
     private var processTimer: Timer?
-    @Published var selection = 0
-    /// Menu des actions annexes (⇥) et action en surbrillance.
+    @Published var selection = 0 { didSet { if mode == .library { refreshLinked() } } }
+    /// Menu des actions annexes (⌥ seule, ou ⌘K) et action en surbrillance.
     @Published var actionsShown = false
     @Published var actionIndex = 0
     @Published private(set) var mode: Mode = .search { didSet { actionsShown = false } }
     /// Bibliothèque choisie par son mot-clé (nil : toutes).
     @Published private(set) var libraryFilter: UUID?
-    @Published private(set) var hits: [PassageHit] = []
+    @Published private(set) var hits: [PassageHit] = [] { didSet { refreshLinked() } }
+    /// Passages d'autres documents liés par le sens au passage choisi (trois au plus).
+    @Published private(set) var linked: [PassageHit] = []
+    private var linkedFor: Int64?
+    private var linkedTask: Task<Void, Never>?
     /// Réponse de Claude affichée à la place des passages.
     @Published private(set) var answering = false
     let answer = ClaudeAnswer()
@@ -462,6 +488,7 @@ final class LauncherModel: ObservableObject {
     func prepare(mode: Mode) {
         stopAnswer()
         if mode != .vision { shot = nil }
+        trail = []
         self.mode = mode
         query = ""
         selection = 0
@@ -485,14 +512,18 @@ final class LauncherModel: ObservableObject {
         update()
     }
 
-    func enterClipboard() {
+    func enterClipboard() { push(); openClipboard() }
+
+    private func openClipboard() {
         mode = .clipboard
         query = ""
         selection = 0
         update()
     }
 
-    func enterProcesses() {
+    func enterProcesses() { push(); openProcesses() }
+
+    private func openProcesses() {
         mode = .processes
         query = ""
         selection = 0
@@ -516,7 +547,9 @@ final class LauncherModel: ObservableObject {
         }
     }
 
-    func enterServers() {
+    func enterServers() { push(); openServers() }
+
+    private func openServers() {
         mode = .servers
         query = ""
         selection = 0
@@ -546,7 +579,9 @@ final class LauncherModel: ObservableObject {
         return servers.first { "srv:\($0.pid):\($0.port)" == id }
     }
 
-    func enterMonitor() {
+    func enterMonitor() { push(); openMonitor() }
+
+    private func openMonitor() {
         processTimer?.invalidate()
         processTimer = nil
         mode = .monitor
@@ -563,24 +598,57 @@ final class LauncherModel: ObservableObject {
         SystemMonitor.shared.stop("launcher")
     }
 
-    func leaveClipboard() {
+    /// Un niveau du lanceur : ce qui était affiché avant d'entrer dans un autre mode.
+    private struct Level {
+        let mode: Mode
+        let query: String
+        let itemID: String?
+        let library: UUID?
+    }
+    /// Niveaux traversés depuis l'ouverture du lanceur ; vide : on revient à la recherche, champ vide.
+    private var trail: [Level] = []
+
+    private func push() {
+        trail.append(Level(mode: mode, query: query, itemID: flat.indices.contains(selection) ? flat[selection].id : nil,
+                           library: libraryFilter))
+    }
+
+    /// Retour d'un seul niveau (flèche de l'en-tête, Échap, ⌫ sur un champ vide), avec le texte tapé et la ligne
+    /// choisie avant d'entrer : Moniteur → Processus → retour ramène au Moniteur. La réponse en cours s'arrête,
+    /// le filtre de bibliothèque et la capture sont oubliés.
+    func leave() {
+        stopAnswer()
+        shot = nil
+        libraryFilter = nil
+        hits = []
         processTimer?.invalidate()
         processTimer = nil
         processes = []
         servers = []
         SystemMonitor.shared.stop("launcher")
-        mode = .search
-        query = ""
+        let level = trail.popLast()
+        switch level?.mode {
+        case .clipboard: openClipboard()
+        case .processes: openProcesses()
+        case .servers: openServers()
+        case .monitor: openMonitor()
+        case .terminal: openTerminal()
+        case .library: openLibrary(level?.library)
+        case .search, .vision, nil: mode = .search
+        }
+        query = level?.query ?? ""
+        selection = 0
         update()
+        if let id = level?.itemID, let i = flat.firstIndex(where: { $0.id == id }) { selection = i }
     }
 
-    func enterTerminal() {
+    func enterTerminal() { push(); openTerminal() }
+
+    private func openTerminal() {
         mode = .terminal
         query = ""
         ShellSession.shared.resetHistoryBrowsing()
     }
-
-    func leaveTerminal() { leaveClipboard() }
 
     /// Depuis la recherche : passe au terminal et y exécute le texte tapé.
     func runInTerminal(_ command: String) {
@@ -588,7 +656,13 @@ final class LauncherModel: ObservableObject {
         ShellSession.shared.run(command)
     }
 
-    func enterLibrary(_ library: UUID?, query text: String = "") {
+    /// `prefix` : entrée par « ? » ou par un mot-clé ; ce texte ne revient pas au retour (il rouvrirait la bibliothèque).
+    func enterLibrary(_ library: UUID?, query text: String = "", prefix: Bool = false) {
+        if !prefix { push() }
+        openLibrary(library, query: text)
+    }
+
+    private func openLibrary(_ library: UUID?, query text: String = "") {
         mode = .library
         libraryFilter = library
         query = text
@@ -596,23 +670,10 @@ final class LauncherModel: ObservableObject {
         update()
     }
 
-    func leaveLibrary() {
-        stopAnswer()
-        libraryFilter = nil
-        hits = []
-        leaveClipboard()
-    }
-
     /// Bouton « Capture » : le lanceur s'efface, on choisit une zone de l'écran, puis le lanceur revient
     /// avec l'image, prêt à recevoir la question.
     func captureForAI() {
-        guard ClaudeConfig.visionProvider != nil else {
-            close()
-            SettingsWindowController.shared.show(.ai)
-            Toast.show(icon: "key.fill", title: String(localized: "Capture → IA"),
-                       message: String(localized: "Ajoutez une clé API (Claude ou Gemini) dans Capture d'écran."), autoHide: 4)
-            return
-        }
+        guard Self.visionReady() else { close(); return }
         close()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             OverlayManager.shared.captureRegion { image, _ in
@@ -623,6 +684,21 @@ final class LauncherModel: ObservableObject {
         }
     }
 
+    /// Vrai si une clé permet d'envoyer une image à l'IA ; sinon ouvre Réglages › IA et dit quoi ajouter.
+    static func visionReady() -> Bool {
+        guard ClaudeConfig.visionProvider == nil else { return true }
+        SettingsWindowController.shared.show(.ai)
+        Toast.show(icon: "key.fill", title: String(localized: "Capture → IA"),
+                   message: String(localized: "Ajoutez une clé API (Claude ou Gemini) dans Capture d'écran."), autoHide: 4)
+        return false
+    }
+
+    /// Passe en mode Capture avec une image déjà prise (bouton « Demander à l'IA » d'une capture épinglée).
+    func present(shot image: CGImage) {
+        prepare(mode: .vision)
+        shot = image
+    }
+
     /// ↩ en mode Capture : la question (ou celle proposée par défaut) part avec l'image.
     func askVision(_ text: String? = nil) {
         guard let shot else { return }
@@ -631,10 +707,65 @@ final class LauncherModel: ObservableObject {
         answer.askImage(question.isEmpty ? Self.defaultVisionQuestion : question, image: shot)
     }
 
-    func leaveVision() {
+    /// Depuis la recherche (ligne « Demander à l'IA », ⌥↩) : la question part à l'IA, avec les meilleurs
+    /// passages des bibliothèques activées quand il y en a. La réponse s'affiche comme dans une bibliothèque.
+    func askAI(_ text: String) {
+        let question = text.trimmingCharacters(in: .whitespaces)
+        guard !question.isEmpty else { return }
+        guard ClaudeConfig.ready else {
+            close()
+            SettingsWindowController.shared.show(.ai)
+            return
+        }
+        enterLibrary(nil, query: question)
+        answering = true
+        // Seuls les passages qui ont un rapport avec la question partent : sans eux, c'est une demande classique.
+        let related = LibraryStore.shared.relevant(hits, for: question)
+        let filter = DateFilter.parse(question)
+        let passages = PassageLinks.extended(Array(related.prefix(ClaudeConfig.passageCount)), in: searchedLibraries, filter: filter)
+        answer.ask(filter.text, passages: passages, open: true)
+    }
+
+    /// Échap pendant une réponse : l'arrête. Si la question venait de la recherche, on y revient avec la saisie.
+    func dismissAnswer() {
+        guard answering else { return }
+        let fromSearch = answer.open && mode == .library
         stopAnswer()
-        shot = nil
-        leaveClipboard()
+        guard fromSearch else { return }
+        let text = query
+        leave()
+        query = text
+    }
+
+    /// Bibliothèques où l'on cherche : celle du mot-clé, sinon toutes celles qui sont activées.
+    var searchedLibraries: Set<UUID> { Set(libraryFilter.map { [$0] } ?? LibraryStore.shared.enabled.map(\.id)) }
+
+    /// Documents liés au passage choisi, calculés hors du fil principal quand la sélection se pose.
+    private func refreshLinked() {
+        let id = mode == .library && hits.indices.contains(selection) ? hits[selection].id : nil
+        guard id != linkedFor else { return }
+        linkedFor = id
+        linkedTask?.cancel()
+        if !linked.isEmpty { linked = [] }
+        guard let id, VectorStore.shared.hasVectors else { return }
+        let libraries = searchedLibraries, filter = DateFilter.parse(query)
+        linkedTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            guard !Task.isCancelled else { return }
+            let found = await Task.detached(priority: .userInitiated) {
+                LibraryStore.shared.keep(LibraryStore.shared.hits(for: VectorStore.shared.linked(to: id, in: libraries)), filter)
+            }.value
+            await MainActor.run {
+                guard let self, !Task.isCancelled, self.linkedFor == id else { return }
+                self.linked = found
+            }
+        }
+    }
+
+    func openLinked(_ hit: PassageHit) {
+        let query = query
+        close()
+        SourceOpener.open(hit, query: query)
     }
 
     /// ⇥ : Claude rédige une réponse à partir des meilleurs passages, en les citant.
@@ -649,11 +780,10 @@ final class LauncherModel: ObservableObject {
         // La question part sans « depuis:… » : le filtre a déjà choisi les passages.
         let question = DateFilter.parse(query).text
         let mode = chosen ?? DeepConfig.mode
-        if mode == .simple {
-            answer.ask(question, passages: Array(hits.prefix(ClaudeConfig.passageCount)))
-        } else {
-            answer.askDeep(question, passages: Array(hits.prefix(DeepConfig.passageCount)), mode: mode)
-        }
+        // Suivis de ce qui leur est lié dans d'autres documents (réglage « Ajouter les documents liés »).
+        let passages = PassageLinks.extended(Array(hits.prefix(mode == .simple ? ClaudeConfig.passageCount : DeepConfig.passageCount)),
+                                             in: searchedLibraries, filter: DateFilter.parse(query))
+        if mode == .simple { answer.ask(question, passages: passages) } else { answer.askDeep(question, passages: passages, mode: mode) }
     }
 
     /// Les mots répondent tout de suite ; le sens arrive un instant après (vecteur de la question
@@ -707,6 +837,12 @@ final class LauncherModel: ObservableObject {
     /// Source numéro `number` (0 = la première citée) de la réponse.
     func openSource(_ number: Int) {
         let cited = answer.cited
+        // Après les passages cités viennent les pages Web : elles s'ouvrent dans le navigateur.
+        if let page = answer.webSource(number) {
+            close()
+            NSWorkspace.shared.open(page.url)
+            return
+        }
         guard cited.indices.contains(number) else { return }
         close()
         SourceOpener.open(answer.passages[cited[number]], query: query)
@@ -775,16 +911,24 @@ final class LauncherModel: ObservableObject {
         if q.isEmpty {
             files = []
             fileQuery?.stop()
-            let suggested = index.filter { usage[$0.id] != nil }
+            // Écran vide : vos favoris, ce que vous lancez le plus d'ici, les apps ouvertes récemment, les commandes.
+            var shown = Set<String>()
+            func add(_ title: String, _ items: [LauncherItem]) {
+                guard !items.isEmpty else { return }
+                result.append(LauncherSection(title: title, items: items))
+                shown.formUnion(items.map(\.id))
+            }
+            add(String(localized: "Favoris"), LauncherFavorites.all.compactMap { id in index.first { $0.id == id } })
+            let suggested = index.filter { usage[$0.id] != nil && !shown.contains($0.id) }
                 .sorted { LauncherUsage.boost(usage[$0.id]) > LauncherUsage.boost(usage[$1.id]) }.prefix(6)
             let defaults = ["cmd:clipboard", "cmd:postit", "cmd:captureZone", "cmd:draw", "cmd:day", "cmd:focus"]
-            let fallback = defaults.compactMap { id in index.first { $0.id == id } }
-            let top = suggested.isEmpty ? fallback : Array(suggested)
-            result.append(LauncherSection(title: String(localized: "Suggestions"), items: top))
-            let topIDs = Set(top.map(\.id))
-            result.append(LauncherSection(title: String(localized: "Commandes"), items: index.filter {
-                $0.kind == "Commande" && !$0.id.hasPrefix("cmd:settings.") && !topIDs.contains($0.id)
-            }))
+            let fallback = defaults.compactMap { id in index.first { $0.id == id } }.filter { !shown.contains($0.id) }
+            add(String(localized: "Suggestions"), suggested.isEmpty ? fallback : Array(suggested))
+            add(String(localized: "Apps récentes"), Array(apps.filter { $0.lastUsed != nil && !shown.contains($0.id) }
+                .sorted { $0.lastUsed! > $1.lastUsed! }.prefix(6)))
+            add(String(localized: "Commandes"), index.filter {
+                $0.kind == "Commande" && !$0.id.hasPrefix("cmd:settings.") && !shown.contains($0.id)
+            })
         } else {
             if let calc = Calculator.evaluate(query) {
                 result.append(LauncherSection(title: String(localized: "Calcul"), items: [LauncherItem(
@@ -811,12 +955,39 @@ final class LauncherModel: ObservableObject {
                 kind: "Terminal", icon: .symbol("terminal.fill", .green), accessory: "⇥", keepsOpen: true) { [weak self] in
                 self?.runInTerminal(text)
             }])
+            // Passages des bibliothèques qui ont un rapport avec la saisie : eux seuls accompagnent une question à l'IA.
+            let related = text.count >= 3 ? LibraryStore.shared.relevant(LibraryStore.shared.search(text, limit: 8), for: text) : []
+            // Toute saisie peut aussi être posée à l'IA : en tête si c'est une question.
+            let ai = LauncherSection(title: String(localized: "IA"), items: [LauncherItem(
+                id: "ai:ask", title: String(localized: "Demander « \(text) » à \(ClaudeConfig.providerTitle)"),
+                subtitle: related.isEmpty ? (ClaudeConfig.usesWeb(open: true, passages: 0) ? String(localized: "Réponse de l'IA, avec le Web au besoin")
+                                             : String(localized: "Réponse de l'IA"))
+                    : String(localized: "Réponse de l'IA, avec vos bibliothèques"),
+                kind: "IA", icon: .symbol("sparkles", .orange), accessory: "⌥↩", keepsOpen: true) { [weak self] in
+                self?.askAI(text)
+            }])
+            let asksAI = ClaudeConfig.enabled
+            let questionFirst = asksAI && (HeardQuestions.isQuestion(text) || RequestPhrase.isRequest(text))
+            // Dès deux mots à chercher, les meilleurs passages des bibliothèques (une image s'y reconnaît à son aperçu).
+            let passages = LibraryStore.terms(of: text).count >= 2 ? Array(related.prefix(3)) : []
+            let documents = passages.map { hit in
+                LauncherItem(id: "lib:\(hit.id)", title: hit.title,
+                             subtitle: [hit.fileName, hit.page > 0 ? "p. \(hit.page)" : nil,
+                                        LibraryStore.shared.library(hit.libraryID)?.name].compactMap { $0 }.joined(separator: " · "),
+                             kind: hit.isImage ? "Image" : "Passage", icon: hit.isImage ? .picture(hit.path) : .file(hit.path),
+                             path: hit.path) {
+                    SourceOpener.open(hit, query: text)
+                }
+            }
             // Un mot seul (« cal », « open ») reste derrière les apps trouvées : on tape peut-être « Calendrier ».
-            let commandFirst = ShellCommands.looksLikeCommand(text) && (text.contains(" ") || ranked.isEmpty)
+            let commandFirst = !questionFirst && ShellCommands.looksLikeCommand(text) && (text.contains(" ") || ranked.isEmpty)
+            if questionFirst { result.insert(ai, at: 0) }
             if commandFirst { result.insert(shell, at: 0) }
             if !ranked.isEmpty { result.append(LauncherSection(title: String(localized: "Résultats"), items: ranked)) }
             if !files.isEmpty { result.append(LauncherSection(title: String(localized: "Fichiers"), items: files)) }
+            if !documents.isEmpty { result.append(LauncherSection(title: String(localized: "Bibliothèques"), items: documents)) }
             if !commandFirst { result.append(shell) }
+            if asksAI, !questionFirst { result.append(ai) }
             result.append(LauncherSection(title: String(localized: "Sur le Web"), items: [LauncherItem(
                 id: "web:google", title: String(localized: "Rechercher « \(text) » sur Google"), kind: "Web", icon: .symbol("globe", .blue)) {
                 var c = URLComponents(string: "https://www.google.com/search")!
@@ -1014,7 +1185,22 @@ final class LauncherModel: ObservableObject {
         DispatchQueue.main.async { item.run() }
     }
 
+    /// ⌘P dans la recherche : la ligne choisie entre dans les favoris de l'écran vide, ou en sort. Seulement ce que
+    /// le lanceur retrouve à chaque ouverture (apps, commandes, textes… ; pas un fichier ni un calcul).
+    func toggleFavorite() {
+        guard mode == .search, flat.indices.contains(selection) else { return }
+        let item = flat[selection]
+        guard index.contains(where: { $0.id == item.id }) else { return }
+        let added = LauncherFavorites.toggle(item.id)
+        update()
+        if let i = flat.firstIndex(where: { $0.id == item.id }) { selection = i }
+        selection = min(selection, max(0, flat.count - 1))
+        Toast.show(icon: added ? "star.fill" : "star.slash", title: added ? String(localized: "Ajouté aux favoris") : String(localized: "Retiré des favoris"),
+                   message: item.title, autoHide: 2)
+    }
+
     func togglePin() {
+        if mode == .search { toggleFavorite(); return }
         guard mode == .clipboard, clips.indices.contains(selection) else { return }
         ClipboardHistory.shared.togglePin(clips[selection])
     }
@@ -1024,10 +1210,10 @@ final class LauncherModel: ObservableObject {
         ClipboardHistory.shared.delete(clips[selection])
     }
 
-    // MARK: Actions annexes (⇥)
+    // MARK: Actions annexes (⌥)
 
-    /// Les actions possibles sur ce qui est sélectionné. La première est celle de ⇥ ⇥ (l'ancien ⇥ :
-    /// demander à l'IA dans une bibliothèque, exécuter dans le terminal depuis la recherche).
+    /// Les actions possibles sur ce qui est sélectionné. La première est celle de ⇥ (demander à l'IA dans
+    /// une bibliothèque, exécuter dans le terminal depuis la recherche).
     func actions() -> [LauncherAction] {
         var list: [LauncherAction] = []
         func add(_ id: String, _ title: String, _ icon: String, _ key: String? = nil, _ run: @escaping () -> Void) {
@@ -1041,7 +1227,7 @@ final class LauncherModel: ObservableObject {
                 if let url = answer.reportURL {
                     add("report", String(localized: "Ouvrir le rapport"), "doc.richtext") { [weak self] in self?.close(); NSWorkspace.shared.open(url) }
                 }
-                if !answer.cited.isEmpty {
+                if answer.sourceCount > 0 {
                     add("source", String(localized: "Ouvrir la 1re source"), "doc.text.magnifyingglass", "↩") { [weak self] in self?.openSource(0) }
                 }
                 if ClaudeConfig.enabled, !hits.isEmpty {
@@ -1064,6 +1250,9 @@ final class LauncherModel: ObservableObject {
                 add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
                 add("copy", String(localized: "Copier le passage"), "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
                 add("path", String(localized: "Copier le chemin du fichier"), "link") { LauncherAction.copy(hit.path, title: String(localized: "Chemin copié")) }
+                for (i, other) in linked.enumerated() {
+                    add("linked-\(i)", String(localized: "Document lié : \(other.shortPlace)"), "arrow.triangle.branch") { [weak self] in self?.openLinked(other) }
+                }
             }
         case .clipboard:
             guard clips.indices.contains(selection) else { break }
@@ -1082,14 +1271,18 @@ final class LauncherModel: ObservableObject {
             add("force", String(localized: "Forcer l'arrêt"), "bolt.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
         case .vision:
             if answering { add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) } }
+            add("capture", String(localized: "Capturer une autre zone"), "camera.viewfinder") { [weak self] in self?.captureForAI() }
         case .terminal, .monitor:
             break
         case .search:
             if !text.isEmpty {
                 add("terminal", String(localized: "Exécuter « \(text) » dans le terminal"), "terminal", "⇥") { [weak self] in self?.runInTerminal(text) }
             }
-            // La ligne « Exécuter dans le terminal » est déjà la première action.
-            if flat.indices.contains(selection), flat[selection].id != "terminal:run" {
+            if !text.isEmpty, ClaudeConfig.enabled {
+                add("ai", String(localized: "Demander « \(text) » à \(ClaudeConfig.providerTitle)"), "sparkles", "⌥↩") { [weak self] in self?.askAI(text) }
+            }
+            // Les lignes « Exécuter dans le terminal » et « Demander à l'IA » sont déjà dans les actions.
+            if flat.indices.contains(selection), !["terminal:run", "ai:ask"].contains(flat[selection].id) {
                 let item = flat[selection]
                 if let calc = item.calculation {
                     add("open", String(localized: "Copier le résultat"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
@@ -1098,6 +1291,11 @@ final class LauncherModel: ObservableObject {
                     add("open", item.kind == "Commande" ? String(localized: "Lancer « \(item.title) »") : String(localized: "Ouvrir « \(item.title) »"), "arrow.up.forward.app", "↩") {
                         [weak self] in self?.perform(.primary)
                     }
+                }
+                if index.contains(where: { $0.id == item.id }) {
+                    let favorite = LauncherFavorites.contains(item.id)
+                    add("favorite", favorite ? String(localized: "Retirer des favoris") : String(localized: "Ajouter aux favoris"),
+                        favorite ? "star.slash" : "star", "⌘P") { [weak self] in self?.toggleFavorite() }
                 }
                 if let path = item.path {
                     add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
@@ -1116,9 +1314,9 @@ final class LauncherModel: ObservableObject {
         return list
     }
 
-    /// ⇥ : ouvre le menu des actions ; ⇥ une deuxième fois lance l'action en surbrillance.
+    /// ⌥ seule (ou ⌘K) : ouvre le menu des actions, ou le referme.
     func toggleActions() {
-        if actionsShown { runAction(); return }
+        if actionsShown { actionsShown = false; return }
         guard !actions().isEmpty else { return }
         actionIndex = 0
         actionsShown = true
@@ -1139,7 +1337,38 @@ final class LauncherModel: ObservableObject {
     }
 }
 
-/// Une action du menu ⇥.
+/// Un appui bref sur ⌥ seule : enfoncée puis relâchée, sans autre touche entre les deux.
+struct OptionTap {
+    /// Au-delà, ⌥ était tenue pour autre chose (un caractère spécial, la dictée).
+    static let maxDuration = 0.5
+    private var down: Date?
+    private var previous: NSEvent.ModifierFlags = []
+
+    /// Moment où ⌥ seule a été enfoncée, tant que rien ne l'a annulé.
+    var startedAt: Date? { down }
+
+    /// Touches ⌥ gauche et droite.
+    static let optionKeys: Set<UInt16> = [58, 61]
+
+    /// À chaque changement des touches de modification (`keyCode` : la touche qui vient de bouger) ; vrai
+    /// quand ⌥ seule vient d'être relâchée à temps. Relâcher ⌘ en gardant ⌥ (fin de ⌥⌘Espace, le raccourci
+    /// du lanceur) ne compte pas comme un appui sur ⌥.
+    mutating func flagsChanged(_ raw: NSEvent.ModifierFlags, keyCode: UInt16, at time: Date = Date()) -> Bool {
+        let flags = raw.intersection([.command, .shift, .option, .control])
+        defer { previous = flags }
+        let isOption = Self.optionKeys.contains(keyCode)
+        if isOption, flags == .option, previous.isEmpty { down = time; return false }
+        let start = down
+        down = nil
+        guard isOption, flags.isEmpty, previous == .option, let start else { return false }
+        return time.timeIntervalSince(start) <= Self.maxDuration
+    }
+
+    /// Une touche, un clic : ce n'est plus un appui sur ⌥ seule.
+    mutating func cancel() { down = nil }
+}
+
+/// Une action du menu ⌥.
 struct LauncherAction: Identifiable {
     let id: String
     let title: String
@@ -1193,6 +1422,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
     let model = LauncherModel()
     private var panel: LauncherPanel?
     private var keyMonitor: Any?
+    private var flagsMonitor: Any?
+    private var optionTap = OptionTap()
     private var hotkey: UInt32?
     private var installedShortcut = ""
 
@@ -1248,6 +1479,14 @@ final class LauncherController: NSObject, NSWindowDelegate {
         if isVisible, model.mode == mode { hide() } else { show(mode: mode) }
     }
 
+    /// Ouvre le lanceur avec cette image, prêt à recevoir la question : ↩ envoie la question tapée, ou celle
+    /// proposée par défaut.
+    func ask(about image: CGImage) {
+        guard LauncherModel.visionReady() else { return }
+        show(mode: .vision)
+        model.present(shot: image)
+    }
+
     func show(mode: LauncherModel.Mode = .search) {
         if panel == nil { build() }
         guard let panel else { return }
@@ -1296,21 +1535,38 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     private func installKeyMonitor() {
         removeKeyMonitor()
+        optionTap = OptionTap()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let panel = self.panel, event.window === panel else { return event }
+            self.optionTap.cancel()
             return self.handle(event) ? nil : event
+        }
+        // ⌥ seule, enfoncée puis relâchée sans autre touche : le menu des actions. Un caractère tapé avec ⌥
+        // (|, {, ~…), un clic ou un raccourci global (⌥ Espace pour la dictée) ne l'ouvrent pas.
+        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self, let panel = self.panel, event.window === panel else { return event }
+            guard event.type == .flagsChanged else { self.optionTap.cancel(); return event }
+            let started = self.optionTap.startedAt
+            if self.optionTap.flagsChanged(event.modifierFlags, keyCode: event.keyCode), let started, HotKeyCenter.shared.lastFired < started,
+               self.model.mode != .terminal, self.model.mode != .monitor {
+                self.model.toggleActions()
+            }
+            return event
         }
     }
 
     private func removeKeyMonitor() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
         keyMonitor = nil
+        flagsMonitor = nil
+        optionTap.cancel()
     }
 
     private static let digits: [Int: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8]
 
     /// ↑↓ ↩ ⌘↩ ⇧↩ Échap ⌘P ⌘⌫ ⌘, ⌘1-9
-    private func handle(_ event: NSEvent) -> Bool {
+    func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         // ⌘, : d'après le caractère tapé, pas la position de la touche (la virgule n'est pas au même
         // endroit en AZERTY et en QWERTY). Marche dans tous les modes.
@@ -1319,31 +1575,39 @@ final class LauncherController: NSObject, NSWindowDelegate {
             SettingsWindowController.shared.show(.launcher)
             return true
         }
-        // Menu des actions annexes : ↑↓ pour choisir, ↩ ou ⇥ pour lancer, ⎋ pour fermer.
+        // ⌘K : ouvre ou referme le menu des actions, comme ⌥ seule (dans le terminal, ⌘K efface).
+        if flags == .command, event.charactersIgnoringModifiers?.lowercased() == "k", model.mode != .terminal, model.mode != .monitor {
+            model.toggleActions()
+            return true
+        }
+        // Menu des actions annexes : ↑↓ pour choisir, ↩ pour lancer, ⎋ pour fermer.
         if model.actionsShown {
             switch Int(event.keyCode) {
             case 125: model.moveAction(1); return true
             case 126: model.moveAction(-1); return true
-            case 36, 76, 48: model.runAction(); return true
+            case 36, 76: model.runAction(); return true
             case 53: model.actionsShown = false; return true
             case let code where flags == .command && Self.digits[code] != nil:
                 model.runAction(Self.digits[code]!); return true
             default: model.actionsShown = false
             }
         }
-        // ⇥ : les actions annexes de la sélection (sauf dans le terminal, où ⇥ reste au shell).
-        if Int(event.keyCode) == 48, flags.isEmpty, model.mode != .terminal, model.mode != .monitor {
-            model.toggleActions()
+        // ⇥ : l'action directe. Dans la recherche, exécuter la saisie dans le terminal ; dans une
+        // bibliothèque, demander la réponse à l'IA. Ailleurs ⇥ ne fait rien (dans le terminal, il reste au shell).
+        if Int(event.keyCode) == 48, flags.isEmpty, model.mode != .terminal {
+            let text = model.query.trimmingCharacters(in: .whitespaces)
+            if model.mode == .search, !text.isEmpty { model.runInTerminal(text) }
+            else if model.mode == .library, !model.answering { model.askClaude() }
             return true
         }
         if model.mode == .library {
             switch Int(event.keyCode) {
             case 53:
-                if model.answering { model.stopAnswer() }
-                else if !model.query.isEmpty { model.query = "" } else { model.leaveLibrary() }
+                if model.answering { model.dismissAnswer() }
+                else if !model.query.isEmpty { model.query = "" } else { model.leave() }
                 return true
             case 51 where model.query.isEmpty && flags.isEmpty:
-                model.leaveLibrary(); return true
+                model.leave(); return true
             case let code where flags == .command && Self.digits[code] != nil:
                 if model.answering { model.openSource(Self.digits[code]!); return true }
                 model.selection = Self.digits[code]!
@@ -1356,10 +1620,10 @@ final class LauncherController: NSObject, NSWindowDelegate {
         if model.mode == .vision {
             switch Int(event.keyCode) {
             case 53:
-                if model.answering { model.stopAnswer() } else if !model.query.isEmpty { model.query = "" } else { model.leaveVision() }
+                if model.answering { model.stopAnswer() } else if !model.query.isEmpty { model.query = "" } else { model.leave() }
                 return true
             case 51 where model.query.isEmpty && flags.isEmpty && !model.answering:
-                model.leaveVision(); return true
+                model.leave(); return true
             case let code where flags == .command && Self.digits[code] != nil && !model.answering:
                 let i = Self.digits[code]!
                 if LauncherModel.visionSuggestions.indices.contains(i) { model.askVision(LauncherModel.visionSuggestions[i]) }
@@ -1372,7 +1636,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
             let shell = ShellSession.shared
             switch Int(event.keyCode) {
             case 53:
-                if shell.isRunning { shell.stop() } else if !model.query.isEmpty { model.query = "" } else { model.leaveTerminal() }
+                if shell.isRunning { shell.stop() } else if !model.query.isEmpty { model.query = "" } else { model.leave() }
                 return true
             case 8 where flags == .control:
                 shell.stop(); return true
@@ -1381,7 +1645,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
             case 40 where flags == .command:
                 shell.clear(); return true
             case 51 where model.query.isEmpty && flags.isEmpty:
-                model.leaveTerminal(); return true
+                model.leave(); return true
             default:
                 break
             }
@@ -1389,17 +1653,21 @@ final class LauncherController: NSObject, NSWindowDelegate {
         switch Int(event.keyCode) {
         case 125: model.move(1); return true
         case 126: model.move(-1); return true
+        // ⌥↩ dans la recherche : poser la saisie à l'IA.
+        case 36 where flags == .option && model.mode == .search && ClaudeConfig.enabled
+            && !model.query.trimmingCharacters(in: .whitespaces).isEmpty:
+            model.askAI(model.query); return true
         case 36, 76:
             model.perform(flags.contains(.command) ? .secondary : flags.contains(.shift) ? .alternate : .primary)
             return true
         case 53:
             if !model.query.isEmpty { model.query = "" }
-            else if [.clipboard, .processes, .monitor, .servers].contains(model.mode) { model.leaveClipboard() } else { hide() }
+            else if [.clipboard, .processes, .monitor, .servers].contains(model.mode) { model.leave() } else { hide() }
             return true
         case 51 where flags == .command:
             model.deleteSelectedClip(); return true
         case 51 where model.query.isEmpty && [.clipboard, .processes, .monitor, .servers].contains(model.mode):
-            model.leaveClipboard(); return true
+            model.leave(); return true
         case 35 where flags == .command:
             model.togglePin(); return true
         case let code where flags == .command && Self.digits[code] != nil && model.mode != .processes && model.mode != .servers:
@@ -1421,12 +1689,7 @@ struct LauncherView: View {
         // Les gouttes ne se fondent que lorsqu'elles se touchent presque (écart réel : 10 points).
         GlassGroup(spacing: 4) {
             VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    searchBar
-                    captureButton
-                    terminalButton
-                    clipboardButton
-                }
+                searchBar
                 Group {
                     if model.mode == .clipboard {
                         ClipboardBrowser(model: model)
@@ -1467,7 +1730,7 @@ struct LauncherView: View {
     private var searchBar: some View {
         HStack(spacing: 12) {
             if model.mode != .search {
-                Button { model.leaveClipboard() } label: {
+                Button { model.leave() } label: {
                     Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(.white.opacity(0.1)))
@@ -1487,15 +1750,18 @@ struct LauncherView: View {
                                      : model.mode == .servers ? String(localized: "Port, projet ou framework…")
                                      : String(localized: "Rechercher des apps, des commandes, calculer… (> pour le terminal)"))
             if model.mode == .library {
+                // Question posée à l'IA sans passage à l'appui : ce n'est pas une recherche dans les bibliothèques.
+                let plain = model.answering && model.answer.open && model.answer.passages.isEmpty
                 HStack(spacing: 6) {
-                    Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
-                    Text(model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques"))
+                    Image(systemName: plain ? "sparkles" : "books.vertical.fill").font(.system(size: 11, weight: .semibold))
+                    Text(plain ? model.answer.providerTitle
+                         : model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques"))
                         .lineLimit(1)
                 }
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                 .frame(maxWidth: 200)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(Color.green.opacity(0.28)))
+                .background(Capsule().fill((plain ? Color.orange : Color.green).opacity(0.28)))
             } else if model.mode == .terminal {
                 Text(ShellSession.shared.shortDirectory).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .lineLimit(1).truncationMode(.head).frame(maxWidth: 180)
@@ -1528,49 +1794,6 @@ struct LauncherView: View {
         .padding(.leading, 22).padding(.trailing, 14)
         .frame(height: 60)
         .nacreGlass(Capsule())
-    }
-
-    private var captureButton: some View {
-        Button { model.captureForAI() } label: {
-            Image(systemName: "camera.viewfinder")
-                .font(.system(size: 19, weight: .medium))
-                .frame(width: 60, height: 60)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .nacreGlass(Circle(), active: model.mode == .vision, interactive: true)
-        .nacreHover(Circle(), fill: false)
-        .help("Capturer une zone de l'écran et la montrer à l'IA")
-    }
-
-    private var terminalButton: some View {
-        Button {
-            if model.mode == .terminal { model.leaveTerminal() } else { model.enterTerminal() }
-        } label: {
-            Image(systemName: model.mode == .terminal ? "terminal.fill" : "terminal")
-                .font(.system(size: 18, weight: .medium))
-                .frame(width: 60, height: 60)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .nacreGlass(Circle(), active: model.mode == .terminal, interactive: true)
-        .nacreHover(Circle(), fill: false)
-        .help("Terminal (tapez « > » dans la recherche)")
-    }
-
-    private var clipboardButton: some View {
-        Button {
-            if model.mode == .clipboard { model.leaveClipboard() } else { model.enterClipboard() }
-        } label: {
-            Image(systemName: model.mode == .clipboard ? "doc.on.clipboard.fill" : "doc.on.clipboard")
-                .font(.system(size: 19, weight: .medium))
-                .frame(width: 60, height: 60)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .nacreGlass(Circle(), active: model.mode == .clipboard, interactive: true)
-        .nacreHover(Circle(), fill: false)
-        .help(String(localized: "Historique du presse-papiers") + Shortcut.clipboard.hint)
     }
 
     private var resultsList: some View {
@@ -1666,12 +1889,18 @@ struct LauncherView: View {
         }
         if model.mode == .library {
             if model.answering {
-                return [(String(localized: "Ouvrir la 1re source"), "↩"), (String(localized: "Source"), "⌘1–9"), (String(localized: "Actions"), "⇥"), (String(localized: "Revenir"), "⎋")]
+                // Question posée depuis la recherche, sans passage à l'appui : pas de source à ouvrir.
+                if model.answer.open, model.answer.passages.isEmpty, model.answer.webSources.isEmpty {
+                    return [(String(localized: "Copier la réponse"), "⇧↩"), (String(localized: "Actions"), "⌥"), (String(localized: "Revenir"), "⎋")]
+                }
+                return [(String(localized: "Ouvrir la 1re source"), "↩"), (String(localized: "Source"), "⌘1–9"), (String(localized: "Actions"), "⌥"), (String(localized: "Revenir"), "⎋")]
             }
             if model.hits.isEmpty { return [(String(localized: "Revenir"), "⌫")] }
             let mode = DeepConfig.mode == .simple ? "" : " · \(DeepConfig.mode.title)"
-            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥⇥")] : [])
-                + [(String(localized: "Ouvrir à la page"), "↩"), (String(localized: "Actions"), "⇥")]
+            return (ClaudeConfig.enabled ? [(ClaudeConfig.providerTitle + mode, "⇥")] : [])
+                + [(model.hits.indices.contains(model.selection) && model.hits[model.selection].page == 0
+                    ? (model.hits[model.selection].isImage ? String(localized: "Ouvrir l'image") : String(localized: "Ouvrir"))
+                    : String(localized: "Ouvrir à la page"), "↩"), (String(localized: "Actions"), "⌥")]
         }
         if model.mode == .vision {
             if model.answering { return [(String(localized: "Copier la réponse"), "↩"), (String(localized: "Nouvelle question"), "⎋")] }
@@ -1696,9 +1925,12 @@ struct LauncherView: View {
         guard flat.indices.contains(model.selection) else { return [(String(localized: "Réglages"), "⌘,")] }
         let item = flat[model.selection]
         if item.calculation != nil { return [(String(localized: "Copier"), "↩"), (String(localized: "Coller"), "⇧↩")] }
-        var list = [(item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
-        if item.path != nil { list.append((String(localized: "Afficher dans le Finder"), "⌘↩")) }
-        list.append((String(localized: "Actions"), "⇥"))
+        var list = [(item.id == "ai:ask" ? String(localized: "Demander") : item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
+        let typed = !model.query.trimmingCharacters(in: .whitespaces).isEmpty
+        if item.id != "terminal:run", typed { list.append((String(localized: "Terminal"), "⇥")) }
+        else if item.path != nil { list.append((String(localized: "Afficher dans le Finder"), "⌘↩")) }
+        if item.id != "ai:ask", typed, ClaudeConfig.enabled { list.append((ClaudeConfig.providerTitle, "⌥↩")) }
+        list.append((String(localized: "Actions"), "⌥"))
         list.append((String(localized: "Réglages"), "⌘,"))
         return list
     }
@@ -1715,6 +1947,11 @@ private struct LauncherIcon: View {
             Image(nsImage: Self.image(path)).resizable().interpolation(.high).frame(width: size, height: size)
         case .symbol(let name, let color):
             GlassIcon(symbol: name, color: color, size: size)
+        case .picture(let path):
+            AsyncThumbnail(url: URL(fileURLWithPath: path), side: 160)
+                .frame(width: size * 1.5, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.white.opacity(0.15)))
         }
     }
 
@@ -2025,7 +2262,7 @@ private struct VisionBrowser: View {
 }
 
 
-/// Le menu des actions annexes (⇥), en bas à droite du lanceur.
+/// Le menu des actions annexes (⌥), en bas à droite du lanceur.
 struct LauncherActionsMenu: View {
     @ObservedObject var model: LauncherModel
 

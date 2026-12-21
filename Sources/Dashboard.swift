@@ -617,6 +617,10 @@ private struct Legend: View {
 
 private struct ProjectsTab: View {
     @ObservedObject var model: DashboardModel
+    /// Liste « Temps sans projet » dépliée au-delà des premières lignes.
+    @State private var showAllUnassigned = false
+    /// Lignes montrées d'emblée dans « Temps sans projet ».
+    static let unassignedShown = 8
 
     var body: some View {
         let lines = model.period.map { Billing.lines($0.segments) } ?? []
@@ -657,10 +661,13 @@ private struct ProjectsTab: View {
                     .help("Synthèse Markdown et relevé détaillé CSV dans \(NotesStorage.cloudName) › Facturation")
             }
         }
-        if let unassigned = model.period.map({ suggestions($0) }), !unassigned.isEmpty, !projects.isEmpty {
+        if let all = model.period.map({ DayStats.unassigned($0.segments) }), !all.isEmpty, !projects.isEmpty {
+            // Tout ce qui reste à attribuer : la somme des lignes et du reliquat égale la tuile « Sans projet ».
+            let split = DayStats.splitUnassigned(all)
+            let unassigned = showAllUnassigned ? split.listed : Array(split.listed.prefix(Self.unassignedShown))
             Card(title: String(localized: "Temps sans projet"), icon: "questionmark.folder", trailing: String(localized: "Attribuez un site ou une app à un projet")) {
                 VStack(spacing: 6) {
-                    ForEach(unassigned.prefix(8), id: \.rule) { item in
+                    ForEach(unassigned, id: \.rule) { item in
                         HStack(spacing: 10) {
                             ItemIcon(key: item.key)
                             Text(ProjectStore.label(for: item.rule)).font(.system(size: 12)).lineLimit(1)
@@ -678,19 +685,48 @@ private struct ProjectsTab: View {
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         }
                     }
+                    if split.listed.count > Self.unassignedShown {
+                        let rest = split.listed.dropFirst(Self.unassignedShown)
+                        let restTime = DayStats.format(rest.reduce(0) { $0 + $1.time })
+                        Button(showAllUnassigned ? String(localized: "Afficher moins")
+                               : String(localized: "Afficher les \(rest.count) autres · \(restTime)")) {
+                            showAllUnassigned.toggle()
+                        }
+                        .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(brandColor)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                    }
+                    if split.small.count > 0 {
+                        Text(split.small.count > 1
+                             ? String(localized: "\(split.small.count) autres de moins d'une minute : \(DayStats.format(split.small.time)) en tout.")
+                             : String(localized: "1 autre de moins d'une minute."))
+                            .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
         }
     }
+}
 
-    /// Sites (domaines) et apps les plus utilisés qui ne comptent pour aucun projet.
-    private func suggestions(_ period: PeriodStats) -> [(rule: String, key: ActivityKey, time: TimeInterval)] {
+extension DayStats {
+    typealias Unassigned = (rule: String, key: ActivityKey, time: TimeInterval)
+
+    /// Sites (domaines) et apps qui ne comptent pour aucun projet, du plus long au plus court : tous,
+    /// pour que rien de ce qui reste à attribuer ne soit caché.
+    static func unassigned(_ segments: [ActivitySegment]) -> [Unassigned] {
         var times: [String: (ActivityKey, TimeInterval)] = [:]
-        for seg in period.segments where ProjectStore.shared.project(for: seg) == nil {
+        for seg in segments where ProjectStore.shared.project(for: seg) == nil {
             let rule = ProjectStore.rule(for: seg.key, domain: seg.domain)
             times[rule, default: (seg.key, 0)].1 += seg.duration
         }
-        return times.map { ($0.key, $0.value.0, $0.value.1) }.filter { $0.2 >= 300 }.sorted { $0.2 > $1.2 }
+        return times.map { ($0.key, $0.value.0, $0.value.1) }.filter { $0.2 > 0 }
+            .sorted { $0.2 != $1.2 ? $0.2 > $1.2 : $0.0 < $1.0 }
+    }
+
+    /// Les lignes à montrer (une minute ou plus) et le reliquat des passages plus brefs, résumé en une ligne.
+    static func splitUnassigned(_ all: [Unassigned]) -> (listed: [Unassigned], small: (count: Int, time: TimeInterval)) {
+        let small = all.filter { $0.time < 60 }
+        return (all.filter { $0.time >= 60 }, (small.count, small.reduce(0) { $0 + $1.time }))
     }
 }
 

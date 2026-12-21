@@ -12,9 +12,13 @@ final class DockController {
     private var ticker: Timer?
 
     /// Largeur du rail et de sa marge : les post-it alignés ou aimantés au bord droit s'arrêtent avant.
-    static let railWidth: CGFloat = 52
+    static let railWidth: CGFloat = 62
     /// Diamètre des pastilles du rail.
-    static let bubble: CGFloat = 36
+    static let bubble: CGFloat = 44
+    /// Largeur de la bande transparente du dock : les étiquettes au survol s'y déploient vers la gauche.
+    static let stripWidth: CGFloat = 580
+    /// Largeur maximale du texte d'une étiquette : au-delà il est coupé par « … », jamais par le bord de la bande.
+    static let hintWidth: CGFloat = 400
     static let edgeMargin: CGFloat = 10
     var reservedWidth: CGFloat { Settings.shared.dockEnabled ? Self.railWidth + Self.edgeMargin + 8 : 0 }
     /// Cadre du panneau à l'écran (nil s'il n'est pas affiché) : sert au masquage automatique.
@@ -70,7 +74,7 @@ final class DockController {
     /// Bande transparente le long du bord droit de l'écran principal ; seules les gouttes reçoivent les clics.
     private func place() {
         guard let panel, let visible = NSScreen.main?.visibleFrame else { return }
-        let width: CGFloat = 480
+        let width = Self.stripWidth
         panel.setFrame(NSRect(x: visible.maxX - width - Self.edgeMargin + 10, y: visible.minY + 24,
                               width: width, height: visible.height - 40), display: true)
     }
@@ -204,8 +208,8 @@ struct DockView: View {
                 DockLiveButton(help: String(localized: "Réunion en cours d'enregistrement : cliquez pour arrêter"),
                                action: { MeetingRecorder.shared.toggle() }) {
                     VStack(spacing: 2) {
-                        Circle().fill(Color.red).frame(width: 9, height: 9).shadow(color: .red, radius: 4)
-                        Text(PresentationTimer.format(elapsed)).font(.system(size: 8.5, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
+                        Circle().fill(Color.red).frame(width: 11, height: 11).shadow(color: .red, radius: 4)
+                        Text(PresentationTimer.format(elapsed)).font(.system(size: 10, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
                     }
                 }
             }
@@ -216,14 +220,14 @@ struct DockView: View {
                 DockLiveButton(help: String(localized: "Session de concentration : ouvrir Ma journée"),
                                action: { DashboardController.shared.toggle() }) {
                     VStack(spacing: 1) {
-                        Image(systemName: "scope").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.teal)
-                        Text(text).font(.system(size: 8.5, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
+                        Image(systemName: "scope").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.teal)
+                        Text(text).font(.system(size: 10, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
                     }
                 }
             }
             if DictationController.shared.isActive {
                 DockLiveButton(help: String(localized: "Dictée en cours"), action: { DictationController.shared.toggleHandsFree() }) {
-                    Image(systemName: "waveform").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.red)
+                    Image(systemName: "waveform").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.red)
                 }
             }
         }
@@ -291,9 +295,7 @@ struct DockView: View {
             DockToolButton(symbol: "waveform", color: .purple, help: String(localized: "Dicter en mains libres"),
                            active: DictationController.shared.isActive) { DictationController.shared.toggleHandsFree() }
                 .dockMagnified(3, toolsMagnifier, space: "dockTools")
-            DockToolButton(symbol: "gauge.with.dots.needle.67percent", color: .indigo,
-                           help: String(localized: "Moniteur système (mémoire, processeur, réseau, disque)"),
-                           active: model.monitorOpen, hint: !model.monitorOpen) { DockController.shared.toggleMonitor() }
+            DockMonitorButton(active: model.monitorOpen, hint: !model.monitorOpen) { DockController.shared.toggleMonitor() }
                 .dockMagnified(4, toolsMagnifier, space: "dockTools")
             DockToolButton(symbol: "magnifyingglass", color: .pink, help: String(localized: "Lanceur (\(LauncherController.shared.shortcutTitle))"),
                            active: false) { LauncherController.shared.toggle() }
@@ -427,7 +429,7 @@ private struct DockPostItBubble: View {
         let hovered = model.hovered == note.url
         Button { PostItController.shared.toggleFromDock(note) } label: {
             Text(initial)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 17, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(width: DockController.bubble, height: DockController.bubble)
                 .background(Circle().fill(note.color.opacity(shown ? 0.62 : 0.32)))
@@ -493,6 +495,60 @@ private struct DockToolButton: View {
         }
         .buttonStyle(.plain)
         .dockHint(help, enabled: hint)
+    }
+}
+
+/// Bouton Ressources : deux jauges en anneau, le processeur à l'extérieur et la mémoire à l'intérieur,
+/// qui virent à l'orange puis au rouge quand la charge monte. Un clic ouvre le moniteur système.
+private struct DockMonitorButton: View {
+    @ObservedObject private var monitor = SystemMonitor.shared
+    let active: Bool
+    var hint = true
+    let action: () -> Void
+
+    static let cpuColor = Color.cyan
+    static let memoryColor = Color.purple
+
+    /// Couleur d'une jauge : la sienne, orange à partir de 75 %, rouge à partir de 90 %.
+    static func tint(_ value: Double, _ base: Color) -> Color { value >= 0.9 ? .red : value >= 0.75 ? .orange : base }
+
+    static func percent(_ value: Double) -> String { SystemMonitor.number(value * 100, 0) + (AppLanguage.isEnglish ? "%" : " %") }
+
+    private var cpu: Double { min(1, max(0, monitor.cpuTotal)) }
+    private var memory: Double { monitor.memory.total > 0 ? min(1, max(0, monitor.memory.used / monitor.memory.total)) : 0 }
+
+    var body: some View {
+        let size = DockController.bubble
+        let line = size * 0.1
+        Button(action: action) {
+            ZStack {
+                Circle().fill(Color.black.opacity(0.38))
+                Circle().inset(by: 0.5).stroke(Color.indigo.opacity(active ? 0.7 : 0.35), lineWidth: active ? 1 : 0.6)
+                ring(cpu, Self.tint(cpu, Self.cpuColor), inset: size * 0.14, line: line)
+                ring(memory, Self.tint(memory, Self.memoryColor), inset: size * 0.14 + line + size * 0.055, line: line)
+            }
+            .frame(width: size, height: size)
+            .shadow(color: active ? Color.indigo.opacity(0.45) : .black.opacity(0.35), radius: active ? 8 : 2, y: active ? 0 : 1)
+            .overlay(IridescentRim(shape: Circle(), strength: active ? Nacre.full : 0))
+            .nacreHover(Circle(), fill: false)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .dockHint(String(localized: "Moniteur système") + " · CPU \(Self.percent(cpu)) · RAM \(Self.percent(memory))", enabled: hint)
+        .onAppear { SystemMonitor.shared.start("dock", every: 3) }
+        .onDisappear { SystemMonitor.shared.stop("dock") }
+    }
+
+    /// Un anneau : sa piste, puis l'arc rempli à partir du haut.
+    private func ring(_ value: Double, _ color: Color, inset: CGFloat, line: CGFloat) -> some View {
+        ZStack {
+            Circle().inset(by: inset).stroke(color.opacity(0.2), lineWidth: line)
+            Circle().inset(by: inset).trim(from: 0, to: max(0.02, value))
+                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: color.opacity(0.6), radius: 2)
+                .animation(.easeOut(duration: 0.6), value: value)
+        }
     }
 }
 
@@ -566,7 +622,8 @@ private struct DockHint: ViewModifier {
             .overlay(alignment: .trailing) {
                 if hover.on && enabled {
                     HStack(spacing: 8) {
-                        Text(parts.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                        Text(parts.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                            .frame(maxWidth: DockController.hintWidth)
                         if let keys = parts.keys { KeyCap(text: keys, strong: true) }
                     }
                     .padding(.leading, 14).padding(.trailing, parts.keys == nil ? 14 : 6).padding(.vertical, 7)

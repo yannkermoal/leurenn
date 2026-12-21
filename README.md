@@ -147,19 +147,33 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Recherche floue** des apps (« vsc » pour Visual Studio Code, le nom anglais marche aussi), des commandes
   de Touch Present, des rubriques des Réglages Système, des dossiers et des fichiers (Spotlight).
   Ce que vous ouvrez souvent remonte en tête. ⌘↩ : afficher dans le Finder · ⌘1 à ⌘9 : ouvrir directement.
+- **Écran vide** : vos favoris (⌘P sur une app, une commande ou un texte), ce que vous lancez le plus, les apps
+  ouvertes récemment, puis les commandes.
+- **Retour d'un niveau** : Échap, ⌫ sur un champ vide ou la flèche ramènent à l'écran précédent, avec le texte tapé
+  et la ligne choisie (Moniteur → Processus → Moniteur).
 - **Calculatrice** : « 12*4,5 », « 150 + 10 % », « 20 % de 150 », « 3 h 20 en minutes », « 100 °F en °C »,
   « 2 Go en Mo », « 150 € en $ » (taux de la BCE), « 22 mars + 45 jours », « jours jusqu'au 25 décembre ».
   ↩ copie le résultat, ⇧↩ le colle.
 - **Historique du presse-papiers** (⌃⌥V) : texte, liens, images et fichiers, avec aperçu, recherche,
   épinglage (⌘P) et collage direct (↩). Reste sur ce Mac ; les mots de passe des gestionnaires de mots de
   passe et les apps exclues ne sont jamais enregistrés.
-- **Actions annexes (⇥)** : ⇥ ouvre le menu des actions de l'élément sélectionné (ouvrir, afficher dans le
-  Finder, copier le chemin, ouvrir un terminal dans le dossier, chercher dans les bibliothèques, demander à l'IA
-  dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⇥ ⇥ lance la première action.
+- **Demander à l'IA** : tapez une question dans le lanceur, la ligne « Demander … à Claude » (ou Gemini, ou
+  votre modèle local) la pose à l'IA ; ⌥↩ le fait depuis n'importe quelle ligne, et une saisie qui ressemble à
+  une question met cette ligne en tête. La réponse s'appuie sur vos bibliothèques activées quand elles
+  répondent, avec les sources citées ; si aucun passage n'a de rapport avec la question (moins de 60 % de ses
+  mots), rien n'est envoyé de vos documents : c'est une demande classique, et c'est signalé. Avec Claude, l'IA
+  peut alors chercher sur le Web (3 recherches au plus par question) : la recherche en cours s'affiche, les pages
+  citées sont numérotées sous la réponse et s'ouvrent d'un clic ou avec ⌘1–9. Anthropic facture chaque recherche
+  (environ 1 centime de dollar) ; le réglage « Chercher sur le Web quand vos documents ne répondent pas », dans
+  Réglages › IA, la coupe. Gemini et le modèle local répondent d'après leurs seules connaissances. Échap revient à la recherche. La ligne n'apparaît que si l'IA est activée (Réglages › IA).
+- **Actions annexes (⌥)** : un appui sur ⌥ seule (ou ⌘K) ouvre le menu des actions de l'élément sélectionné
+  (ouvrir, afficher dans le Finder, copier le chemin, ouvrir un terminal dans le dossier, chercher dans les
+  bibliothèques, demander à l'IA dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⌥ ou Échap le referme. ⇥ reste
+  l'action directe : la réponse de l'IA dans une bibliothèque, le terminal depuis la recherche.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
   ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
-  ⇥ ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
+  ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
   variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
   protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
   (commande « Accès complet au disque pour le terminal »).
@@ -189,7 +203,19 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   navigateur, ⇧↩ copie l'adresse, ⌘↩ arrête le serveur.
 - **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
   puis tapez « ? » et votre question, ou le mot-clé de la bibliothèque suivi d'une espace. Les passages trouvés
-  s'affichent avec leur extrait ; ↩ ouvre le PDF à la bonne page, mots surlignés. PDF, Markdown, texte, HTML et code.
+  s'affichent avec leur extrait ; ↩ ouvre le PDF à la bonne page, mots surlignés. PDF, Markdown, texte, HTML, code
+  et images (PNG, JPEG, HEIC…) : une image se retrouve par son nom, son dossier et le texte qu'on y lit, reconnu
+  sur ce Mac ; elle s'affiche en aperçu dans les résultats, et sous la réponse de l'IA quand celle-ci la cite. Une
+  note Markdown qui affiche une image (`![…](schema.png)`) la montre aussi. Avec Claude ou Gemini, les images des
+  deux premiers passages partent avec la question : l'IA les voit et les explique (réglage « Montrer à l'IA les
+  images trouvées », activé par défaut ; un modèle local ne reçoit que le texte lu, le mode étendu ou expert aussi). « Rappelle-moi l'archi du CRM » dans le
+  lanceur suffit : la demande part à l'IA, qui affiche le schéma. Les types d'une bibliothèque déjà ajoutée se
+  changent dans son menu « … ».
+  Chaque passage garde son contexte (dossier › document › titres au-dessus) : la recherche par mots, par le sens et
+  l'IA savent de quel document vient un extrait. Avec la recherche par le sens, les **documents liés** au passage
+  choisi s'affichent en bas des résultats (un clic, ou le menu ⌥, ouvre l'autre document à la bonne page) : les
+  passages d'autres fichiers sur le même sujet, en écartant les pages bâties sur le même modèle. Deux au plus
+  accompagnent la question posée à l'IA (réglage « Ajouter les documents liés »). Il faut au moins quatre documents.
   Rien n'est importé sans votre accord ; vos fichiers ne sont ni copiés ni modifiés, seul un index reste sur ce Mac.
 - **Réglages › IA** (tout est facultatif et désactivé par défaut) : un serveur local compatible OpenAI (Ollama,
   LM Studio, llama.cpp, vLLM, sur ce Mac ou sur une machine du réseau) ou des services en ligne ; vos clés API
@@ -199,8 +225,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   est vectorisé une fois, les vecteurs restent sur ce Mac ; les résultats par mots arrivent tout de suite, puis sont
   mêlés à ceux par le sens.
 - **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`), par Gemini (Google AI Studio,
-  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ ⇥ dans le lanceur envoie
-  la question et les 8 meilleurs passages à Claude (Sonnet 5.5, Haiku 5.5 ou Opus 5.5) ou à Gemini. La réponse arrive en direct,
+  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ dans le lanceur envoie
+  la question et les 8 meilleurs passages à Claude (Sonnet 5.6, Haiku 5.5 ou Opus 5.6) ou à Gemini. La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
   Trousseau ; vos fichiers ne sont jamais envoyés en entier. Les trois meilleurs passages partent avec un extrait
   de leurs voisins, pour qu'une explication coupée en deux reste entière.
@@ -226,20 +252,32 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   nouvelle à vos bibliothèques et à l'IA (elle est gardée avec vos notes) ; ⌘↩ la demande pour la question exacte
   quand la réponse proposée est celle d'une question voisine. Les questions du public (QR code)
   arrivent en tête, les plus votées d'abord ; leur réponse peut être préparée dès qu'elles arrivent (réglage
-  désactivé par défaut, un appel à l'IA par question). Certaines apps de visio récentes capturent l'écran
-  autrement : faites un essai avant de présenter.
+  désactivé par défaut, un appel à l'IA par question).
+  **Écoute du son de l'ordinateur** (bouton oreille ou ⌘L) : la vidéo ou les participants d'une visio sont
+  transcrits par la reconnaissance vocale d'Apple, dans la langue de la dictée, sur le Mac quand la langue le
+  permet, sans rien enregistrer. Chaque question entendue arrive en tête des réponses avec la réponse préparée
+  la plus proche ; ↩ en demande une nouvelle (ou d'office, réglage désactivé par défaut, 12 appels au plus).
+  Notes à l'arrêt, le panneau s'ouvre tout seul ; pendant le défilement, un message signale la question. Le
+  micro n'est pas écouté : votre voix reprendrait les mots de vos notes. Autorisation « Enregistrement de
+  l'écran » nécessaire. Les passages qui appuient une réponse sont cherchés comme dans le lanceur : par mots,
+  puis par le sens et avec le reranker quand ils sont réglés (Réglages › IA).
+  Certaines apps de visio récentes capturent l'écran autrement : faites un essai avant de présenter.
 - **Mode Démo** (⌃⌥G) : en un raccourci, icônes du bureau masquées, post-it rangés, touches et curseur
   affichés, minuteur lancé ; un second appui remet tout comme avant (choix dans Réglages › Effets).
-- **Capture → IA** : le bouton appareil photo du lanceur capture une zone de l'écran (erreur, schéma, diapo)
+- **Capture → IA** : la commande « Capture → IA » du lanceur capture une zone de l'écran (erreur, schéma, diapo)
   et la montre à Claude par son API (à défaut de clé Claude, à Gemini via Google AI Studio) ; écrivez votre question
   ou choisissez-en une (expliquer, retranscrire le texte, trouver l'erreur, résumer). L'image n'est pas enregistrée.
+  Même chose depuis une capture épinglée (⌃⌥R) : le bouton ✦ de sa barre, ou la touche `I`, l'envoie au lanceur
+  avec ses annotations ; la capture épinglée se ferme et reste dans le presse-papiers.
 - **Raccourcis par app** : un raccourci ouvre l'app, ou la masque si elle est déjà devant.
 
 ### Dock « Îlots » (⌃⌥B)
 
 - Un rail en gouttes de verre au bord droit de l'écran : l'**activité en direct** en haut
   (enregistrement de réunion, minuteur, session de concentration, dictée), les **post-it** au milieu,
-  les **outils** en bas (dessin, capture, minuteur, dictée, moniteur système, lanceur).
+  les **outils** en bas (dessin, capture, minuteur, dictée, moniteur système, lanceur). Le bouton du moniteur
+  affiche deux jauges en direct : le processeur (anneau extérieur) et la mémoire (anneau intérieur), orange puis
+  rouge quand la charge monte.
 - Chaque post-it est une pastille de sa couleur, avec le nombre de tâches à faire. Survol : son titre ;
   clic : il s'ouvre contre le rail, à sa hauteur (un seul à la fois), ou se range ; « + » : un nouveau post-it.
   Au lancement, seuls les post-it épinglés au premier plan restent ouverts ; les post-it vides partent à la Corbeille.
@@ -299,7 +337,7 @@ cd touch-present
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
 | Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
-Le son des participants d'une réunion utilise l'autorisation « Enregistrement de l'écran ».
+Le son des participants d'une réunion et l'écoute du prompteur utilisent l'autorisation « Enregistrement de l'écran ».
 
 L'app demande chaque autorisation au moment où elle en a besoin. Les champs de mot de passe ne sont
 jamais affichés : macOS en bloque la lecture.
@@ -349,7 +387,7 @@ une autre de ses actions, et affiche partout le raccourci du moment (menu, dock,
 `Échap` terminer.
 
 **Sur une capture épinglée** : glisser pour la déplacer · double-clic ou `E` annoter (`↩` terminer et copier) ·
-`⌘C` copier · `⌘S` enregistrer · clic droit pour copier le texte · `Échap` fermer.
+`⌘C` copier · `⌘S` enregistrer · clic droit pour copier le texte · `I` demander à l'IA · `Échap` fermer.
 
 ## Confidentialité
 
@@ -380,7 +418,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
-| `Library.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, filtre par date), terminal du lanceur et agents de code |
+| `Library.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
 | `DeepAnswer.swift`, `Reranker.swift`, `SearchBench.swift` | modes de réponse Étendu et Expert, reranker, mesure de la recherche |
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
@@ -392,7 +430,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `ScreenMemory.swift`, `ScreenAgent.swift` | mémoire de l'écran, « corriger l'erreur à l'écran » avec un agent de code |
 | `WindowManager.swift`, `Snippets.swift` | fenêtres au clavier, raccourcis de texte |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
-| `Prompter.swift`, `PrompterAnswers.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran, questions préparées par l'IA et réponses anticipées appuyées sur les bibliothèques, mode Démo |
+| `Prompter.swift`, `PrompterAnswers.swift`, `PrompterListener.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran, questions préparées par l'IA et réponses anticipées appuyées sur les bibliothèques, écoute du son de l'ordinateur et questions entendues, mode Démo |
 | `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |
 | `Overlay.swift` | fenêtres transparentes (une par écran) et chef d'orchestre |
 | `CanvasView.swift`, `Tool.swift`, `Annotation.swift`, `DrawingToolbar.swift` | dessin |

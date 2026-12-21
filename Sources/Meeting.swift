@@ -120,7 +120,7 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         DispatchQueue.main.async { self.systemAudioMissing = true }
     }
 
-    private static func pcmBuffer(from sample: CMSampleBuffer) -> AVAudioPCMBuffer? {
+    static func pcmBuffer(from sample: CMSampleBuffer) -> AVAudioPCMBuffer? {
         guard let description = sample.formatDescription,
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description) else { return nil }
         var streamDescription = asbd.pointee

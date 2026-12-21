@@ -74,6 +74,10 @@ struct ShortcutGroup: Identifiable {
                 ("⌘↩", String(localized: "Afficher dans le Finder")),
                 ("⇧↩", String(localized: "Coller le résultat d'un calcul")),
                 ("⌘1–9", String(localized: "Ouvrir directement")),
+                ("⇥", String(localized: "Exécuter la saisie dans le terminal")),
+                ("⌥↩", String(localized: "Poser la saisie à l'IA (si activée)")),
+                ("⌘P", String(localized: "Ajouter aux favoris, ou en retirer")),
+                ("⌥", String(localized: "Menu des actions de la sélection (ou ⌘K)")),
                 ("⌘,", String(localized: "Réglages du lanceur")),
                 (String(localized: "Échap"), String(localized: "Effacer, puis fermer")),
                 (">", String(localized: "Terminal : exécuter une commande")),
@@ -127,6 +131,7 @@ struct ShortcutGroup: Identifiable {
                 ("⌘C", String(localized: "Copier")),
                 ("⌘S", String(localized: "Enregistrer")),
                 (String(localized: "Clic droit"), String(localized: "Copier le texte de l'image")),
+                ("I", String(localized: "Demander à l'IA : la capture s'ouvre dans le lanceur")),
                 (String(localized: "Échap"), String(localized: "Fermer")),
             ], note: String(localized: "La capture est copiée et reste épinglée à l'écran ; glissez-la pour la déplacer.")),
             ShortcutGroup(title: String(localized: "Post-it"), icon: "note.text", color: .yellow, rows: [

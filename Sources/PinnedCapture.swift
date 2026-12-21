@@ -212,6 +212,7 @@ final class PinnedCapture: NSObject {
         let chars = (event.charactersIgnoringModifiers ?? "").lowercased()
         if event.keyCode == 53 { close(); return true }                                   // Échap
         if event.keyCode == 36 || (chars == "e" && flags.isEmpty) { beginEditing(); return true }
+        if chars == "i" && (flags.isEmpty || flags == .command) { askAI(); return true }
         if flags.contains(.command) {
             switch chars {
             case "c": copyToClipboard(); return true
@@ -294,6 +295,15 @@ final class PinnedCapture: NSObject {
         return (try? png.write(to: url)) != nil ? url : nil
     }
 
+    /// Envoie la capture, avec ses annotations, au lanceur : on y tape la question et l'IA répond. La capture
+    /// épinglée se ferme (elle passerait devant le lanceur) ; elle reste dans le presse-papiers.
+    func askAI() {
+        guard LauncherModel.visionReady() else { return }
+        let picture = renderedImage() ?? image
+        close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { LauncherController.shared.ask(about: picture) }
+    }
+
     /// Reconnaît le texte de la capture (français et anglais) et le copie.
     func copyText() {
         showToast(String(localized: "Lecture du texte…"), sticky: true)
@@ -313,14 +323,7 @@ final class PinnedCapture: NSObject {
         }
     }
 
-    private static func recognizeText(in image: CGImage) -> String {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["fr-FR", "en-US"]
-        request.usesLanguageCorrection = true
-        try? VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-    }
+    private static func recognizeText(in image: CGImage) -> String { ImageText.recognize(in: image) }
 
     /// La première reconnaissance de texte prépare le modèle de macOS (jusqu'à une minute) :
     /// on la fait en arrière-plan au lancement pour que « Copier le texte » soit immédiat.
@@ -443,6 +446,7 @@ private final class PinView: NSView {
         item(String(localized: "Copier"), "c") { [weak owner] in owner?.copyToClipboard() }
         item(String(localized: "Enregistrer sur le Bureau"), "s") { [weak owner] in owner?.save() }
         item(String(localized: "Copier le texte"), "") { [weak owner] in owner?.copyText() }
+        item(String(localized: "Demander à l'IA"), "i") { [weak owner] in owner?.askAI() }
         menu.addItem(.separator())
         item(String(localized: "Fermer"), "w") { [weak owner] in owner?.close() }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
@@ -484,6 +488,7 @@ private final class PinActionBar: NSView {
         stack.addArrangedSubview(button("square.and.arrow.down", String(localized: "Enregistrer sur le Bureau (⌘S)")) { $0.save() })
         stack.addArrangedSubview(DragHandle(owner: owner))
         stack.addArrangedSubview(button("text.viewfinder", String(localized: "Copier le texte de l'image")) { $0.copyText() })
+        stack.addArrangedSubview(button("sparkles", String(localized: "Demander à l'IA : la capture s'ouvre dans le lanceur (I)")) { $0.askAI() })
         stack.addArrangedSubview(button("xmark", String(localized: "Fermer (Échap)")) { $0.close() })
 
         NSLayoutConstraint.activate([

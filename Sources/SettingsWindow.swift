@@ -872,10 +872,18 @@ private struct SettingsDetail: View {
                 get: { PrompterModel.answersAudience },
                 set: { UserDefaults.standard.set($0, forKey: "prompterAutoAnswer")
                        NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
+            Toggle("Écouter le son de l'ordinateur dès l'ouverture du prompteur", isOn: Binding(
+                get: { PrompterListener.startsWithPrompter },
+                set: { UserDefaults.standard.set($0, forKey: "prompterListen")
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
+            Toggle("Demander la réponse à l'IA dès qu'une question est entendue", isOn: Binding(
+                get: { PrompterModel.answersHeard },
+                set: { UserDefaults.standard.set($0, forKey: "prompterListenAnswer")
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
         } header: {
             Text(verbatim: Shortcut.prompter.titled(String(localized: "Prompteur")))
         } footer: {
-            Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le dernier réglage, leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
+            Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le réglage « Préparer d'avance », leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). Écoute (bouton oreille ou ⌘L) : le son de l'ordinateur (une vidéo, les participants d'une visio) est transcrit dans la langue de la dictée, sur ce Mac quand la langue le permet, sans rien enregistrer ; chaque question entendue affiche la réponse préparée la plus proche, et ↩ en demande une nouvelle. Votre micro n'est pas écouté. L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
         Section {
             Toggle("Lancer le mode Démo quand je partage mon écran", isOn: bind(\.demoOnScreenShare))
@@ -1717,6 +1725,13 @@ private struct LibraryRow: View {
                 .labelsHidden()
             Menu {
                 Button("Réindexer maintenant") { store.index(library.id) }
+                Menu("Types de fichiers") {
+                    ForEach(DocLibrary.kinds, id: \.id) { kind in
+                        Toggle(kind.title, isOn: Binding(
+                            get: { library.types.contains(kind.id) },
+                            set: { on in store.setTypes(library.id, on ? library.types + [kind.id] : library.types.filter { $0 != kind.id }) }))
+                    }
+                }
                 Button("Afficher dans le Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: library.path)])
                 }
@@ -1903,6 +1918,9 @@ private struct AISettings: View {
     @AppStorage("rerankModel") private var rerankModel = "bge-reranker-v2-m3"
     @StateObject private var embedTest = ProviderTest()
     @AppStorage("claudeEnabled") private var answersEnabled = false
+    @AppStorage("answerImages") private var answerImages = true
+    @AppStorage("answerWeb") private var answerWeb = true
+    @AppStorage("answerLinks") private var answerLinks = true
     @AppStorage("answerProvider") private var answerProvider = "claude"
     @AppStorage("visionProvider") private var visionProvider = "auto"
     @AppStorage("claudeModel") private var claudeModel = ClaudeConfig.defaultModel
@@ -1933,9 +1951,21 @@ private struct AISettings: View {
                 } else {
                     KeyField(.claude)
                 }
+                if answerProvider != "local" {
+                    Toggle("Montrer à l'IA les images trouvées", isOn: $answerImages)
+                        .help(String(localized: "Les images des deux premiers passages (un schéma, la capture d'une note) partent avec la question : l'IA les décrit au lieu de s'en tenir au texte lu dedans."))
+                }
+                if embeddingsEnabled {
+                    Toggle("Ajouter les documents liés", isOn: $answerLinks)
+                        .help(String(localized: "Deux passages au plus, pris dans d'autres documents qui traitent du même sujet que les premiers résultats, partent aussi avec la question."))
+                }
+                if answerProvider == "claude" {
+                    Toggle("Chercher sur le Web quand vos documents ne répondent pas", isOn: $answerWeb)
+                        .help(String(localized: "Pour une question posée depuis le lanceur sans passage à l'appui, Claude peut lancer jusqu'à \(ClaudeConfig.webSearchCount) recherches sur le Web et cite les pages. Anthropic facture chaque recherche environ 1 centime de dollar, en plus de la réponse."))
+                }
                 LabeledContent("Modèle") {
                     if answerProvider == "claude" {
-                        Picker("", selection: $claudeModel) {
+                        Picker("", selection: Binding(get: { ClaudeConfig.offered(claudeModel) }, set: { claudeModel = $0 })) {
                             ForEach(ClaudeConfig.models, id: \.id) { m in Text("\(m.name) — \(m.note)").tag(m.id) }
                         }
                         .labelsHidden().frame(width: 330)

@@ -10,13 +10,25 @@ enum ClaudeConfig {
     struct Model { let id: String; let name: String; let note: String }
 
     static let models = [
-        Model(id: "claude-sonnet-5-5", name: "Sonnet 5.5", note: String(localized: "environ 1 centime par réponse")),
+        Model(id: "claude-sonnet-5-6", name: "Sonnet 5.6", note: String(localized: "environ 1 centime par réponse")),
         Model(id: "claude-haiku-5-5", name: "Haiku 5.5", note: String(localized: "le plus rapide, moins d'un dixième de centime")),
-        Model(id: "claude-opus-5-5", name: "Opus 5.5", note: String(localized: "le plus fin, environ 2 centimes")),
+        Model(id: "claude-opus-5-6", name: "Opus 5.6", note: String(localized: "le plus fin, environ 2 centimes")),
     ]
-    static let defaultModel = "claude-sonnet-5-5"
+    static let defaultModel = "claude-sonnet-5-6"
+    /// Modèles qui ne sont plus proposés mais peuvent encore répondre (l'API repasse à un modèle précédent sur certains refus).
+    private static let formerNames = ["claude-sonnet-5-5": "Sonnet 5.5", "claude-sonnet-5": "Sonnet 5",
+                                      "claude-opus-5-5": "Opus 5.5", "claude-opus-5": "Opus 5", "claude-opus-4-8": "Opus 4.8"]
     /// Passages envoyés avec la question.
     static let passageCount = 8
+    /// Images des passages jointes à la question, pour que l'IA les voie (Claude et Gemini ; activé par défaut).
+    static var sendsImages: Bool { UserDefaults.standard.object(forKey: "answerImages") as? Bool ?? true }
+    static let pictureCount = 2
+    /// Recherche Web de Claude pour une question posée sans passage à l'appui (facturée à la recherche ; activée par défaut).
+    static var searchesWeb: Bool { UserDefaults.standard.object(forKey: "answerWeb") as? Bool ?? true }
+    /// Recherches au plus pour une question.
+    static let webSearchCount = 3
+    /// La question part-elle avec la recherche Web ? Claude seulement, et seulement sans document à l'appui.
+    static func usesWeb(open: Bool, passages: Int) -> Bool { provider == .claude && open && passages == 0 && searchesWeb }
 
     /// Qui rédige : Claude (API d'Anthropic), Gemini (Google AI Studio) ou un modèle du serveur local (Qwen, Gemma… via Ollama).
     enum Provider: String { case claude, gemini, local }
@@ -45,7 +57,15 @@ enum ClaudeConfig {
     }
     /// Modèle Gemini des réponses, de la capture et du prompteur (offre gratuite d'AI Studio possible).
     static let geminiModel = "gemini-3.8-flash"
-    static var model: String { UserDefaults.standard.string(forKey: "claudeModel") ?? defaultModel }
+    static var model: String { offered(UserDefaults.standard.string(forKey: "claudeModel")) }
+    /// Le modèle enregistré s'il est toujours proposé, sinon le modèle actuel de la même famille (Opus 5.5 → Opus 5.6),
+    /// ou celui par défaut.
+    static func offered(_ id: String?) -> String {
+        guard let id else { return defaultModel }
+        if models.contains(where: { $0.id == id }) { return id }
+        let family = id.split(separator: "-").prefix(2).joined(separator: "-") + "-"
+        return models.first { $0.id.hasPrefix(family) }?.id ?? defaultModel
+    }
     static var ready: Bool {
         guard enabled else { return false }
         switch provider {
@@ -108,7 +128,8 @@ enum ClaudeConfig {
     }
 
     static func name(_ id: String) -> String {
-        models.first { id.hasPrefix($0.id) }?.name ?? id
+        models.first { id.hasPrefix($0.id) }?.name
+            ?? formerNames.filter { id.hasPrefix($0.key) }.max { $0.key.count < $1.key.count }?.value ?? id
     }
 }
 
@@ -123,6 +144,15 @@ final class ClaudeAnswer: ObservableObject {
         var text: String
         /// Indices dans `passages` des sources citées par ce morceau de texte.
         var sources: [Int] = []
+        /// Indices dans `webSources` des pages Web citées par ce morceau de texte.
+        var web: [Int] = []
+    }
+
+    /// Page trouvée par la recherche Web et citée dans la réponse.
+    struct WebSource: Equatable {
+        let url: URL
+        let title: String
+        var host: String { (url.host ?? url.absoluteString).replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) }
     }
 
     @Published private(set) var state: State = .idle
@@ -133,12 +163,28 @@ final class ClaudeAnswer: ObservableObject {
     @Published private(set) var providerTitle = "Claude"
     /// Capture envoyée avec la question (réponse sur une image, sans passages).
     @Published private(set) var image: CGImage?
+    /// Images des passages envoyées avec la question : l'IA les a vues.
+    @Published private(set) var sentPictures: [URL] = []
+    /// La recherche Web était proposée à l'IA pour cette question.
+    @Published private(set) var web = false
+    /// Pages Web citées, dans l'ordre de leur première citation (numérotées après les passages).
+    @Published private(set) var webSources: [WebSource] = []
+    /// Recherche en cours : sa requête (« » tant qu'elle n'est pas connue), nil sinon.
+    @Published private(set) var searching: String?
+    /// Recherches abouties : c'est ce qui est facturé.
+    @Published private(set) var webSearches = 0
+    /// Index du bloc dans le flux → requête de recherche en cours d'arrivée (JSON partiel).
+    private var queryBlocks: [Int: String] = [:]
+    /// Un résultat de recherche vient d'arriver : le texte qui suit commence un nouveau paragraphe.
+    private var afterSearch = false
     /// Modèle local : texte brut reçu, où les sources sont notées [n].
     private var local = false
     /// Réponse de Gemini (capture sans clé Claude).
     private var gemini = false
     private var raw = ""
     @Published private(set) var note: String?
+    /// Question ouverte, posée depuis la recherche du lanceur : la réponse peut ne citer aucun document.
+    @Published private(set) var open = false
     /// Réponse étendue ou experte : étape en cours, mode et rapport écrit.
     @Published private(set) var stage: String?
     @Published private(set) var mode: AnswerMode = .simple
@@ -156,34 +202,96 @@ final class ClaudeAnswer: ObservableObject {
         return seen
     }
 
+    /// Nombre de sources numérotées : les passages cités, puis les pages Web.
+    var sourceCount: Int { cited.count + webSources.count }
+    /// Page Web de la source numéro `number` (0 = la première source), si c'en est une.
+    func webSource(_ number: Int) -> WebSource? {
+        let index = number - cited.count
+        return webSources.indices.contains(index) ? webSources[index] : nil
+    }
+
     var plainText: String { segments.map(\.text).joined() }
 
-    func ask(_ question: String, passages: [PassageHit]) {
+    /// `open` : question posée depuis la recherche, à laquelle l'IA peut répondre sans passage.
+    func ask(_ question: String, passages: [PassageHit], open: Bool = false) {
         begin(question, passages: passages)
+        self.open = open
+        var key = ""
         if gemini {
-            guard let key = KeyVault.read(.google) else {
+            guard let found = KeyVault.read(.google) else {
                 state = .failed(String(localized: "Aucune clé Google AI Studio : ajoutez-la dans Réglages › IA."))
                 return
             }
-            let request = Self.geminiAnswerRequest(question: question, passages: passages, key: key)
-            task = Task { [weak self] in await self?.stream(request) }
-            return
-        }
-        if local {
-            do {
-                let request = try Self.localRequest(question: question, passages: passages)
-                task = Task { [weak self] in await self?.stream(request) }
-            } catch {
-                state = .failed(error.localizedDescription)
+            key = found
+        } else if !local {
+            guard let found = KeyVault.read(.claude) else {
+                state = .failed(String(localized: "Aucune clé API : ajoutez-la dans Réglages › IA."))
+                return
             }
-            return
+            key = found
         }
-        guard let key = KeyVault.read(.claude) else {
-            state = .failed(String(localized: "Aucune clé API : ajoutez-la dans Réglages › IA."))
-            return
+        // Un modèle local ne reçoit que le texte : la plupart ne lisent pas les images.
+        let targets = !local && ClaudeConfig.sendsImages ? Self.pictureTargets(passages) : []
+        let (gemini, local) = (gemini, local)
+        let web = ClaudeConfig.usesWeb(open: open, passages: passages.count)
+        self.web = web
+        task = Task { [weak self] in
+            let pictures = await Self.load(targets, passages: passages)
+            guard !Task.isCancelled else { return }
+            if !pictures.isEmpty { await MainActor.run { self?.sentPictures = pictures.map(\.url) } }
+            let request: URLRequest
+            if gemini {
+                request = Self.geminiAnswerRequest(question: question, passages: passages, key: key, open: open, pictures: pictures)
+            } else if local {
+                do { request = try Self.localRequest(question: question, passages: passages, open: open) }
+                catch {
+                    await MainActor.run { self?.fail(error.localizedDescription) }
+                    return
+                }
+            } else {
+                request = Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, web: web)
+                if web {
+                    // Recherche Web coupée sur le compte : la même question repart sans elle.
+                    await self?.stream(request, withoutWeb: Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures))
+                    return
+                }
+            }
+            await self?.stream(request)
         }
-        let request = Self.request(question: question, passages: passages, key: key)
-        task = Task { [weak self] in await self?.stream(request) }
+    }
+
+    /// Image d'un passage, prête à partir avec la question.
+    struct SentPicture {
+        /// Rang du passage, à partir de 0.
+        let rank: Int
+        let title: String
+        let url: URL
+        let data: String
+        let mediaType: String
+    }
+
+    /// Les images des premiers passages, chacune une fois, dans l'ordre des passages.
+    static func pictureTargets(_ passages: [PassageHit], limit: Int = ClaudeConfig.pictureCount,
+                               image: (PassageHit) -> URL? = { LibraryStore.shared.image(for: $0) }) -> [(rank: Int, url: URL)] {
+        var out: [(rank: Int, url: URL)] = []
+        for (rank, hit) in passages.enumerated() where out.count < limit {
+            if let url = image(hit), !out.contains(where: { $0.url == url }) { out.append((rank, url)) }
+        }
+        return out
+    }
+
+    /// Lit et réduit les images hors du fil principal (un fichier peut être dans un dossier synchronisé).
+    static func load(_ targets: [(rank: Int, url: URL)], passages: [PassageHit]) async -> [SentPicture] {
+        guard !targets.isEmpty else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            targets.compactMap { target -> SentPicture? in
+                guard passages.indices.contains(target.rank), let image = ImageText.load(target.url, side: 1568),
+                      let encoded = encode(image) else { return nil }
+                let hit = passages[target.rank]
+                return SentPicture(rank: target.rank, title: "\(hit.title) (\(hit.fileName))", url: target.url,
+                                   data: encoded.data, mediaType: encoded.mediaType)
+            }
+        }.value
     }
 
     /// Mode étendu ou expert : analyste, puis contradicteur et vérifications selon les réglages.
@@ -332,6 +440,14 @@ final class ClaudeAnswer: ObservableObject {
     func begin(_ question: String, passages: [PassageHit]) {
         cancel()
         image = nil
+        sentPictures = []
+        web = false
+        webSources = []
+        searching = nil
+        webSearches = 0
+        queryBlocks = [:]
+        afterSearch = false
+        open = false
         self.question = question
         self.passages = passages
         local = ClaudeConfig.provider == .local
@@ -357,6 +473,15 @@ final class ClaudeAnswer: ObservableObject {
 
     // MARK: Requête
 
+    /// Les images des bibliothèques arrivent comme des passages ; celle d'une source citée s'affiche sous la réponse.
+    private static let imageRule = """
+     Un passage qui commence par « Image · » est une image de ses documents : son dossier, puis le texte lu dedans. \
+    Quand une image, ou une note qui en affiche une (![…](…)), correspond à la demande, cite ce passage : l'image \
+    s'affiche sous ta réponse, dis-le en une phrase. Si l'image elle-même est jointe après les passages, regarde-la \
+    et explique ce qu'elle montre (les éléments, leurs liens, le sens de lecture). Sinon résume d'après le texte lu, \
+    sans inventer ce que tu ne vois pas.
+    """
+
     private static let instructions = """
     Tu aides quelqu'un qui code à retrouver une notion dans ses propres documents (cours, documentation, notes). \
     Tu reçois sa question et les passages que sa recherche a trouvés. Réponds en français, directement et brièvement : \
@@ -366,7 +491,7 @@ final class ClaudeAnswer: ObservableObject {
     S'ils ne répondent qu'en partie, réponds à cette partie et dis clairement ce qui manque. \
     Si deux passages se contredisent, signale-le et indique d'où vient chaque version. \
     Les premiers passages sont les plus pertinents ; certains sont précédés ou suivis d'un extrait de leurs voisins, \
-    marqué par « … », pour le contexte.
+    marqué par « … », pour le contexte.\(imageRule)
     """.inAppLanguage
 
     /// Les trois meilleurs passages, reclassés ou non, partent avec leurs voisins.
@@ -375,30 +500,40 @@ final class ClaudeAnswer: ObservableObject {
         LibraryStore.shared.answerText(of: hit, neighbors: rank < passagesWithNeighbors)
     }
 
-    static func request(question: String, passages: [PassageHit], key: String) -> URLRequest {
+    /// `pictures` : images des passages, jointes après eux (un résultat de recherche ne contient que du texte).
+    /// `web` : l'IA peut lancer quelques recherches sur le Web (outil exécuté par Anthropic, pages citées).
+    static func request(question: String, passages: [PassageHit], key: String, open: Bool = false,
+                        pictures: [SentPicture] = [], web: Bool = false) -> URLRequest {
         var content: [[String: Any]] = passages.enumerated().map { rank, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             return [
                 "type": "search_result",
                 "source": "touchpresent://passage/\(hit.id)",
-                "title": "\(hit.title) (\(hit.fileName)\(page))",
+                "title": "\(hit.fullTitle) (\(hit.fileName)\(page))",
                 "content": [["type": "text", "text": text(of: hit, rank: rank)]],
                 "citations": ["enabled": true],
             ]
         }
+        for picture in pictures {
+            content.append(["type": "text", "text": "Image du passage « \(picture.title) » :"])
+            content.append(["type": "image", "source": ["type": "base64", "media_type": picture.mediaType, "data": picture.data]])
+        }
         content.append(["type": "text", "text": question])
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": ClaudeConfig.model,
             "max_tokens": 8000,
             "stream": true,
             "fallbacks": "default",
             "output_config": ["effort": "low"],
-            "system": instructions,
+            "system": system(open: open, numbered: false, web: web),
             "messages": [["role": "user", "content": content]],
         ]
+        if web {
+            body["tools"] = [["type": "web_search_20250305", "name": "web_search", "max_uses": ClaudeConfig.webSearchCount]]
+        }
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
-        request.timeoutInterval = 120
+        request.timeoutInterval = web ? 180 : 120
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
@@ -410,23 +545,65 @@ final class ClaudeAnswer: ObservableObject {
     // MARK: Flux
 
     /// Pour un modèle local : passages numérotés dans le message, sources rendues sous la forme [n].
-    private static let localInstructions = instructions + """
+    /// Règle de citation par numéro, pour les modèles qui ne citent pas d'eux-mêmes.
+    private static let numberingRule = """
      Après chaque phrase qui s'appuie sur un passage, indique son numéro entre crochets, par exemple [2].     N'utilise que les numéros des passages fournis.
     """
+    private static let localInstructions = instructions + numberingRule
+
+    /// Question posée depuis la recherche du lanceur : l'IA répond d'après ses connaissances, et s'appuie
+    /// sur les passages des bibliothèques quand il y en a et qu'ils répondent.
+    static let openInstructions = openText(web: false)
+    /// La même consigne quand l'IA peut chercher sur le Web.
+    static let webInstructions = openText(web: true)
+
+    private static func openText(web: Bool) -> String {
+        let reach = web
+            ? "Tu peux chercher sur le Web : fais-le pour un fait récent, qui change souvent ou dont tu n'es pas sûr, "
+              + "et réponds sans chercher quand tes connaissances suffisent. N'annonce pas ta recherche : donne directement la réponse."
+            : "Tu n'as pas accès au Web : pour un fait récent ou dont tu n'es pas sûr, dis-le en une phrase."
+        return """
+        Tu réponds à une question posée depuis le lanceur d'un Mac. Réponds en français, directement et brièvement : \
+        l'essentiel en quelques phrases, puis, si cela aide, un court exemple ou un bloc de code ```. Pas de titres. \
+        Quand des passages des documents de la personne accompagnent la question et y répondent, appuie-toi d'abord \
+        sur eux. S'ils n'y répondent pas, n'en parle pas et réponds d'après tes connaissances. \(reach)\(imageRule)
+        """.inAppLanguage
+    }
+
+    private static func system(open: Bool, numbered: Bool, web: Bool = false) -> String {
+        guard open else { return numbered ? localInstructions : instructions }
+        if web { return webInstructions }
+        return numbered ? openInstructions + numberingRule : openInstructions
+    }
+
+    /// Message envoyé aux modèles qui reçoivent les passages numérotés dans le texte.
+    private static func numberedPrompt(question: String, passages: [PassageHit]) -> String {
+        passages.isEmpty ? question : "Passages :\n\n\(numbered(passages))\n\nQuestion : \(question)"
+    }
 
     /// Passages numérotés [1], [2]… pour les modèles qui citent leurs sources par numéro (local, Gemini).
     static func numbered(_ passages: [PassageHit]) -> String {
         passages.enumerated().map { i, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
-            return "[\(i + 1)] \(hit.title) (\(hit.fileName)\(page))\n\(text(of: hit, rank: i))"
+            return "[\(i + 1)] \(hit.fullTitle) (\(hit.fileName)\(page))\n\(text(of: hit, rank: i))"
         }.joined(separator: "\n\n")
     }
 
     /// Réponse de Gemini à partir des passages numérotés, en flux (`streamGenerateContent?alt=sse`).
-    static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String) -> URLRequest {
+    static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String, open: Bool = false,
+                                    pictures: [SentPicture] = []) -> URLRequest {
+        var parts: [[String: Any]] = [["text": numberedPrompt(question: question, passages: passages)]]
+        if !pictures.isEmpty {
+            parts = [["text": "Passages :\n\n\(numbered(passages))"]]
+            for picture in pictures {
+                parts.append(["text": "Image du passage [\(picture.rank + 1)] :"])
+                parts.append(["inline_data": ["mime_type": picture.mediaType, "data": picture.data]])
+            }
+            parts.append(["text": "Question : \(question)"])
+        }
         let body: [String: Any] = [
-            "system_instruction": ["parts": [["text": localInstructions]]],
-            "contents": [["role": "user", "parts": [["text": "Passages :\n\n\(numbered(passages))\n\nQuestion : \(question)"]]]],
+            "system_instruction": ["parts": [["text": system(open: open, numbered: !passages.isEmpty || !open)]]],
+            "contents": [["role": "user", "parts": parts]],
             "generationConfig": ["maxOutputTokens": 8000],
         ]
         var request = URLRequest(url: URL(string:
@@ -439,8 +616,8 @@ final class ClaudeAnswer: ObservableObject {
         return request
     }
 
-    static func localRequest(question: String, passages: [PassageHit]) throws -> URLRequest {
-        let numbered = numbered(passages)
+    static func localRequest(question: String, passages: [PassageHit], open: Bool = false) throws -> URLRequest {
+        let prompt = numberedPrompt(question: question, passages: passages)
         let model = LocalServer.chatModel
         // Qwen 3 : réponse directe, sans phase de réflexion (plus rapide sur un Mac).
         let noThink = model.lowercased().contains("qwen3") ? " /no_think" : ""
@@ -448,13 +625,13 @@ final class ClaudeAnswer: ObservableObject {
             "model": model,
             "stream": true,
             "messages": [
-                ["role": "system", "content": localInstructions],
-                ["role": "user", "content": "Passages :\n\n\(numbered)\n\nQuestion : \(question)\(noThink)"],
+                ["role": "system", "content": system(open: open, numbered: !passages.isEmpty || !open)],
+                ["role": "user", "content": prompt + noThink],
             ],
         ])
     }
 
-    private func stream(_ request: URLRequest) async {
+    private func stream(_ request: URLRequest, withoutWeb: URLRequest? = nil) async {
         let local = self.local, gemini = self.gemini
         do {
             let (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -462,6 +639,14 @@ final class ClaudeAnswer: ObservableObject {
             if status != 200 {
                 var raw = ""
                 for try await line in bytes.lines { raw += line }
+                if let withoutWeb, Self.refusesWeb(status: status, body: raw) {
+                    await MainActor.run {
+                        self.web = false
+                        self.note = String(localized: "Recherche Web indisponible sur ce compte (Console Claude › Capabilities) : réponse sans recherche.")
+                    }
+                    await stream(withoutWeb)
+                    return
+                }
                 let message = gemini ? GeminiClient.Failure.http(status, Self.geminiDetail(raw)).localizedDescription
                     : local ? LocalServer.Failure.http(status, LocalServer.detail(Data(raw.utf8))).localizedDescription
                     : Self.errorMessage(status: status, body: raw)
@@ -491,6 +676,17 @@ final class ClaudeAnswer: ObservableObject {
 
     private func fail(_ message: String) {
         state = .failed(message)
+    }
+
+    /// L'API refuse la demande à cause de l'outil de recherche (coupé dans la Console, ou modèle qui ne l'a pas).
+    static func refusesWeb(status: Int, body: String) -> Bool {
+        let text = body.lowercased()
+        return status == 400 && (text.contains("web search") || text.contains("web_search"))
+    }
+
+    /// La requête d'une recherche, lue dans le JSON de l'outil (nil tant qu'il est incomplet).
+    static func query(in json: String) -> String? {
+        ((try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any])?["query"] as? String
     }
 
     /// Une ligne du flux SSE : seules les lignes « data: » portent un évènement.
@@ -592,9 +788,27 @@ final class ClaudeAnswer: ObservableObject {
             guard let index = event["index"] as? Int, let block = event["content_block"] as? [String: Any] else { return }
             switch block["type"] as? String {
             case "text":
-                segments.append(Segment(text: block["text"] as? String ?? ""))
+                // Après une recherche, la réponse commence un nouveau paragraphe (pas collée à ce qui précède).
+                let gap = afterSearch && !plainText.isEmpty && !plainText.hasSuffix("\n") ? "\n\n" : ""
+                afterSearch = false
+                segments.append(Segment(text: gap + (block["text"] as? String ?? "")))
                 blocks[index] = segments.count - 1
                 state = .streaming
+            case "server_tool_use":
+                guard block["name"] as? String == "web_search" else { break }
+                queryBlocks[index] = ""
+                searching = (block["input"] as? [String: Any])?["query"] as? String ?? ""
+            case "web_search_tool_result":
+                searching = nil
+                afterSearch = true
+                if let code = (block["content"] as? [String: Any])?["error_code"] as? String {
+                    // Limite de recherches atteinte : l'IA conclut avec ce qu'elle a ; le reste est une panne.
+                    if code != "max_uses_exceeded" {
+                        note = String(localized: "La recherche sur le Web n'a pas abouti (\(code)).")
+                    }
+                } else {
+                    webSearches += 1
+                }
             case "fallback":
                 if let to = (block["to"] as? [String: Any])?["model"] as? String {
                     modelName = ClaudeConfig.name(to)
@@ -604,19 +818,40 @@ final class ClaudeAnswer: ObservableObject {
                 break
             }
         case "content_block_delta":
-            guard let index = event["index"] as? Int, let segment = blocks[index],
-                  let delta = event["delta"] as? [String: Any] else { return }
+            guard let index = event["index"] as? Int, let delta = event["delta"] as? [String: Any] else { return }
+            if let partial = queryBlocks[index] {
+                guard delta["type"] as? String == "input_json_delta" else { return }
+                let json = partial + (delta["partial_json"] as? String ?? "")
+                queryBlocks[index] = json
+                if let query = Self.query(in: json) { searching = query }
+                return
+            }
+            guard let segment = blocks[index] else { return }
             switch delta["type"] as? String {
             case "text_delta":
                 segments[segment].text += delta["text"] as? String ?? ""
             case "citations_delta":
-                if let source = (delta["citation"] as? [String: Any])?["search_result_index"] as? Int,
-                   passages.indices.contains(source), !segments[segment].sources.contains(source) {
-                    segments[segment].sources.append(source)
+                let citation = delta["citation"] as? [String: Any]
+                if let source = citation?["search_result_index"] as? Int {
+                    if passages.indices.contains(source), !segments[segment].sources.contains(source) {
+                        segments[segment].sources.append(source)
+                    }
+                } else if citation?["type"] as? String == "web_search_result_location",
+                          let link = citation?["url"] as? String, let url = URL(string: link),
+                          ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                    // Seules les adresses http(s) sont gardées : un clic les ouvre dans le navigateur.
+                    let title = (citation?["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let at: Int
+                    if let known = webSources.firstIndex(where: { $0.url == url }) { at = known }
+                    else { webSources.append(WebSource(url: url, title: title.isEmpty ? url.absoluteString : title)); at = webSources.count - 1 }
+                    if !segments[segment].web.contains(at) { segments[segment].web.append(at) }
                 }
             default:
                 break
             }
+        case "content_block_stop":
+            if let index = event["index"] as? Int, let json = queryBlocks.removeValue(forKey: index),
+               let query = Self.query(in: json) { searching = query }
         case "message_delta":
             let delta = event["delta"] as? [String: Any]
             switch delta?["stop_reason"] as? String {
@@ -626,10 +861,17 @@ final class ClaudeAnswer: ObservableObject {
                 fail(String(localized: "Claude n'a pas répondu à cette question.") + (why.map { " \($0)" } ?? ""))
             case "max_tokens":
                 note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.")
+            case "pause_turn":
+                note = String(localized: "Recherche interrompue avant la fin : la réponse peut être incomplète.")
             default:
                 break
             }
+            // Le compte exact des recherches facturées, quand l'API le donne.
+            if let count = ((event["usage"] as? [String: Any])?["server_tool_use"] as? [String: Any])?["web_search_requests"] as? Int {
+                webSearches = count
+            }
         case "message_stop":
+            searching = nil
             if state == .waiting || state == .streaming { state = .done }
         case "error":
             let message = (event["error"] as? [String: Any])?["message"] as? String
@@ -680,11 +922,21 @@ struct ClaudeAnswerView: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(answer.image != nil ? String(localized: "\(answer.providerTitle) regarde la capture…")
+                             : answer.searching != nil ? searchingText
+                             : answer.open && answer.passages.isEmpty ? String(localized: "\(answer.providerTitle) rédige la réponse…")
+                             : answer.sentPictures.count == 1 ? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages et regarde l'image…")
+                             : answer.sentPictures.count > 1 ? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages et regarde les \(answer.sentPictures.count) images…")
                              : answer.stage ?? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages trouvés…"))
                             .font(.system(size: 12.5)).foregroundStyle(.secondary)
                     }
                 default:
                     content
+                    if answer.searching != nil {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text(searchingText).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 if let note = answer.note {
                     Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
@@ -700,7 +952,13 @@ struct ClaudeAnswerView: View {
                     }
                     .buttonStyle(NacreButtonStyle(prominent: false)).font(.system(size: 12))
                 }
-                if !answer.cited.isEmpty { sources }
+                pictures
+                if answer.sourceCount > 0 { sources }
+                else if answer.open, answer.state == .done {
+                    Label(answer.webSearches > 0 ? String(localized: "Réponse de l'IA après recherche sur le Web, sans page citée")
+                          : String(localized: "Réponse de l'IA, sans document à l'appui"), systemImage: "sparkles")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.orange.opacity(0.9))
+                }
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -710,6 +968,12 @@ struct ClaudeAnswerView: View {
             open(n - 1)
             return .handled
         })
+    }
+
+    private var searchingText: String {
+        let query = answer.searching ?? ""
+        return query.isEmpty ? String(localized: "\(answer.providerTitle) cherche sur le Web…")
+            : String(localized: "\(answer.providerTitle) cherche sur le Web : « \(query) »…")
     }
 
     private var header: some View {
@@ -741,6 +1005,26 @@ struct ClaudeAnswerView: View {
         }
     }
 
+    /// Images des sources citées (ou, à défaut, l'image arrivée en tête de la recherche) ; un clic l'ouvre.
+    @ViewBuilder private var pictures: some View {
+        let shown = AnswerPicture.pictures(passages: answer.passages, cited: answer.cited, done: answer.state == .done)
+        ForEach(shown) { picture in
+            VStack(alignment: .leading, spacing: 5) {
+                Button { NSWorkspace.shared.open(picture.url) } label: {
+                    AsyncThumbnail(url: picture.url, side: 1600)
+                        .frame(maxWidth: .infinity, maxHeight: shown.count > 1 ? 170 : 250, alignment: .leading)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Ouvrir l'image"))
+                Text(picture.cited ? (answer.sentPictures.contains(picture.url)
+                                      ? String(localized: "\(picture.url.lastPathComponent) · vue par l'IA") : picture.url.lastPathComponent)
+                     : String(localized: "\(picture.url.lastPathComponent) · image la plus proche de la demande, non citée par l'IA"))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
     private var sources: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("SOURCES").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
@@ -752,7 +1036,8 @@ struct ClaudeAnswerView: View {
                             .frame(width: 20, height: 20).background(Circle().fill(Nacre.cyan.opacity(0.35)))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(hit.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                            Text([hit.fileName, hit.page > 0 ? "p. \(hit.page)" : nil].compactMap { $0 }.joined(separator: " · "))
+                            Text([hit.fileName, hit.page > 0 ? "p. \(hit.page)" : nil, hit.linked ? String(localized: "document lié") : nil]
+                                .compactMap { $0 }.joined(separator: " · "))
                                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
@@ -763,6 +1048,31 @@ struct ClaudeAnswerView: View {
                 }
                 .buttonStyle(.plain)
                 .nacreHover(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            ForEach(Array(answer.webSources.enumerated()), id: \.offset) { index, page in
+                let number = answer.cited.count + index
+                Button { open(number) } label: {
+                    HStack(spacing: 10) {
+                        Text("\(number + 1)").font(.system(size: 11, weight: .bold, design: .rounded))
+                            .frame(width: 20, height: 20).background(Circle().fill(Color.orange.opacity(0.4)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(page.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                            Label(page.host, systemImage: "globe").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if number < 9 { KeyCap(text: "⌘\(number + 1)") }
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .nacreHover(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .help(page.url.absoluteString)
+            }
+            if answer.webSearches > 0, answer.state == .done {
+                Text(answer.webSearches > 1 ? String(localized: "\(answer.webSearches) recherches sur le Web.")
+                     : String(localized: "1 recherche sur le Web."))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 8)
             }
             let others = answer.passages.count - answer.cited.count
             if others > 0, answer.state == .done {
@@ -787,6 +1097,7 @@ enum ClaudeRender {
         for segment in answer.segments {
             raw += segment.text
             for source in segment.sources { if let n = numbers[source] { raw += "\(open)\(n)\(close)" } }
+            for page in segment.web { raw += "\(open)\(answer.cited.count + page + 1)\(close)" }
         }
         var result: [Block] = []
         for (i, part) in raw.components(separatedBy: "```").enumerated() {

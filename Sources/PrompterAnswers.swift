@@ -43,6 +43,8 @@ struct PrompterEntry: Equatable {
     var near = false
     /// Question du public à marquer « répondu ».
     var audienceID: Int?
+    /// Question entendue dans le son de l'ordinateur, à retirer de la liste une fois traitée.
+    var heardID: Int?
 }
 
 /// Retrouver la bonne réponse préparée à partir de quelques mots, sans réseau.
@@ -87,13 +89,20 @@ enum PrompterMatch {
         return ranked.flatMap { $0.1 >= threshold ? $0.0 : nil }
     }
 
-    /// Ce que montre le panneau. Sans rien de tapé : les questions du public en attente (les plus votées
-    /// d'abord), puis les questions préparées. Avec une demande : les réponses préparées les plus proches ;
-    /// si aucune n'est assez proche, la demande passe en tête pour être posée à la base de connaissances.
-    static func entries(query: String, cards: [PrompterCard], audience: [RemoteControl.Question]) -> [PrompterEntry] {
+    /// Ce que montre le panneau. Sans rien de tapé : les questions entendues (la dernière d'abord), les
+    /// questions du public en attente (les plus votées d'abord), puis les questions préparées. Avec une
+    /// demande : les réponses préparées les plus proches ; si aucune n'est assez proche, la demande passe en
+    /// tête pour être posée à la base de connaissances.
+    static func entries(query: String, cards: [PrompterCard], audience: [RemoteControl.Question],
+                        heard: [HeardQuestion] = []) -> [PrompterEntry] {
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty {
-            var list: [PrompterEntry] = audience.filter { !$0.answered }.map { asked in
+            var list: [PrompterEntry] = heard.reversed().map { asked in
+                let card = best(for: asked.text, in: cards, atLeast: 0.6)
+                return PrompterEntry(question: asked.text, card: card,
+                                     near: card.map { fold($0.question) != fold(asked.text) } ?? false, heardID: asked.id)
+            }
+            list += audience.filter { !$0.answered }.map { asked in
                 guard let card = best(for: asked.text, in: cards, atLeast: 0.6) else {
                     return PrompterEntry(question: asked.text, card: nil, votes: asked.votes, audienceID: asked.id)
                 }
@@ -135,16 +144,32 @@ enum PrompterKnowledge {
         var blocks: [String] = []
     }
 
-    static func evidence(for questions: [String], perQuestion: Int = 3, limit: Int = 18) -> Evidence {
+    /// Les meilleurs passages pour une question, cherchés comme dans le lanceur : par mots, puis mêlés à la
+    /// recherche par le sens et reclassés par le reranker quand ils sont réglés (Réglages › IA). Si l'un des
+    /// deux ne répond pas, le classement précédent reste.
+    static func passages(for question: String, count: Int) async -> [PassageHit] {
+        let store = LibraryStore.shared
+        let bySense = EmbeddingConfig.ready && VectorStore.shared.hasVectors
+        guard bySense || RerankConfig.ready else { return store.search(question, in: library, limit: count) }
+        var hits = store.search(question, in: library, limit: RerankConfig.candidates)
+        if bySense, let vector = try? await VectorStore.shared.queryVector(question) {
+            let libraries = Set(library.map { [$0] } ?? store.enabled.map(\.id))
+            hits = VectorStore.fuse(words: hits, semantic: VectorStore.shared.nearest(vector, in: libraries))
+        }
+        if RerankConfig.ready, let better = try? await Reranker.rerank(question, hits) { hits = better }
+        return Array(hits.prefix(count))
+    }
+
+    static func evidence(for questions: [String], perQuestion: Int = 3, limit: Int = 18) async -> Evidence {
         let store = LibraryStore.shared
         var seen = Set<Int64>()
         var evidence = Evidence()
         for question in questions {
-            for hit in store.search(question, in: library, limit: perQuestion)
+            for hit in await passages(for: question, count: perQuestion)
             where evidence.labels.count < limit && seen.insert(hit.id).inserted {
                 let page = hit.page > 0 ? ", p. \(hit.page)" : ""
                 evidence.labels.append(hit.fileName + page)
-                evidence.blocks.append("[\(evidence.labels.count)] \(hit.title.isEmpty ? hit.fileName : hit.title) — \(hit.fileName)\(page)\n"
+                evidence.blocks.append("[\(evidence.labels.count)] \(hit.title.isEmpty ? hit.fileName : hit.fullTitle) — \(hit.fileName)\(page)\n"
                                        + String(store.body(of: hit).prefix(1000)))
             }
         }
@@ -231,7 +256,7 @@ enum PrompterKnowledge {
     }
 
     static func answer(_ questions: [String], notes: String, source: PrompterSource, perQuestion: Int = 3) async throws -> [PrompterCard] {
-        let evidence = source == .ai ? Evidence() : self.evidence(for: questions, perQuestion: perQuestion)
+        let evidence = source == .ai ? Evidence() : await self.evidence(for: questions, perQuestion: perQuestion)
         let raw = try await OnlineAI.complete(system: answerInstructions(source),
                                               prompt: answerPrompt(questions: questions, notes: notes, evidence: evidence))
         let cards = PrompterModel.cards(from: raw, sources: evidence.labels)
@@ -281,7 +306,8 @@ extension PrompterModel {
     }
 
     var entries: [PrompterEntry] {
-        PrompterMatch.entries(query: answerQuery, cards: cards, audience: RemoteControl.shared.ranked)
+        PrompterMatch.entries(query: answerQuery, cards: cards, audience: RemoteControl.shared.ranked,
+                              heard: PrompterListener.shared.questions)
     }
 
     var currentEntry: PrompterEntry? {
@@ -319,6 +345,9 @@ extension PrompterModel {
             answerLive(entry.question)
         } else if let id = entry.audienceID {
             RemoteControl.shared.toggleAnswered(id)
+            entryIndex = min(entryIndex, max(0, entries.count - 1))
+        } else if let id = entry.heardID {
+            PrompterListener.shared.dismiss(id)
             entryIndex = min(entryIndex, max(0, entries.count - 1))
         }
     }
@@ -399,6 +428,44 @@ extension PrompterModel {
         audience.first { !$0.answered && !tried.contains($0.id) && PrompterMatch.best(for: $0.text, in: cards, atLeast: 0.6) == nil }
     }
 
+    // MARK: Questions entendues
+
+    /// Réglage « Demander la réponse à l'IA dès qu'une question est entendue » (désactivé par défaut :
+    /// chaque réponse est un appel à l'IA).
+    static var answersHeard: Bool { UserDefaults.standard.bool(forKey: "prompterListenAnswer") }
+
+    /// ⌘L : écoute ou non le son de l'ordinateur.
+    func toggleListening() { PrompterListener.shared.toggle() }
+
+    /// Tant que le prompteur est ouvert, chaque question entendue affiche la réponse préparée la plus proche.
+    func watchHeard() {
+        heardWatch = PrompterListener.shared.heard.receive(on: RunLoop.main).sink { [weak self] in self?.heard($0) }
+    }
+
+    func stopWatchingHeard() {
+        heardWatch = nil
+        heardAsked = 0
+    }
+
+    /// Une question vient d'être entendue. Notes à l'arrêt : le panneau s'ouvre sur sa réponse. Pendant le
+    /// défilement, la modification du texte ou une recherche tapée : un simple message, pour ne rien interrompre.
+    func heard(_ question: HeardQuestion) {
+        objectWillChange.send()
+        let prepared = PrompterMatch.best(for: question.text, in: cards, atLeast: 0.6) != nil
+        if answersShown, answerQuery.isEmpty {
+            entryIndex = 0
+        } else if !answersShown, !editing, !playing, !preparing {
+            openAnswers()
+        } else {
+            show(answersShown ? String(localized: "Question entendue : « \(question.text) »")
+                 : String(localized: "Question entendue : « \(question.text) » · ⇥ pour la réponse"), error: false)
+        }
+        if !prepared, Self.answersHeard, OnlineAI.available, heardAsked < Self.audienceBudget {
+            heardAsked += 1
+            answerLive(question.text)
+        }
+    }
+
     func prepareAudienceAnswers() {
         guard Self.answersAudience, !answering, !preparing, OnlineAI.available, audienceTried.count < Self.audienceBudget,
               let next = Self.nextAudienceQuestion(RemoteControl.shared.ranked, cards: cards, tried: audienceTried) else { return }
@@ -411,6 +478,7 @@ extension PrompterModel {
 /// s'affiche ; ↑ ↓ passent aux autres, ↩ demande une réponse nouvelle à vos bibliothèques et à l'IA.
 struct PrompterAnswersView: View {
     @ObservedObject var model: PrompterModel
+    @ObservedObject private var listener = PrompterListener.shared
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -430,6 +498,11 @@ struct PrompterAnswersView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.09)))
+            if listener.isOn {
+                Label(listener.lastWords.isEmpty ? String(localized: "À l'écoute du son de l'ordinateur…") : "… " + listener.lastWords,
+                      systemImage: "waveform")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
             if entries.indices.contains(index) {
                 ScrollView { entryView(entries[index]).frame(maxWidth: .infinity, alignment: .leading) }
             } else {
@@ -452,6 +525,11 @@ struct PrompterAnswersView: View {
                     Label("\(votes)", systemImage: "hand.thumbsup.fill")
                         .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
                         .help("Question du public")
+                }
+                if entry.heardID != nil {
+                    Label("Entendue", systemImage: "ear")
+                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
+                        .help("Question entendue dans le son de l'ordinateur")
                 }
             }
             if let card = entry.card {
@@ -478,6 +556,7 @@ struct PrompterAnswersView: View {
                     hint(String(localized: "⌘↩ : chercher la réponse à cette question précise"))
                 }
                 if entry.audienceID != nil { hint(String(localized: "↩ : marquer comme répondue")) }
+                if entry.heardID != nil { hint(String(localized: "↩ : retirer de la liste")) }
             } else if model.answeringQuestion == entry.question {
                 searching
             } else {

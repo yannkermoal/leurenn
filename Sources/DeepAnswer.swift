@@ -177,7 +177,7 @@ enum DeepAnswer {
     static func numbered(_ passages: [PassageHit], texts: [String], dates: [String: Date]) -> String {
         passages.enumerated().map { i, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
-            return "[\(i + 1)] \(hit.title) (\(hit.fileName)\(page)\(dateText(dates[hit.path])))\n\(texts[i])"
+            return "[\(i + 1)] \(hit.fullTitle) (\(hit.fileName)\(page)\(dateText(dates[hit.path])))\n\(texts[i])"
         }.joined(separator: "\n\n")
     }
 

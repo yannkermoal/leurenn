@@ -26,8 +26,10 @@ struct DocLibrary: Codable, Identifiable, Equatable {
         ("html", "HTML", ["html", "htm"]),
         ("code", "Code", ["swift", "js", "mjs", "ts", "tsx", "jsx", "py", "rb", "java", "kt", "go", "rs", "c", "h",
                           "cpp", "hpp", "m", "cs", "php", "css", "scss", "sql", "sh", "zsh", "yml", "yaml", "toml", "json"]),
+        ("img", String(localized: "Images"), ["png", "jpg", "jpeg", "heic", "webp", "gif", "tiff", "tif", "bmp"]),
     ]
-    static let defaultTypes = ["pdf", "md", "txt", "html"]
+    static let defaultTypes = ["pdf", "md", "txt", "html", "img"]
+    static let imageExtensions = Set(kinds.first { $0.id == "img" }?.extensions ?? [])
 
     var extensions: Set<String> {
         Set(Self.kinds.filter { types.contains($0.id) }.flatMap(\.extensions))
@@ -51,9 +53,22 @@ struct PassageHit: Identifiable, Equatable {
     let title: String
     /// Extrait avec les mots trouvés entre \u{2} et \u{3}.
     let snippet: String
+    /// D'où vient le passage : dossiers, document et titres au-dessus (« CRM › Contrats clients › Tarifs »).
+    var context = ""
+    /// Ajouté parce qu'il est lié par le sens à un passage trouvé, pas par la recherche elle-même.
+    var linked = false
 
+    /// Le titre précédé de son contexte : ce que lisent l'IA et le reranker.
+    var fullTitle: String { context.isEmpty ? title : context + " › " + title }
+    /// Document et page, en court (« Contrats clients, p. 3 »).
+    var shortPlace: String {
+        ImageText.prettyName(((path as NSString).lastPathComponent as NSString).deletingPathExtension) + (page > 0 ? ", p. \(page)" : "")
+    }
     var fileName: String { (path as NSString).lastPathComponent }
     var isPDF: Bool { path.lowercased().hasSuffix(".pdf") }
+    var isImage: Bool { DocLibrary.imageExtensions.contains((path as NSString).pathExtension.lowercased()) }
+    /// Markdown ou HTML : le passage peut afficher une image.
+    var isNote: Bool { ["md", "markdown", "mdx", "html", "htm"].contains((path as NSString).pathExtension.lowercased()) }
 }
 
 extension Notification.Name {
@@ -76,6 +91,8 @@ final class LibraryStore: ObservableObject {
     private var pending: [UUID] = []
     private let lock = NSLock()
     private var cancelledIDs: Set<UUID> = []
+    /// Image affichée par un passage de note (clé : passage et fichier) ; vidé après chaque indexation.
+    private var noteImages: [String: URL?] = [:]
 
     private func cancel(_ id: UUID, _ on: Bool) {
         lock.lock(); defer { lock.unlock() }
@@ -99,7 +116,8 @@ final class LibraryStore: ObservableObject {
            let saved = try? JSONDecoder().decode([DocLibrary].self, from: data) {
             libraries = saved
         }
-        openDatabase()
+        // Index d'une ancienne version, sans le contexte des passages : tout est relu une fois.
+        if openDatabase() { DispatchQueue.main.async { self.refreshAll() } }
     }
 
     func isIndexing(_ id: UUID) -> Bool { progress[id] != nil }
@@ -135,6 +153,13 @@ final class LibraryStore: ObservableObject {
         guard let i = libraries.firstIndex(where: { $0.id == id }) else { return }
         change(&libraries[i])
         save()
+    }
+
+    /// Change les types de fichiers d'une bibliothèque déjà ajoutée, puis la réindexe (il en faut au moins un).
+    func setTypes(_ id: UUID, _ types: [String]) {
+        guard !types.isEmpty else { return }
+        update(id) { $0.types = DocLibrary.kinds.map(\.id).filter(types.contains) }
+        index(id)
     }
 
     func setKeyword(_ id: UUID, _ keyword: String) {
@@ -181,12 +206,12 @@ final class LibraryStore: ObservableObject {
             let mtime = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?
                 .timeIntervalSince1970 ?? 0
             if known[file.path] != mtime {
-                let passages = Self.passages(of: file)
+                let passages = Self.passages(of: file, root: URL(fileURLWithPath: library.path, isDirectory: true))
                 exec("BEGIN")
                 exec("DELETE FROM passages WHERE path = ? AND library = ?", [file.path, key])
                 for p in passages {
-                    exec("INSERT INTO passages(title, body, library, path, page) VALUES (?, ?, ?, ?, ?)",
-                         [p.title, p.body, key, file.path, String(p.page)])
+                    exec("INSERT INTO passages(title, body, library, path, page, context) VALUES (?, ?, ?, ?, ?, ?)",
+                         [p.title, p.body, key, file.path, String(p.page), p.context])
                 }
                 exec("INSERT OR REPLACE INTO files(path, library, mtime, passages) VALUES (?, ?, ?, ?)",
                      [file.path, key, String(mtime), String(passages.count)])
@@ -201,6 +226,7 @@ final class LibraryStore: ObservableObject {
         DispatchQueue.main.async {
             self.pending.removeAll { $0 == library.id }
             self.progress[library.id] = nil
+            self.lock.lock(); self.noteImages = [:]; self.lock.unlock()
             guard !self.isCancelled(library.id) else { return }
             self.update(library.id) {
                 $0.fileCount = files.count
@@ -235,11 +261,27 @@ final class LibraryStore: ObservableObject {
 
     // MARK: Découpage
 
-    struct Passage { let title: String; let body: String; let page: Int }
+    struct Passage {
+        let title: String, body: String, page: Int
+        /// Dossiers, document et titres au-dessus du passage.
+        var context = ""
+    }
 
-    static func passages(of url: URL) -> [Passage] {
+    /// Contexte d'un passage : dossiers sous la racine de la bibliothèque, nom lisible du document, titres au-dessus.
+    /// Un passage sans titre à lui porte le nom du fichier (`title`) : le document n'est alors pas répété.
+    static func context(of url: URL, root: URL?, title: String, headings: [String] = []) -> String {
+        let folder = url.deletingLastPathComponent().standardizedFileURL.pathComponents
+        let base = root?.standardizedFileURL.pathComponents ?? folder
+        let folders = folder.count > base.count && Array(folder.prefix(base.count)) == base ? Array(folder.dropFirst(base.count)) : []
+        let name = url.deletingPathExtension().lastPathComponent
+        return (folders + [title == name ? "" : ImageText.prettyName(name)] + headings).filter { !$0.isEmpty }.joined(separator: " › ")
+    }
+
+    /// `root` : dossier de la bibliothèque, pour noter le dossier d'un document ou d'une image.
+    static func passages(of url: URL, root: URL? = nil) -> [Passage] {
         let ext = url.pathExtension.lowercased()
         let name = url.deletingPathExtension().lastPathComponent
+        if DocLibrary.imageExtensions.contains(ext) { return imagePassages(of: url, root: root) }
         if ext == "pdf" {
             guard let doc = PDFDocument(url: url) else { return [] }
             var result: [Passage] = []
@@ -247,7 +289,8 @@ final class LibraryStore: ObservableObject {
                 guard let raw = doc.page(at: i)?.string else { continue }
                 let lines = raw.components(separatedBy: .newlines).map(clean)
                 let title = lines.first(where: isTitle) ?? name
-                for body in chunks(lines) { result.append(Passage(title: title, body: body, page: i + 1)) }
+                let context = context(of: url, root: root, title: title)
+                for body in chunks(lines) { result.append(Passage(title: title, body: body, page: i + 1, context: context)) }
             }
             return result
         }
@@ -255,16 +298,26 @@ final class LibraryStore: ObservableObject {
         else { return [] }
         if ext == "html" || ext == "htm" { text = stripHTML(text) }
         if ["md", "markdown", "mdx"].contains(ext) {
-            // Une section par titre Markdown.
+            // Une section par titre Markdown ; elle garde les titres au-dessus d'elle.
             var result: [Passage] = []
             var title = name
             var section: [String] = []
-            func flush() { for body in chunks(section) { result.append(Passage(title: title, body: body, page: 0)) } }
+            var above: [(level: Int, title: String)] = []
+            var code = false
+            func flush() {
+                let context = context(of: url, root: root, title: title, headings: above.dropLast().map(\.title))
+                for body in chunks(section) { result.append(Passage(title: title, body: body, page: 0, context: context)) }
+            }
             for line in text.components(separatedBy: .newlines) {
-                if line.hasPrefix("#") {
+                if line.hasPrefix("```") || line.hasPrefix("~~~") { code.toggle() }
+                // Un « # » dans un bloc de code est un commentaire, pas un titre.
+                if !code, line.range(of: "^#{1,6}\\s+\\S", options: .regularExpression) != nil {
                     flush()
                     section = [line]
                     title = line.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+                    let level = line.prefix { $0 == "#" }.count
+                    above.removeAll { $0.level >= level }
+                    above.append((level, title))
                 } else {
                     section.append(line)
                 }
@@ -272,7 +325,20 @@ final class LibraryStore: ObservableObject {
             flush()
             return result
         }
-        return chunks(text.components(separatedBy: .newlines)).map { Passage(title: name, body: $0, page: 0) }
+        return chunks(text.components(separatedBy: .newlines)).map { Passage(title: name, body: $0, page: 0, context: context(of: url, root: root, title: name)) }
+    }
+
+    /// Une image : son nom en titre (les mots du nom comptent le plus), puis « Image · dossier » et le texte
+    /// lu dedans. Sans texte, elle reste trouvable par son nom et son dossier.
+    static func imagePassages(of url: URL, root: URL?) -> [Passage] {
+        guard let size = ImageText.pixelSize(url), ImageText.worthIndexing(size) else { return [] }
+        let title = ImageText.prettyName(url.deletingPathExtension().lastPathComponent)
+        let header = "Image · " + ImageText.folderTrail(url, root: root)
+        let read = ImageText.load(url, side: 2600).map(ImageText.recognize) ?? ""
+        let lines = read.components(separatedBy: .newlines).map(clean).filter { !$0.isEmpty }
+        let parts = lines.isEmpty ? [] : Array(chunks(lines).prefix(6))
+        guard !parts.isEmpty else { return [Passage(title: title, body: header, page: 0)] }
+        return parts.map { Passage(title: title, body: header + "\n" + $0, page: 0) }
     }
 
     /// Passages d'environ 900 caractères, coupés entre deux paragraphes, avec un léger chevauchement.
@@ -338,7 +404,7 @@ final class LibraryStore: ObservableObject {
     ]
 
     static func terms(of query: String) -> [String] {
-        let folded = query.lowercased()
+        let folded = RequestPhrase.strip(query).lowercased()
         let words = folded.components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_")).inverted)
         var seen = Set<String>()
         return words.filter { w in
@@ -346,7 +412,7 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    /// Les meilleurs passages pour la requête (bm25, le titre compte quatre fois plus), un seul par page :
+    /// Les meilleurs passages pour la requête (bm25 : le titre compte quatre fois plus que le texte, le contexte une fois et demie), un seul par page :
     /// d'abord ceux qui contiennent tous les mots, puis ceux qui en contiennent une partie.
     func search(_ input: String, in library: UUID? = nil, limit: Int = 24) -> [PassageHit] {
         let filter = DateFilter.parse(input)
@@ -367,9 +433,9 @@ final class LibraryStore: ObservableObject {
         if quoted.count > 1 { matches.append(quoted.joined(separator: " OR ")) }
         let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
         let sql = """
-        SELECT rowid, library, path, page, title, snippet(passages, 1, char(2), char(3), '…', 24)
+        SELECT rowid, library, path, page, title, snippet(passages, 1, char(2), char(3), '…', 24), context
         FROM passages WHERE passages MATCH ? AND library IN (\(placeholders))\(dated)
-        ORDER BY bm25(passages, 4.0, 1.0) LIMIT \(limit * 3)
+        ORDER BY bm25(passages, 4.0, 1.0, 0, 0, 0, 1.5) LIMIT \(limit * 3)
         """
         var hits: [PassageHit] = []
         var seenPages = Set<String>()
@@ -383,11 +449,32 @@ final class LibraryStore: ObservableObject {
                           seenPages.insert("\(path)#\(page)").inserted || page == 0,
                           let library = UUID(uuidString: Self.text(row, 1)) else { return }
                     hits.append(PassageHit(id: id, libraryID: library, path: path, page: page,
-                                           title: Self.text(row, 4), snippet: Self.text(row, 5)))
+                                           title: Self.text(row, 4), snippet: Self.text(row, 5), context: Self.text(row, 6)))
                 }
             }
         }
         return hits
+    }
+
+    /// Part des mots cherchés présents dans le texte (début de mot, sans accents ni majuscules).
+    static func coverage(of terms: [String], in text: String) -> Double {
+        guard !terms.isEmpty else { return 0 }
+        func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let words = Set(fold(text).components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_")).inverted))
+        let found = terms.filter { term in
+            let t = fold(term)
+            return words.contains { $0.hasPrefix(t) }
+        }
+        return Double(found.count) / Double(terms.count)
+    }
+
+    /// Les passages qui ont vraiment un rapport avec la question : au moins 60 % de ses mots (les deux pour
+    /// une question de deux mots). La recherche, elle, ramène tout passage qui contient un seul mot : pour une
+    /// question posée à l'IA depuis la barre, un passage hors sujet ne doit pas partir avec elle.
+    func relevant(_ hits: [PassageHit], for question: String) -> [PassageHit] {
+        let terms = Self.terms(of: DateFilter.parse(question).text)
+        guard !terms.isEmpty else { return [] }
+        return hits.filter { Self.coverage(of: terms, in: $0.fullTitle + "\n" + body(of: $0)) >= 0.6 }
     }
 
     /// Texte complet d'un passage (pour le copier).
@@ -395,6 +482,41 @@ final class LibraryStore: ObservableObject {
         var body = ""
         readQueue.sync { query(readDB, "SELECT body FROM passages WHERE rowid = ?", [String(hit.id)]) { body = Self.text($0, 0) } }
         return body
+    }
+
+    /// L'image à montrer avec ce passage : le fichier lui-même, ou l'image qu'affiche la note (dans ce passage,
+    /// sinon dans le reste de sa section).
+    func image(for hit: PassageHit) -> URL? {
+        if hit.isImage { return URL(fileURLWithPath: hit.path) }
+        guard hit.isNote else { return nil }
+        let key = "\(hit.id)|\(hit.path)"
+        lock.lock()
+        if let known = noteImages[key] { lock.unlock(); return known }
+        lock.unlock()
+        var targets = NoteImages.references(in: body(of: hit))
+        if targets.isEmpty {
+            var section = ""
+            readQueue.sync {
+                query(readDB, "SELECT body FROM passages WHERE path = ? AND library = ? AND title = ?",
+                      [hit.path, hit.libraryID.uuidString, hit.title]) { section += Self.text($0, 0) + "\n" }
+            }
+            targets = NoteImages.references(in: section)
+        }
+        let root = library(hit.libraryID).map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+        var found: URL?
+        for target in targets where found == nil {
+            found = NoteImages.resolve(target, note: URL(fileURLWithPath: hit.path), root: root) { name in
+                var path: String?
+                let like = "%/" + name.replacingOccurrences(of: "%", with: "").replacingOccurrences(of: "_", with: "\\_")
+                self.readQueue.sync {
+                    self.query(self.readDB, "SELECT path FROM files WHERE library = ? AND path LIKE ? ESCAPE '\\' LIMIT 1",
+                               [hit.libraryID.uuidString, like]) { path = Self.text($0, 0) }
+                }
+                return path
+            }
+        }
+        lock.lock(); noteImages[key] = found; lock.unlock()
+        return found
     }
 
     /// Date de modification de chaque fichier indexé (clé : chemin).
@@ -453,20 +575,30 @@ final class LibraryStore: ObservableObject {
 
     // MARK: SQLite
 
-    private func openDatabase() {
+    /// Vrai si l'index venait d'une version sans contexte : il est vidé, à refaire.
+    private func openDatabase() -> Bool {
+        var outdated = false
         let url = Self.folder.appendingPathComponent("index.sqlite")
         guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK
-        else { db = nil; return }
+        else { db = nil; return false }
         queue.sync {
             exec("PRAGMA journal_mode = WAL")
             exec("CREATE TABLE IF NOT EXISTS files(path TEXT, library TEXT, mtime REAL, passages INTEGER, PRIMARY KEY(path, library))")
+            var columns: [String] = []
+            query(db, "SELECT name FROM pragma_table_info('passages')", []) { columns.append(Self.text($0, 0)) }
+            if !columns.isEmpty, !columns.contains("context") {
+                outdated = true
+                exec("DROP TABLE passages")
+                exec("DELETE FROM files")
+            }
             exec("""
             CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
-              title, body, library UNINDEXED, path UNINDEXED, page UNINDEXED,
+              title, body, library UNINDEXED, path UNINDEXED, page UNINDEXED, context,
               tokenize = 'unicode61 remove_diacritics 2')
             """)
         }
         if sqlite3_open_v2(url.path, &readDB, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) != SQLITE_OK { readDB = nil }
+        return outdated
     }
 
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -495,13 +627,16 @@ final class LibraryStore: ObservableObject {
 /// Ouvre un passage : un PDF dans une fenêtre de lecture, à la bonne page, les mots cherchés surlignés ;
 /// les autres fichiers dans leur app habituelle.
 extension LibraryStore {
-    /// Tous les passages indexés (titre et texte), pour les vecteurs de la recherche par le sens.
-    func allPassages() -> [(id: Int64, library: UUID, text: String)] {
-        var out: [(id: Int64, library: UUID, text: String)] = []
+    /// Tous les passages indexés (contexte, titre et texte), pour les vecteurs de la recherche par le sens.
+    /// `bare` : sans le contexte, comme les textes vectorisés avant qu'il existe.
+    func allPassages() -> [(id: Int64, library: UUID, path: String, text: String, bare: String)] {
+        var out: [(id: Int64, library: UUID, path: String, text: String, bare: String)] = []
         readQueue.sync {
-            query(readDB, "SELECT rowid, library, title, body FROM passages", []) { row in
+            query(readDB, "SELECT rowid, library, path, context, title, body FROM passages", []) { row in
                 guard let library = UUID(uuidString: Self.text(row, 1)) else { return }
-                out.append((sqlite3_column_int64(row, 0), library, Self.text(row, 2) + "\n" + Self.text(row, 3)))
+                let head = [Self.text(row, 3), Self.text(row, 4)].filter { !$0.isEmpty }.joined(separator: " › ")
+                out.append((sqlite3_column_int64(row, 0), library, Self.text(row, 2), head + "\n" + Self.text(row, 5),
+                            Self.text(row, 4) + "\n" + Self.text(row, 5)))
             }
         }
         return out
@@ -513,12 +648,12 @@ extension LibraryStore {
         var found: [Int64: PassageHit] = [:]
         let marks = Array(repeating: "?", count: ids.count).joined(separator: ",")
         readQueue.sync {
-            query(readDB, "SELECT rowid, library, path, page, title, substr(body, 1, 220) FROM passages WHERE rowid IN (\(marks))",
+            query(readDB, "SELECT rowid, library, path, page, title, substr(body, 1, 220), context FROM passages WHERE rowid IN (\(marks))",
                   ids.map(String.init)) { row in
                 guard let library = UUID(uuidString: Self.text(row, 1)) else { return }
                 let id = sqlite3_column_int64(row, 0)
                 found[id] = PassageHit(id: id, libraryID: library, path: Self.text(row, 2), page: Int(sqlite3_column_int64(row, 3)),
-                                       title: Self.text(row, 4), snippet: Self.text(row, 5) + "…")
+                                       title: Self.text(row, 4), snippet: Self.text(row, 5) + "…", context: Self.text(row, 6))
             }
         }
         return ids.compactMap { found[$0] }
@@ -602,7 +737,7 @@ struct LibraryBrowser: View {
                         if ClaudeConfig.enabled { askRow }
                         ForEach(Array(model.hits.enumerated()), id: \.element.id) { index, hit in
                             PassageRow(hit: hit, selected: index == model.selection,
-                                       library: store.library(hit.libraryID)?.name ?? "")
+                                       library: store.library(hit.libraryID)?.name ?? "", image: store.image(for: hit))
                                 .id(hit.id)
                                 .contentShape(Rectangle())
                                 .onTapGesture { model.selection = index; model.perform(.primary) }
@@ -610,12 +745,42 @@ struct LibraryBrowser: View {
                         }
                     }
                     .padding(10)
+                    // Place gardée en bas pour les documents liés : la liste ne bouge pas quand ils apparaissent.
+                    .padding(.bottom, VectorStore.shared.hasVectors ? 48 : 0)
                 }
                 .onChange(of: model.selection) { value in
                     if model.hits.indices.contains(value) { proxy.scrollTo(model.hits[value].id) }
                 }
             }
+            .overlay(alignment: .bottom) {
+                if !model.linked.isEmpty { linkedBand.transition(.opacity) }
+            }
+            .animation(.easeOut(duration: 0.12), value: model.linked)
         }
+    }
+
+    /// Documents liés au passage choisi : un clic ouvre l'autre document à la bonne page.
+    private var linkedBand: some View {
+        HStack(spacing: 8) {
+            Label("Documents liés", systemImage: "arrow.triangle.branch")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).fixedSize()
+            ForEach(model.linked) { hit in
+                Button { model.openLinked(hit) } label: {
+                    Text(hit.shortPlace).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .nacreHover(Capsule())
+                .help(hit.fullTitle)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 14).padding(.trailing, 6).frame(height: 38)
+        .background(Capsule().fill(Color(white: 0.13)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
+        .padding(.horizontal, 12).padding(.bottom, 10)
     }
 
     /// Proposition discrète, au-dessus des passages : faire rédiger la réponse par Claude.
@@ -704,20 +869,28 @@ private struct PassageRow: View {
     let hit: PassageHit
     let selected: Bool
     let library: String
+    /// Image du passage (le fichier lui-même, ou celle qu'affiche la note).
+    var image: URL?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: hit.isPDF ? "doc.richtext.fill" : "doc.text.fill")
+            Image(systemName: hit.isImage ? "photo.fill" : hit.isPDF ? "doc.richtext.fill" : "doc.text.fill")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill((hit.isPDF ? Color.red : Color.blue).opacity(0.45)))
+                .background(Circle().fill((hit.isImage ? Color.purple : hit.isPDF ? Color.red : Color.blue).opacity(0.45)))
             VStack(alignment: .leading, spacing: 3) {
                 Text(hit.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                 Text(snippet).font(.system(size: 12)).foregroundStyle(Color.white.opacity(0.72)).lineLimit(2)
-                Text([hit.fileName, hit.page > 0 ? "p. \(hit.page)" : nil, library].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text([hit.context.isEmpty ? hit.fileName : hit.context, hit.page > 0 ? "p. \(hit.page)" : nil, library].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(hit.fileName)
             }
             Spacer(minLength: 0)
+            if let image {
+                AsyncThumbnail(url: image, side: 320)
+                    .frame(width: 112, height: 70)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+            }
         }
         .padding(.horizontal, 10).padding(.vertical, 9)
         .nacreSelection(selected, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

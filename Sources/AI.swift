@@ -473,6 +473,11 @@ final class VectorStore: ObservableObject {
     private let queue = DispatchQueue(label: "io.github.touchpresent.vectors", qos: .utility)
     /// En mémoire, pour le modèle courant : passage → (bibliothèque, vecteur normalisé).
     private var index: [Int64: (library: UUID, vector: [Float])] = [:]
+    /// Fichier de chaque passage (numéro) et écart type des proximités, pour les liens entre documents.
+    private var fileOf: [Int64: Int] = [:]
+    private var spread: Float = 0
+    /// Liens déjà calculés (passage et bibliothèques cherchées) ; vidé quand les vecteurs changent.
+    private var linkCache: [String: [Int64]] = [:]
     private let lock = NSLock()
     private var task: Task<Void, Never>?
     private var queryCache: [String: [Float]] = [:]
@@ -511,7 +516,7 @@ final class VectorStore: ObservableObject {
 
     func sync() {
         guard EmbeddingConfig.ready else {
-            lock.lock(); index = [:]; lock.unlock()
+            lock.lock(); index = [:]; fileOf = [:]; spread = 0; linkCache = [:]; lock.unlock()
             vectorCount = 0
             return
         }
@@ -538,6 +543,15 @@ final class VectorStore: ObservableObject {
             }
         }
         let missing = passages.filter { stored[hashes[$0.id]!] == nil }
+        // En attendant un nouveau vecteur, celui du même texte sans contexte sert encore : la recherche par le sens
+        // n'est jamais coupée, même si le service met du temps ou refuse.
+        var bare: [Int64: String] = [:]
+        for p in missing {
+            let h = Self.hash(model: model, text: p.bare)
+            if stored[h] != nil { bare[p.id] = h }
+        }
+        func vector(_ id: Int64) -> [Float]? { stored[hashes[id]!] ?? bare[id].flatMap { stored[$0] } }
+        if !missing.isEmpty { await publish(passages.map { ($0.id, $0.library, $0.path) }, vector) }
         await MainActor.run {
             self.passageCount = passages.count
             if !missing.isEmpty { self.progress = (passages.count - missing.count, passages.count) }
@@ -560,12 +574,16 @@ final class VectorStore: ObservableObject {
                 let done = passages.count - missing.count + start + batch.count
                 await MainActor.run { self.progress = (done, passages.count) }
             } catch {
-                await MainActor.run { self.lastError = error.localizedDescription }
+                await MainActor.run {
+                    self.lastError = error.localizedDescription
+                    // Quota ou panne : ce qui manque est redemandé plus tard, sans attendre la prochaine ouverture.
+                    self.scheduleSync(after: Self.retryDelay)
+                }
                 break
             }
         }
         // Les empreintes qui ne correspondent plus à aucun passage sont effacées.
-        let live = Set(hashes.values)
+        let live = Set(hashes.values).union(bare.filter { stored[hashes[$0.key]!] == nil }.values)
         queue.sync {
             var gone: [String] = []
             query("SELECT hash FROM vectors WHERE model = ?", [model]) { row in
@@ -578,9 +596,29 @@ final class VectorStore: ObservableObject {
                 exec("COMMIT")
             }
         }
+        await publish(passages.map { ($0.id, $0.library, $0.path) }, vector)
+    }
+
+    /// Délai avant de redemander les vecteurs refusés (quota par minute ou par jour, serveur éteint).
+    static let retryDelay: TimeInterval = 1800
+
+    /// Met en mémoire les vecteurs disponibles, pour la recherche et les liens entre documents.
+    private func publish(_ passages: [(id: Int64, library: UUID, path: String)], _ vector: (Int64) -> [Float]?) async {
         var built: [Int64: (UUID, [Float])] = [:]
-        for p in passages { if let v = stored[hashes[p.id]!] { built[p.id] = (p.library, Self.normalized(v)) } }
-        lock.lock(); index = built.mapValues { (library: $0.0, vector: $0.1) }; lock.unlock()
+        for p in passages { if let v = vector(p.id) { built[p.id] = (p.library, Self.normalized(v)) } }
+        var numbers: [String: Int] = [:]
+        var files: [Int64: Int] = [:]
+        for p in passages where built[p.id] != nil {
+            files[p.id] = numbers[p.path] ?? { numbers[p.path] = numbers.count; return numbers.count - 1 }()
+        }
+        let spread = PassageLinks.spread(built.map { PassageLinks.Node(id: $0.key, file: files[$0.key] ?? 0, vector: $0.value.1) }
+            .sorted { $0.id < $1.id })
+        lock.lock()
+        index = built.mapValues { (library: $0.0, vector: $0.1) }
+        fileOf = files
+        self.spread = spread
+        linkCache = [:]
+        lock.unlock()
         await MainActor.run { self.vectorCount = built.count }
     }
 
@@ -597,6 +635,26 @@ final class VectorStore: ObservableObject {
             scored.append((id, s))
         }
         return scored.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
+    }
+
+    /// Passages d'autres documents liés à celui-ci par le sens (trois au plus), dans ces bibliothèques.
+    func linked(to id: Int64, in libraries: Set<UUID>) -> [Int64] {
+        let key = "\(id)|" + libraries.map(\.uuidString).sorted().joined(separator: ",")
+        lock.lock()
+        if let known = linkCache[key] { lock.unlock(); return known }
+        let (snapshot, files, spread) = (index, fileOf, self.spread)
+        lock.unlock()
+        guard spread > 0, snapshot[id] != nil else { return [] }
+        let nodes = snapshot.compactMap { entry -> PassageLinks.Node? in
+            guard libraries.contains(entry.value.library), let file = files[entry.key] else { return nil }
+            return PassageLinks.Node(id: entry.key, file: file, vector: entry.value.vector)
+        }
+        let found = PassageLinks.links(of: id, in: nodes, spread: spread)
+        // Les vecteurs ont pu changer pendant le calcul : on ne garde que ce qui vaut encore.
+        lock.lock()
+        if self.spread == spread { linkCache[key] = found }
+        lock.unlock()
+        return found
     }
 
     /// Vecteur de la question, gardé en mémoire pour les frappes répétées.

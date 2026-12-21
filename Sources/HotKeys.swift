@@ -10,6 +10,8 @@ final class HotKeyCenter {
     private var refs: [UInt32: EventHotKeyRef] = [:]
     private var nextID: UInt32 = 1
     private var installed = false
+    /// Dernier raccourci global déclenché : un ⌥ relâché juste après n'est pas un appui sur ⌥ seule.
+    private(set) var lastFired = Date.distantPast
 
     /// Modificateurs utilisés par les raccourcis de l'app : ⌃⌥
     static let modifiers = UInt32(controlKey | optionKey)
@@ -43,6 +45,7 @@ final class HotKeyCenter {
     }
 
     fileprivate func fire(_ id: UInt32, pressed: Bool) {
+        if pressed { lastFired = Date() }
         (pressed ? pressHandlers[id] : releaseHandlers[id])?()
     }
 

@@ -61,6 +61,9 @@ final class PrompterModel: ObservableObject {
     var audienceWatch: AnyCancellable?
     /// Questions du public dont la réponse a déjà été demandée d'avance.
     var audienceTried: Set<Int> = []
+    var heardWatch: AnyCancellable?
+    /// Réponses demandées d'office pour des questions entendues, depuis l'ouverture du prompteur.
+    var heardAsked = 0
 
     private var ticker: Timer?
     private var lastTick: Date?
@@ -300,6 +303,8 @@ final class PrompterController: NSObject, NSWindowDelegate {
         panel.makeKey()
         installMonitors()
         model.watchAudience()
+        model.watchHeard()
+        if PrompterListener.startsWithPrompter { PrompterListener.shared.start() }
     }
 
     /// Ouvre le prompteur sur le panneau des réponses (commande du lanceur).
@@ -312,6 +317,9 @@ final class PrompterController: NSObject, NSWindowDelegate {
         model.pause()
         model.closeAnswers()
         model.stopWatchingAudience()
+        model.stopWatchingHeard()
+        PrompterListener.shared.stop()
+        PrompterListener.shared.clear()
         removeMonitors()
         panel?.orderOut(nil)
     }
@@ -367,10 +375,11 @@ final class PrompterController: NSObject, NSWindowDelegate {
         scrollMonitor = nil
     }
 
-    /// Espace, ↑ ↓, ⌘E, ⌘↑ (début), ⇥ (réponses), Échap.
+    /// Espace, ↑ ↓, ⌘E, ⌘L (écoute), ⌘↑ (début), ⇥ (réponses), Échap.
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if flags == .command, event.keyCode == 14 { model.toggleEditing(); return true }
+        if flags == .command, event.keyCode == 37 { model.toggleListening(); return true }
         if model.editing {
             if event.keyCode == 53 { model.toggleEditing(); return true }
             return false
@@ -400,6 +409,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
 
 struct PrompterView: View {
     @ObservedObject var model: PrompterModel
+    @ObservedObject private var listener = PrompterListener.shared
     let close: () -> Void
     @StateObject private var hover = PrompterHover()
 
@@ -511,6 +521,12 @@ struct PrompterView: View {
                     model.prepareQuestions()
                 }
                 if !model.editing {
+                    control(listener.state == .off ? "ear" : "ear.fill", active: listener.isOn,
+                            help: listener.state == .off
+                                ? "Écouter le son de l'ordinateur : chaque question entendue affiche sa réponse (⌘L)"
+                                : "Arrêter l'écoute du son de l'ordinateur (⌘L)") {
+                        model.toggleListening()
+                    }
                     control(model.answersShown ? "text.alignleft" : "questionmark.bubble",
                             help: model.answersShown ? "Revenir aux notes (⇥ ou Échap)" : "Réponses anticipées : retrouver ou demander une réponse (⇥)") {
                         model.toggleAnswers()
@@ -528,11 +544,12 @@ struct PrompterView: View {
         .background(LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom))
     }
 
-    private func control(_ symbol: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, active: Bool = false, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(active ? Nacre.glow : Color.primary)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.white.opacity(0.08)))
+                .background(Circle().fill(active ? Nacre.glow.opacity(0.22) : Color.white.opacity(0.08)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
