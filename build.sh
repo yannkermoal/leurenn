@@ -13,6 +13,9 @@
 # la release est signée avec ce certificat, envoyée à Apple pour notarisation, puis « agrafée » :
 # macOS l'ouvre alors sans avertissement. Sinon, signature « ad hoc » comme avant.
 # Profil à créer une fois : xcrun notarytool store-credentials "TouchPresent" (identifiants Apple demandés).
+# Ou, sans trousseau, une clé API App Store Connect : NOTARY_KEY_ID et NOTARY_ISSUER (et NOTARY_KEY, le
+# chemin du .p8, par défaut ~/.appstoreconnect/private_keys/AuthKey_<ID>.p8), dans l'environnement ou dans
+# ~/.config/touchpresent/notary.env (hors du dépôt).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -71,14 +74,24 @@ for name in "${CANDIDATES[@]+"${CANDIDATES[@]}"}"; do
 done
 # Release : notarisée si le certificat Developer ID et le profil notarytool sont là.
 NOTARY_PROFILE="${NOTARY_PROFILE:-TouchPresent}"
+NOTARY_ENV="$HOME/.config/touchpresent/notary.env"
+[ -f "$NOTARY_ENV" ] && . "$NOTARY_ENV"
+if [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ]; then
+  NOTARY_KEY="${NOTARY_KEY:-$HOME/.appstoreconnect/private_keys/AuthKey_$NOTARY_KEY_ID.p8}"
+  NOTARY_AUTH=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+  NOTARY_LABEL="clé API $NOTARY_KEY_ID"
+else
+  NOTARY_AUTH=(--keychain-profile "$NOTARY_PROFILE")
+  NOTARY_LABEL="profil notarytool « $NOTARY_PROFILE »"
+fi
 NOTARIZE=""
 if [ "${1:-}" = "release" ] && [ "${SIGN_IDENTITY:-}" != "-" ]; then
   IDENTITY="$DEVELOPER_ID"
   if [ -n "$IDENTITY" ]; then
-    if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    if xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1; then
       NOTARIZE=1
     else
-      echo "   (profil notarytool « $NOTARY_PROFILE » introuvable : release signée mais non notariée)"
+      echo "   ($NOTARY_LABEL introuvable ou refusé : release signée mais non notariée)"
     fi
   fi
 fi
@@ -113,12 +126,12 @@ case "${1:-}" in
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
     if [ -n "$NOTARIZE" ]; then
       echo "→ Notarisation par Apple (quelques minutes)…"
-      RESULT=$(xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+      RESULT=$(xcrun notarytool submit "$ZIP" "${NOTARY_AUTH[@]}" --wait --output-format json)
       STATUS=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
       if [ "$STATUS" != "Accepted" ]; then
         SUBMISSION=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
         echo "❌ Notarisation refusée ($STATUS). Détail :"
-        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" --keychain-profile "$NOTARY_PROFILE" || true
+        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" "${NOTARY_AUTH[@]}" || true
         exit 1
       fi
       # Le ticket est agrafé à l'app : elle s'ouvre sans avertissement, même hors ligne.
@@ -144,12 +157,12 @@ case "${1:-}" in
     fi
     if [ -n "$NOTARIZE" ]; then
       echo "→ Notarisation de l'image disque…"
-      RESULT=$(xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+      RESULT=$(xcrun notarytool submit "$DMG" "${NOTARY_AUTH[@]}" --wait --output-format json)
       STATUS=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
       if [ "$STATUS" != "Accepted" ]; then
         SUBMISSION=$(printf '%s' "$RESULT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))')
         echo "❌ Notarisation de l'image disque refusée ($STATUS). Détail :"
-        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" --keychain-profile "$NOTARY_PROFILE" || true
+        [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" "${NOTARY_AUTH[@]}" || true
         exit 1
       fi
       xcrun stapler staple "$DMG"

@@ -75,6 +75,8 @@ struct ShortcutGroup: Identifiable {
                 ("⌃⌥T", "Minuteur"),
                 ("⌃⌥E", "Prompteur (invisible au partage d'écran)"),
                 ("⌃⌥G", "Mode Démo : préparer l'écran, puis revenir"),
+                ("⌃⌥← → ↑ ↓", "Ranger la fenêtre active sur une moitié de l'écran"),
+                ("⌃⌥↩ · ⌃⌥⌫", "Fenêtre en plein écran · taille d'avant"),
                 ("⌃⌥N", "Nouveau post-it"),
                 ("⌃⌥O", "Tâches"),
                 ("⌃⌥F", "Session de concentration"),

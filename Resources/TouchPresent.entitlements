@@ -7,6 +7,9 @@
 	<!-- Micro : dictée et enregistrement des réunions. -->
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
+	<!-- Caméra : bulle de la caméra pendant un enregistrement vidéo de l'écran. -->
+	<key>com.apple.security.device.camera</key>
+	<true/>
 	<!-- Événements Apple : adresse de l'onglet actif du navigateur (suivi du temps). -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>

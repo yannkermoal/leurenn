@@ -45,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         MeetingRecorder.shared.startDetection()
         DockController.shared.start()
         SecureInputWatcher.shared.start()
+        ScreenShareWatcher.shared.ownCaptureActive = {
+            OverlayManager.shared.magnifier.isActive || MeetingRecorder.shared.isRecording || ScreenRecorder.shared.isRecording
+        }
+        ScreenShareWatcher.shared.start()
+        SnippetExpander.shared.start()
         // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus.
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
             LibraryStore.shared.refreshAll()
@@ -177,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func applyKeyMonitorState() {
         if settings.showKeys { keyMonitor.start() } else { keyMonitor.stop() }
+        SnippetExpander.shared.refresh()
         updateIcon()
     }
 
@@ -222,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hk.register(keyCode: Key.b) { DockController.shared.toggle() }
         hk.register(keyCode: Key.e) { PrompterController.shared.toggle() }
         hk.register(keyCode: Key.g) { DemoMode.shared.toggle() }
+        WindowManager.registerShortcuts()
     }
 
     /// Menu Édition invisible : ⌘C, ⌘V, ⌘X, ⌘A, ⌘Z dans les champs de texte (lanceur, post-it, tâches).

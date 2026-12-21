@@ -60,6 +60,8 @@ enum KeyFormatter {
 /// Nécessite l'autorisation « Surveillance de l'entrée ».
 final class KeyMonitor {
     var onKey: ((KeyStroke) -> Void)?
+    /// Touche brute (raccourcis de texte).
+    var onEvent: ((NSEvent) -> Void)?
     var onStateChange: (() -> Void)?
 
     private var tap: CFMachPort?
@@ -122,8 +124,9 @@ final class KeyMonitor {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard type == .keyDown, let nsEvent = NSEvent(cgEvent: event),
-              let stroke = KeyFormatter.format(nsEvent) else { return }
-        onKey?(stroke)
+        guard type == .keyDown, let nsEvent = NSEvent(cgEvent: event) else { return }
+        onEvent?(nsEvent)
+        guard let onKey, let stroke = KeyFormatter.format(nsEvent) else { return }
+        onKey(stroke)
     }
 }

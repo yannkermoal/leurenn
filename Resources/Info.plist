@@ -17,15 +17,17 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.12</string>
+	<string>1.13</string>
 	<key>CFBundleVersion</key>
-	<string>13</string>
+	<string>14</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Touch Present lit l’adresse de l’onglet actif de votre navigateur pour savoir sur quel site (et quel projet) vous travaillez. Rien ne quitte votre Mac.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Touch Present affiche votre caméra dans une bulle pendant l'enregistrement vidéo de l'écran, seulement si vous le demandez.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

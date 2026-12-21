@@ -1,0 +1,179 @@
+import AppKit
+import AVFoundation
+import Speech
+import SwiftUI
+
+/// Sous-titres en direct : ce que vous dites s'affiche en bas de l'écran, pour le public (et le partage d'écran).
+/// Reconnaissance vocale d'Apple, sur le Mac quand la langue le permet ; rien n'est enregistré.
+final class LiveCaptions: ObservableObject {
+    static let shared = LiveCaptions()
+
+    @Published private(set) var isOn = false
+    /// Phrases déjà terminées (les deux dernières restent affichées) et phrase en cours.
+    @Published private(set) var done: [String] = []
+    @Published private(set) var current = ""
+
+    private let engine = AVAudioEngine()
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var restartTimer: Timer?
+    private var silenceTimer: Timer?
+    private var window: NSPanel?
+
+    func toggle() { isOn ? stop() : start() }
+
+    func start() {
+        guard !isOn else { return }
+        Task { @MainActor in
+            let status = await withCheckedContinuation { cont in
+                SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
+            }
+            guard status == .authorized, await MicRecorder.permission() else {
+                Toast.show(icon: "captions.bubble", title: "Sous-titres",
+                           message: "Autorisez le micro et la reconnaissance vocale dans Réglages Système › Confidentialité.",
+                           autoHide: 6)
+                return
+            }
+            guard let recognizer = SFSpeechRecognizer(locale: Transcriber.locale), recognizer.isAvailable else {
+                Toast.show(icon: "captions.bubble", title: "Sous-titres",
+                           message: "La reconnaissance vocale d'Apple n'est pas disponible pour \(Transcriber.locale.identifier).",
+                           autoHide: 6)
+                return
+            }
+            self.recognizer = recognizer
+            let input = self.engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0 else {
+                Toast.show(icon: "mic.slash", title: "Sous-titres", message: "Aucun micro disponible.", autoHide: 4)
+                return
+            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+                self?.request?.append(buffer)
+            }
+            self.engine.prepare()
+            do { try self.engine.start() } catch {
+                input.removeTap(onBus: 0)
+                Toast.show(icon: "mic.slash", title: "Sous-titres", message: error.localizedDescription, autoHide: 5)
+                return
+            }
+            self.isOn = true
+            self.done = []
+            self.current = ""
+            self.beginRequest()
+            // Apple limite une reconnaissance à environ une minute : une nouvelle prend le relais.
+            let timer = Timer(timeInterval: 50, repeats: true) { [weak self] _ in self?.beginRequest() }
+            RunLoop.main.add(timer, forMode: .common)
+            self.restartTimer = timer
+            self.showWindow()
+            NotificationCenter.default.post(name: .captionsChanged, object: nil)
+        }
+    }
+
+    func stop() {
+        guard isOn else { return }
+        isOn = false
+        restartTimer?.invalidate()
+        restartTimer = nil
+        silenceTimer?.invalidate()
+        task?.cancel()
+        task = nil
+        request?.endAudio()
+        request = nil
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        window?.orderOut(nil)
+        window = nil
+        NotificationCenter.default.post(name: .captionsChanged, object: nil)
+    }
+
+    private func beginRequest() {
+        guard isOn, let recognizer else { return }
+        if !current.isEmpty { commit(current) }
+        task?.finish()
+        request?.endAudio()
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.addsPunctuation = true
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        self.request = request
+        task = recognizer.recognitionTask(with: request) { [weak self] result, _ in
+            guard let self, let result else { return }
+            DispatchQueue.main.async {
+                guard self.request === request else { return }
+                self.current = result.bestTranscription.formattedString
+                if result.isFinal { self.commit(self.current) }
+                self.scheduleSilence()
+            }
+        }
+    }
+
+    private func commit(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { done = Array((done + [trimmed]).suffix(2)) }
+        current = ""
+    }
+
+    /// Après 2,5 s sans parole, la phrase est close et une nouvelle reconnaissance démarre (texte plus court à l'écran).
+    private func scheduleSilence() {
+        silenceTimer?.invalidate()
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { [weak self] _ in
+            guard let self, self.isOn, !self.current.isEmpty else { return }
+            self.beginRequest()
+        }
+    }
+
+    /// Les derniers mots, sur deux lignes au plus.
+    static func visibleText(done: [String], current: String, limit: Int = 140) -> String {
+        let all = (done + [current]).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        guard all.count > limit else { return all }
+        let tail = all.suffix(limit)
+        if let space = tail.firstIndex(of: " ") { return "…" + tail[tail.index(after: space)...] }
+        return "…" + tail
+    }
+
+    private func showWindow() {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
+        let width = min(screen.frame.width - 120, 1100)
+        let frame = NSRect(x: screen.frame.midX - width / 2, y: screen.frame.minY + 60, width: width, height: 140)
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.ignoresMouseEvents = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.contentView = NSHostingView(rootView: CaptionView(captions: self).environment(\.colorScheme, .dark))
+        panel.orderFrontRegardless()
+        window = panel
+    }
+}
+
+extension Notification.Name {
+    static let captionsChanged = Notification.Name("captionsChanged")
+}
+
+struct CaptionView: View {
+    @ObservedObject var captions: LiveCaptions
+
+    var body: some View {
+        let text = LiveCaptions.visibleText(done: captions.done, current: captions.current)
+        VStack {
+            Spacer(minLength: 0)
+            if !text.isEmpty {
+                Text(text)
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.62)))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+                    .animation(.easeOut(duration: 0.15), value: text)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

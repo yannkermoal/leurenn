@@ -43,6 +43,22 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Projecteur** : l'écran s'assombrit sauf autour du curseur
 - **Loupe** ×2, ×3 ou ×4 qui suit le curseur
 - **Minuteur** : chronomètre ou compte à rebours (orange la dernière minute, rouge au-delà)
+- **Diaporama depuis un post-it** : le bouton ▶︎ d'un post-it (ou « Présenter : … » dans le lanceur) le montre en
+  plein écran, une diapo par titre `#` ou `##` (ou par ligne `---`). Puces, cases à cocher, code, gras.
+  Les lignes « Note : … » sont pour l'orateur. → Espace clic : suivante · ← clic droit : précédente ·
+  D : dessiner · R : répétition · S : sous-titres · Échap : quitter.
+- **Coach de répétition** : présentez à voix haute (R dans le diaporama, ou le lanceur) ; à la fin, débit en mots
+  par minute, mots de remplissage (« euh », « du coup »…), silences et temps par diapo, avec des conseils.
+  Transcrit sur ce Mac ; le bilan est rangé dans le dossier des notes, sous « Répétitions ».
+- **Sous-titres en direct** : ce que vous dites s'affiche en bas de l'écran, pour le public et le partage d'écran
+  (reconnaissance vocale d'Apple, sur le Mac quand la langue le permet).
+- **Télécommande sur iPhone** : scannez le QR code, une page s'ouvre sur le téléphone (même Wi-Fi, rien à installer) :
+  diapo suivante ou précédente (diaporama de Touch Present, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
+  sous-titres. Un code secret dans l'adresse protège l'accès.
+- **Enregistrement vidéo** de l'écran, avec les touches, le curseur et les dessins, le son de l'ordinateur et votre
+  micro, et si vous voulez votre caméra dans une bulle. MP4 dans Vidéos › Touch Present ; la pastille d'arrêt n'est pas filmée.
+- **Mode Démo automatique** : dès que vous partagez votre écran (Zoom, Meet, Teams, Webex…), le mode Démo se lance,
+  et tout revient comme avant à la fin du partage (désactivable dans Réglages › Effets).
 
 ### Post-it et tâches
 - **Post-it** flottants en verre teinté (5 couleurs), déplaçables, redimensionnables
@@ -100,7 +116,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Historique des dictées** (recherche, copie), et le presse-papiers d'avant est remis après le collage
 - **Enregistrement des appels et réunions** (`⌃⌥M`) : votre micro (« Moi ») et le son de l'ordinateur
   (« Participants ») sont enregistrés, transcrits avec horodatage, puis résumés par Apple Intelligence
-  (synthèse, décisions, actions). Le compte rendu Markdown et l'audio (m4a) vont dans `Touch Present/Réunions/`.
+  (synthèse, décisions, actions), ou à défaut par Claude ou Gemini si vous l'autorisez. Les actions deviennent
+  des tâches dans un nouveau post-it. Le compte rendu Markdown et l'audio (m4a) vont dans `Touch Present/Réunions/`.
 - **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Touch Present
   propose d'enregistrer
 
@@ -133,6 +150,10 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Moniteur système** : mémoire (pression, app, câblée, compressée, swap), processeur par cœur, réseau
   (débit, IP locale ; l'IP publique seulement si vous cliquez) et disque. Aussi en bulle depuis le
   bouton jauge du dock.
+- **Fenêtres** : ⌃⌥← → ↑ ↓ rangent la fenêtre active sur une moitié de l'écran, ⌃⌥↩ en plein écran,
+  ⌃⌥⌫ la remet comme avant ; tiers, quarts, centrer et écran suivant dans le lanceur (« Fenêtre : … »).
+- **Raccourcis de texte** : « ;mail » devient votre adresse, n'importe où (Réglages › Presse-papiers).
+  Variables {date}, {heure}, {presse-papiers}. Aussi dans le lanceur.
 - **Serveurs localhost** : les ports en écoute, avec le dossier du projet et le framework ; ↩ ouvre dans le
   navigateur, ⇧↩ copie l'adresse, ⌘↩ arrête le serveur.
 - **Bibliothèques** : ajoutez vos propres dossiers (cours, documentation, notes) dans Réglages › Bibliothèques,
@@ -216,7 +237,8 @@ cd touch-present
 | Enregistrement de l'écran | loupe, captures, titre des fenêtres dans l'historique | idem (quittez et rouvrez l'app ensuite) |
 | Automatisation (navigateur) | adresse de l'onglet actif, pour les projets | demandée une fois par navigateur |
 | Micro | dictée et réunions | demandé à la première dictée |
-| Accessibilité | coller la dictée automatiquement (sinon elle est seulement copiée) | Réglages Système › Confidentialité et sécurité |
+| Accessibilité | coller la dictée, ranger les fenêtres, raccourcis de texte, télécommande | Réglages Système › Confidentialité et sécurité |
+| Caméra | bulle de la caméra pendant un enregistrement vidéo (facultatif) | demandée à la première utilisation |
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
 | Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
@@ -301,6 +323,9 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
+| `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct |
+| `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone, enregistrement vidéo, mode Démo au partage d'écran |
+| `WindowManager.swift`, `Snippets.swift` | fenêtres au clavier, raccourcis de texte |
 | `Claude.swift` | réponses avec sources (Claude ou modèle local), capture → IA (Claude ou Gemini), appels ponctuels à l'IA en ligne |
 | `Prompter.swift`, `DemoMode.swift` | prompteur invisible au partage d'écran et questions préparées par l'IA, mode Démo |
 | `AI.swift` | coffre des clés (Trousseau), serveur local compatible OpenAI, embeddings (local, Google AI Studio, Voyage AI), vecteurs locaux et recherche mêlée |

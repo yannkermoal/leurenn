@@ -629,6 +629,14 @@ private struct SettingsDetail: View {
             Text("L'historique reste sur ce Mac. Les mots de passe copiés depuis un gestionnaire de mots de passe ne sont jamais enregistrés. Les éléments épinglés (⌘P) sont gardés pour toujours.")
         }
         Section {
+            Toggle("Remplacer les mots-clés pendant la frappe", isOn: bind(\.snippetsEnabled))
+            SnippetSettings()
+        } header: {
+            Text("Raccourcis de texte")
+        } footer: {
+            Text("Tapez le mot-clé n'importe où (par exemple « ;mail ») : il est remplacé par le texte. Aussi dans le lanceur. Variables : {date}, {heure}, {presse-papiers}. Demande « Surveillance de l'entrée » et « Accessibilité » ; les champs de mot de passe ne sont jamais lus.")
+        }
+        Section {
             ForEach(s.clipboardExcluded, id: \.self) { id in
                 HStack(spacing: 8) {
                     AppIconView(bundleID: id)
@@ -784,6 +792,7 @@ private struct SettingsDetail: View {
             Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte · ✦ : l'IA lit vos notes (et les passages proches de vos bibliothèques) et ajoute à la fin les questions probables du public avec leurs réponses, ⌘↓ pour y aller. Elle passe par Claude, ou Gemini à défaut (Réglages › IA). Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
         Section {
+            Toggle("Lancer le mode Démo quand je partage mon écran", isOn: bind(\.demoOnScreenShare))
             ForEach(DemoMode.Option.allCases, id: \.rawValue) { option in
                 Toggle(option.title, isOn: Binding(get: { option.enabled },
                                                     set: { UserDefaults.standard.set($0, forKey: option.rawValue)
@@ -792,7 +801,7 @@ private struct SettingsDetail: View {
         } header: {
             Text("Mode Démo · ⌃⌥G")
         } footer: {
-            Text("Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer.")
+            Text("Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Lancé par un partage d'écran (Zoom, Meet, Teams, Webex…), il s'arrête tout seul à la fin du partage. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer.")
         }
     }
 
@@ -865,6 +874,8 @@ private struct SettingsDetail: View {
         Section {
             Toggle("Proposer d'enregistrer les appels (Zoom, Meet, Teams…)", isOn: bind(\.detectMeetings))
             Toggle("Résumé par Apple Intelligence", isOn: bind(\.meetingSummary))
+            Toggle("Sinon, résumer avec Claude ou Gemini (la transcription leur est envoyée)", isOn: bind(\.meetingOnlineSummary))
+            Toggle("Créer un post-it avec les actions à faire", isOn: bind(\.meetingTasksPostIt))
             Toggle("Garder l'audio (m4a)", isOn: bind(\.keepMeetingAudio))
             HStack {
                 Button("Comptes rendus") { DictationHistoryController.shared.show(tab: 1) }

@@ -155,7 +155,43 @@ enum LauncherSources {
                 ShellSession.shared.openInTerminal(agent.command)
             }
         }
-        var list = agents + [
+        // Chaque post-it peut devenir un diaporama plein écran.
+        let slideShows = PostItController.shared.notes.filter { !$0.isEmpty }.map { note in
+            LauncherItem(id: "slides:" + note.url.path, title: "Présenter : " + note.headline,
+                         subtitle: "Diaporama plein écran depuis le post-it", kind: "Commande",
+                         icon: .symbol("play.rectangle.fill", .yellow),
+                         keywords: ["présenter", "diaporama", "slides", "présentation", "keynote", "post-it"]) {
+                SlideShow.shared.present(note.text)
+            }
+        }
+        let rehearsal = RehearsalCoach.shared.isRecording
+        let captions = LiveCaptions.shared.isOn
+        let recording = ScreenRecorder.shared.isRecording
+        var list = agents + slideShows + [
+            cmd("record", recording ? "Arrêter l'enregistrement vidéo" : "Enregistrer l'écran en vidéo",
+                recording ? "stop.circle.fill" : "record.circle", .red, nil,
+                ["vidéo", "enregistrer", "filmer", "screencast", "record", "tuto", "démo", "mp4"]) {
+                ScreenRecorder.shared.toggle()
+            },
+            cmd("recordCamera", "Enregistrer l'écran avec ma caméra", "person.crop.circle.badge.plus", .red, nil,
+                ["vidéo", "caméra", "webcam", "bulle", "enregistrer", "filmer", "loom", "screencast"]) {
+                ScreenRecorder.shared.toggle(camera: true)
+            },
+            cmd("remote", RemoteControl.shared.isOn ? "Télécommande iPhone (QR code)" : "Télécommande sur iPhone",
+                "iphone.radiowaves.left.and.right", .cyan, nil,
+                ["télécommande", "remote", "iphone", "téléphone", "android", "qr", "diapo", "keynote", "powerpoint"]) {
+                RemoteControl.shared.start()
+            },
+            cmd("captions", captions ? "Arrêter les sous-titres en direct" : "Sous-titres en direct",
+                "captions.bubble.fill", .blue, nil,
+                ["sous-titres", "captions", "transcription", "direct", "live", "accessibilité", "malentendant"]) {
+                LiveCaptions.shared.toggle()
+            },
+            cmd("rehearsal", rehearsal ? "Arrêter la répétition et voir le bilan" : "Répéter ma présentation (coach)",
+                rehearsal ? "stop.circle.fill" : "waveform.badge.mic", .mint, nil,
+                ["répéter", "répétition", "coach", "entraîner", "débit", "oral", "euh", "rehearse"]) {
+                RehearsalCoach.shared.toggle()
+            },
             cmd("clipboard", "Historique du presse-papiers", "doc.on.clipboard.fill", .orange, "⌃⌥V", ["copier", "coller", "clipboard"],
                 keepsOpen: true) { model.enterClipboard() },
             cmd("servers", "Serveurs localhost", "server.rack", .green, nil,
@@ -404,7 +440,7 @@ final class LauncherModel: ObservableObject {
     }
 
     private func rebuildIndex() {
-        index = LauncherSources.commands(self) + SystemCommands.items + apps + LauncherSources.systemSettings + LauncherSources.folders()
+        index = LauncherSources.commands(self) + SystemCommands.items + WindowManager.launcherItems + SnippetStore.shared.launcherItems + apps + LauncherSources.systemSettings + LauncherSources.folders()
         update()
     }
 

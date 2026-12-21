@@ -133,6 +133,34 @@ final class PostItController: NSObject, NSWindowDelegate {
     /// Écrit tout de suite les modifications en attente (à la fermeture de l'app).
     func saveAll() { notes.forEach { $0.saveIfNeeded() } }
 
+    /// Nouveau post-it déjà rempli (actions d'une réunion…), affiché sans prendre le clavier.
+    @discardableResult
+    func addNote(text: String) -> PostIt {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let base = "Post-it \(formatter.string(from: Date()))"
+        var url = NotesStorage.postItFolder.appendingPathComponent("\(base).md")
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) || notes.contains(where: { $0.url == url }) {
+            url = NotesStorage.postItFolder.appendingPathComponent("\(base) \(n).md")
+            n += 1
+        }
+        let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        let size = NSSize(width: 300, height: 260)
+        let frame = NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2, width: size.width, height: size.height)
+        let note = PostIt(url: url, text: text, colorIndex: notes.count % PostIt.colors.count, frame: frame)
+        note.save()
+        notes.append(note)
+        Settings.shared.postItsVisible = true
+        if Settings.shared.dockEnabled {
+            openDocked(note, top: visible.maxY - 90)
+        } else {
+            show(note)
+        }
+        notifyChange()
+        return note
+    }
+
     func newNote() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
@@ -347,7 +375,8 @@ final class PostItController: NSObject, NSWindowDelegate {
             onDelete: { [weak self, weak note] in if let note { self?.delete(note) } },
             onCollapse: { [weak self, weak note] in if let note { self?.setCollapsed(note, !note.collapsed) } },
             onPin: { [weak self, weak note] in if let note { self?.setPinned(note, !note.pinned) } },
-            onAlign: { [weak self] in self?.alignAll() }))
+            onAlign: { [weak self] in self?.alignAll() },
+            onPresent: { [weak note] in if let note { SlideShow.shared.present(note.text) } }))
         // La fenêtre décide de la taille (réduit ou déplié), pas le contenu SwiftUI.
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -627,6 +656,7 @@ struct PostItView: View {
     var onCollapse: () -> Void = {}
     var onPin: () -> Void = {}
     var onAlign: () -> Void = {}
+    var onPresent: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -642,6 +672,11 @@ struct PostItView: View {
                     colorDots
                 }
                 Spacer(minLength: 4)
+                if !note.collapsed {
+                    Button(action: onPresent) { Image(systemName: "play.rectangle") }
+                        .buttonStyle(.plain)
+                        .help("Présenter en diaporama plein écran (une diapo par titre # ou ##, ou par ligne ---)")
+                }
                 Button(action: onPin) {
                     Image(systemName: note.pinned ? "pin.fill" : "pin")
                         .foregroundStyle(note.pinned ? Color.white.opacity(0.75) : Color.white.opacity(0.45))

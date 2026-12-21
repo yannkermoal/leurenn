@@ -248,6 +248,16 @@ final class PrompterController: NSObject, NSWindowDelegate {
     private let model = PrompterModel.shared
 
     var isVisible: Bool { panel?.isVisible ?? false }
+    /// Niveau imposé par le diaporama plein écran : le prompteur reste au-dessus des diapos.
+    private var minimumLevel: NSWindow.Level?
+    private static let normalLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+
+    /// Garde le prompteur au-dessus d'une fenêtre de ce niveau (nil : niveau habituel).
+    func keepAbove(_ level: NSWindow.Level?) {
+        minimumLevel = level.map { NSWindow.Level(rawValue: $0.rawValue + 1) }
+        panel?.level = minimumLevel ?? Self.normalLevel
+        if level != nil, isVisible { panel?.orderFrontRegardless() }
+    }
 
     func toggle() { isVisible ? hide() : show() }
 
@@ -279,7 +289,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        panel.level = minimumLevel ?? Self.normalLevel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true
         panel.minSize = NSSize(width: 380, height: 140)

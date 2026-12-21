@@ -212,9 +212,23 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         guard !merged.isEmpty else { throw Transcriber.Failure.empty }
 
         var summary: String?
+        let plain = merged.map { "\($0.speaker) : \($0.text)" }.joined(separator: "\n")
         if Settings.shared.meetingSummary {
             status = "Résumé avec Apple Intelligence…"
-            summary = await Self.summarize(merged.map { "\($0.speaker) : \($0.text)" }.joined(separator: "\n"))
+            summary = await Self.summarize(plain)
+        }
+        // Sans Apple Intelligence : Claude ou Gemini, seulement si vous l'avez autorisé (la transcription est envoyée).
+        if summary == nil, Settings.shared.meetingOnlineSummary, let provider = OnlineAI.title {
+            status = "Résumé avec \(provider)…"
+            summary = try? await OnlineAI.complete(system: Self.summaryInstructions,
+                                                   prompt: Self.summaryRequest + "\n\n" + String(plain.prefix(120_000)),
+                                                   maxTokens: 2500)
+        }
+        if let summary, Settings.shared.meetingTasksPostIt {
+            let actions = MeetingActions.extract(from: summary)
+            if !actions.isEmpty {
+                PostItController.shared.addNote(text: MeetingActions.postIt(title: title, actions: actions))
+            }
         }
 
         let date = started.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR")))
@@ -240,17 +254,26 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         return url
     }
 
+    static let summaryInstructions = """
+        Tu rédiges des comptes rendus de réunion en français, clairs et concis, en Markdown.
+        La transcription distingue « Moi » (la personne qui enregistre) et « Participants » (les autres).
+        N'invente rien : ni nom, ni montant, ni date. Utilise seulement les noms cités dans la transcription,
+        sinon « Moi » ou « Participants ».
+        """
+    static let summaryRequest = """
+        À partir de ce contenu de réunion, écris en Markdown, sans titre de premier niveau ni ligne « --- » :
+        1. un court paragraphe de synthèse ;
+        2. « ### Décisions » : ce qui a été décidé, en puces ;
+        3. « ### Actions » : chaque tâche à faire, en puces, sous la forme « **personne** : tâche (échéance si elle est dite) ».
+        Une phrase comme « Marie envoie le devis vendredi » est une action. Si une partie est vide, écris « Aucune ».
+        """
+
     /// Résumé, décisions et actions avec le modèle d'Apple Intelligence (sur l'appareil), s'il est disponible.
     static func summarize(_ transcript: String) async -> String? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
-            let instructions = """
-            Tu rédiges des comptes rendus de réunion en français, clairs et concis, en Markdown.
-            La transcription distingue « Moi » (la personne qui enregistre) et « Participants » (les autres).
-            N'invente rien : ni nom, ni montant, ni date. Utilise seulement les noms cités dans la transcription,
-            sinon « Moi » ou « Participants ».
-            """
+            let instructions = summaryInstructions
             // Les longues réunions sont résumées par morceaux, puis ensemble.
             let chunks = stride(from: 0, to: transcript.count, by: 7000).prefix(12).map { start -> String in
                 let s = transcript.index(transcript.startIndex, offsetBy: start)
@@ -268,12 +291,7 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
                 }
                 let material = chunks.count > 1 ? partials.joined(separator: "\n") : transcript
                 let session = LanguageModelSession(instructions: instructions)
-                let r = try await session.respond(to: """
-                    À partir de ce contenu de réunion, écris en Markdown, sans titre de premier niveau ni ligne « --- » :
-                    1. un court paragraphe de synthèse ;
-                    2. « ### Décisions » : ce qui a été décidé, en puces ;
-                    3. « ### Actions » : chaque tâche à faire, en puces, sous la forme « **personne** : tâche (échéance si elle est dite) ».
-                    Une phrase comme « Marie envoie le devis vendredi » est une action. Si une partie est vide, écris « Aucune ».
+                let r = try await session.respond(to: summaryRequest + """
 
                     \(material)
                     """)
@@ -419,5 +437,32 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
                    message: "Enregistrer et transcrire cette réunion ? Tout reste sur ce Mac.",
                    primary: ("Enregistrer", { [weak self] in self?.start() }),
                    secondary: ("Ignorer", {}), autoHide: 20)
+    }
+}
+
+/// Les actions d'un compte rendu deviennent des tâches dans un post-it.
+enum MeetingActions {
+    /// Puces de la partie « Actions » du résumé (sans « Aucune »).
+    static func extract(from summary: String) -> [String] {
+        var inActions = false
+        var actions: [String] = []
+        for raw in summary.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("#") || (line.hasPrefix("**") && line.hasSuffix("**") && !line.contains(":")) {
+                inActions = line.lowercased().contains("action")
+                continue
+            }
+            guard inActions, let first = line.first, "-*•".contains(first) else { continue }
+            var item = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
+            if item.hasPrefix("[ ] ") || item.lowercased().hasPrefix("[x] ") { item = String(item.dropFirst(4)) }
+            let bare = item.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .*"))
+            guard !item.isEmpty, bare != "aucune", bare != "aucun", bare != "none" else { continue }
+            actions.append(item)
+        }
+        return actions
+    }
+
+    static func postIt(title: String, actions: [String]) -> String {
+        "# Actions · \(title)\n\n" + actions.map { "- [ ] " + $0 }.joined(separator: "\n") + "\n"
     }
 }

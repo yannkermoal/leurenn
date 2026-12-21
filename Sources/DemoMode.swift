@@ -29,7 +29,7 @@ final class DemoMode {
 
     func toggle() { isOn ? stop() : start() }
 
-    func start() {
+    func start(reason: String? = nil) {
         guard !isOn else { return }
         isOn = true
         let s = Settings.shared
@@ -41,7 +41,8 @@ final class DemoMode {
         let timer = OverlayManager.shared.timer
         startedTimer = Option.timer.enabled && !timer.isRunning
         if startedTimer { timer.start() }
-        Toast.show(icon: "play.rectangle.fill", title: "Mode Démo", message: "⌃⌥G pour revenir comme avant.", autoHide: 2.5)
+        Toast.show(icon: "play.rectangle.fill", title: "Mode Démo",
+                   message: (reason.map { $0 + " " } ?? "") + "⌃⌥G pour revenir comme avant.", autoHide: reason == nil ? 2.5 : 4)
     }
 
     func stop() {

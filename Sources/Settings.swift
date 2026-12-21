@@ -72,8 +72,12 @@ final class Settings {
             "dictationSounds": true,
             "restoreClipboard": true,
             "meetingSummary": true,
+            "meetingOnlineSummary": false,
+            "meetingTasksPostIt": true,
+            "snippetsEnabled": true,
             "keepMeetingAudio": true,
             "detectMeetings": true,
+            "demoOnScreenShare": true,
             "workHoursOnly": false,
             "workStart": 9 * 60,
             "workEnd": 18 * 60,
@@ -195,9 +199,13 @@ final class Settings {
     }
     /// Résumé des réunions avec le modèle d'Apple Intelligence (si disponible).
     var meetingSummary: Bool { get { bool("meetingSummary") } set { set(newValue, "meetingSummary") } }
+    var meetingOnlineSummary: Bool { get { bool("meetingOnlineSummary") } set { set(newValue, "meetingOnlineSummary") } }
+    var snippetsEnabled: Bool { get { bool("snippetsEnabled") } set { set(newValue, "snippetsEnabled") } }
+    var meetingTasksPostIt: Bool { get { bool("meetingTasksPostIt") } set { set(newValue, "meetingTasksPostIt") } }
     var keepMeetingAudio: Bool { get { bool("keepMeetingAudio") } set { set(newValue, "keepMeetingAudio") } }
     /// Proposer d'enregistrer quand une app de réunion est ouverte.
     var detectMeetings: Bool { get { bool("detectMeetings") } set { set(newValue, "detectMeetings") } }
+    var demoOnScreenShare: Bool { get { bool("demoOnScreenShare") } set { set(newValue, "demoOnScreenShare") } }
 
     // MARK: Temps et concentration (réglages façon Rize)
 
