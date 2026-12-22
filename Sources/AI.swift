@@ -7,13 +7,14 @@ import SQLite3
 
 /// Services d'IA facultatifs, chacun avec la clé API de l'utilisateur.
 enum AIProvider: String, CaseIterable, Identifiable {
-    case claude, voyage, google, local
+    case claude, voyage, google, local, appleWeather
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .claude: return "Claude (Anthropic)"; case .voyage: return "Voyage AI (MongoDB)"
         case .google: return "Google AI Studio (Gemini)"; case .local: return String(localized: "Serveur local")
+        case .appleWeather: return "Apple Weather"
         }
     }
     var usage: String {
@@ -22,6 +23,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .voyage: return String(localized: "Recherche par le sens")
         case .google: return String(localized: "Recherche par le sens · offre gratuite possible")
         case .local: return String(localized: "Facultative : seulement si votre serveur en demande une")
+        case .appleWeather: return String(localized: "Météo")
         }
     }
     var console: String {
@@ -30,12 +32,14 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .voyage: return "MongoDB Atlas › AI Model APIs"
         case .google: return "aistudio.google.com › Get API key"
         case .local: return String(localized: "vLLM, serveur protégé…")
+        case .appleWeather: return "developer.apple.com"
         }
     }
     var placeholder: String {
         switch self {
         case .claude: return "sk-ant-…"; case .voyage: return String(localized: "Clé de modèle Atlas")
         case .google: return String(localized: "Clé Gemini API (AIza…)"); case .local: return String(localized: "Clé du serveur")
+        case .appleWeather: return "AuthKey.p8"
         }
     }
     fileprivate var service: String {
@@ -44,6 +48,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .voyage: return "Touch Present · Voyage AI"
         case .google: return "Touch Present · Google AI Studio"
         case .local: return "Touch Present · Serveur local"
+        case .appleWeather: return "Touch Present · Apple Weather"
         }
     }
 }

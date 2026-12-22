@@ -592,6 +592,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Calculs : « 12*4,5 », « 150 + 10 % », « 3 h 20 en minutes », « 100 °F en °C », « 150 € en $ », « 22 mars + 45 jours », « jours jusqu'au 25 décembre ». ↩ copie le résultat, ⇧↩ le colle. Les taux de change sont téléchargés une fois par jour depuis la Banque centrale européenne.")
         }
+        WeatherSettings()
         Section {
             ForEach(s.appHotkeys.keys.sorted { AppNames.name($0) < AppNames.name($1) }, id: \.self) { id in
                 HStack(spacing: 8) {
@@ -1941,6 +1942,7 @@ private struct AISettings: View {
     @AppStorage("claudeEnabled") private var answersEnabled = false
     @AppStorage("answerImages") private var answerImages = true
     @AppStorage("answerWeb") private var answerWeb = true
+    @AppStorage("answerVisuals") private var answerVisuals = true
     @AppStorage("answerLinks") private var answerLinks = true
     @AppStorage("answerProvider") private var answerProvider = "claude"
     @AppStorage("visionProvider") private var visionProvider = "auto"
@@ -1984,6 +1986,8 @@ private struct AISettings: View {
                     Toggle("Chercher sur le Web quand vos documents ne répondent pas", isOn: $answerWeb)
                         .help(String(localized: "Pour une question posée depuis le lanceur sans passage à l'appui, Claude peut lancer jusqu'à \(ClaudeConfig.webSearchCount) recherches sur le Web et cite les pages. Anthropic facture chaque recherche environ 1 centime de dollar, en plus de la réponse."))
                 }
+                Toggle("Dessiner des schémas et des graphiques", isOn: $answerVisuals)
+                    .help(String(localized: "Quand un dessin se comprend mieux qu'un texte, l'IA écrit un schéma Mermaid et Touch Present le dessine sur ce Mac. Demandez-le aussi vous-même : « fais-moi le schéma de… »."))
                 LabeledContent("Modèle") {
                     if answerProvider == "claude" {
                         Picker("", selection: Binding(get: { ClaudeConfig.offered(claudeModel) }, set: { claudeModel = $0 })) {

@@ -187,6 +187,14 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   Réglages › IA, la coupe. Gemini et le modèle local répondent d'après leurs seules connaissances. Pour enchaîner, tapez une
   **question de suivi** sous la réponse, puis ↩ : la conversation repart avec elle (10 questions de suivi au plus).
   Échap revient à la recherche. La ligne n'apparaît que si l'IA est activée (Réglages › IA).
+- **Réponses en images** : quand un dessin se comprend mieux qu'un texte (ou si vous le demandez : « fais-moi le
+  schéma de… », « compare en tableau… »), l'IA l'écrit en Mermaid et Touch Present le dessine sur le Mac, sans page
+  Web : organigrammes, séquences, états, cartes mentales, frises, barres, courbes, camemberts et tableaux. Chaque
+  dessin s'épingle à l'écran, se copie en image ou en code Mermaid. Réglage « Dessiner des schémas et des graphiques ».
+- **Météo** : « météo Lyon », « météo samedi » affiche la prévision sur sept jours, heure par heure, sans IA ; dans une
+  réponse de l'IA, les chiffres viennent aussi du service météo, jamais du modèle. [Open-Meteo](https://open-meteo.com/)
+  par défaut (sans clé, usage non commercial), ou Apple Weather avec la clé WeatherKit de votre compte développeur
+  Apple (Réglages › Lanceur › Météo). Seule la ville est envoyée, jamais votre position.
 - **Actions annexes (⌥)** : un appui sur ⌥ seule (ou ⌘K) ouvre le menu des actions de l'élément sélectionné
   (ouvrir, afficher dans le Finder, copier le chemin, ouvrir un terminal dans le dossier, chercher dans les
   bibliothèques, demander à l'IA dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⌥ ou Échap le referme. ⌥↩

@@ -489,6 +489,7 @@ final class LauncherModel: ObservableObject {
     private var linkedTask: Task<Void, Never>?
     /// Réponse de Claude affichée à la place des passages.
     @Published private(set) var answering = false
+    private var weatherTask: Task<Void, Never>?
     let answer = ClaudeAnswer()
     /// Texte du champ au moment de la question : il revient quand on quitte la réponse.
     private var asked: String?
@@ -1108,6 +1109,42 @@ final class LauncherModel: ObservableObject {
         answer.ask(filter.text, passages: passages, open: true)
     }
 
+    /// « météo Lyon » : la carte s'ouvre comme une réponse, sans passer par l'IA.
+    func openWeather(_ asked: WeatherQuery) {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        enterLibrary(nil, query: text)
+        startAnswer()
+        answer.showWeather(text, asked)
+    }
+
+    /// Prévision en direct dans la ligne « Météo », une fois la frappe posée.
+    private func scheduleWeather(_ asked: WeatherQuery) {
+        weatherTask?.cancel()
+        guard !WeatherStore.key(asked.city).isEmpty, WeatherStore.known(asked.city, fresh: true) == nil else { return }
+        let typed = query
+        weatherTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            await WeatherStore.shared.load(asked.city, remember: false)
+            guard let self, !Task.isCancelled, self.mode == .search, self.query == typed,
+                  WeatherStore.known(asked.city, fresh: true) != nil else { return }
+            self.update()
+        }
+    }
+
+    private func weatherSection(_ asked: WeatherQuery) -> LauncherSection {
+        scheduleWeather(asked)
+        let city = asked.city.isEmpty ? WeatherStore.defaultCity : asked.city
+        let report = WeatherStore.known(city, fresh: true)
+        return LauncherSection(title: String(localized: "Météo"), items: [LauncherItem(
+            id: "weather", title: city.isEmpty ? String(localized: "Météo : tapez une ville") : String(localized: "Météo · \(report?.place.name ?? city)"),
+            subtitle: report.map { $0.summary(day: min(asked.day, $0.days.count - 1)) } ?? (city.isEmpty ? String(localized: "Par exemple « météo Lyon demain »") : String(localized: "Prévisions sur sept jours")),
+            kind: "Météo", icon: .symbol(report?.now.sky.symbol(day: report?.now.day ?? true) ?? "cloud.sun.fill", .blue), keepsOpen: true) { [weak self] in
+            guard !city.isEmpty else { return }
+            self?.openWeather(asked)
+        }])
+    }
+
     /// La réponse prend la place des résultats ; le champ se vide pour la question suivante.
     private func startAnswer() {
         asked = query
@@ -1425,7 +1462,11 @@ final class LauncherModel: ObservableObject {
             let links = QuicklinkStore.shared.usable
             let direct = links.compactMap { link in link.argument(in: text).map { QuicklinkStore.searchItem(link, text: $0) } }
             let results = ranked.isEmpty ? [] : [LauncherSection(title: String(localized: "Résultats"), items: ranked)]
+            // Avec une ville, la météo passe devant ; « météo » seul laisse la première place à l'app Météo.
+            let weather = WeatherStore.enabled ? WeatherQuery(typed: text) : nil
+            if let weather, !weather.city.isEmpty { result.append(weatherSection(weather)) }
             if named { result += results }
+            if let weather, weather.city.isEmpty { result.append(weatherSection(weather)) }
             if !direct.isEmpty { result.append(LauncherSection(title: String(localized: "Liens rapides"), items: direct)) }
             if commandFirst { result.append(shell) }
             if questionFirst { result.append(ai) }
@@ -1606,7 +1647,7 @@ final class LauncherModel: ObservableObject {
             if answering {
                 if action == .alternate || action == .primary {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(answer.plainText, forType: .string)
+                    NSPasteboard.general.setString(answer.copyText, forType: .string)
                     Toast.show(icon: "doc.on.doc", title: String(localized: "Réponse copiée"), message: answer.question, autoHide: 2.5)
                 }
             } else {
@@ -1620,7 +1661,7 @@ final class LauncherModel: ObservableObject {
                 openSource(0)
             case .alternate:
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(answer.plainText, forType: .string)
+                NSPasteboard.general.setString(answer.copyText, forType: .string)
                 Toast.show(icon: "doc.on.doc", title: String(localized: "Réponse copiée"), message: answer.question, autoHide: 2.5)
             }
             return
@@ -2392,7 +2433,7 @@ struct LauncherView: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
             }
             LauncherInput(model: model,
-                          placeholder: model.answering ? (model.answer.canFollowUp ? String(localized: "Question de suivi…") : String(localized: "Réponse en cours…"))
+                          placeholder: model.answering ? (model.answer.canFollowUp ? String(localized: "Question de suivi…") : model.answer.direct ? String(localized: "Échap pour revenir à la recherche") : String(localized: "Réponse en cours…"))
                                      : model.mode == .emoji ? String(localized: "Cœur, fusée, flèche, euro…")
                                      : model.mode == .agenda ? String(localized: "Rechercher un rendez-vous…")
                                      : model.mode == .project ? String(localized: "Chercher dans le projet…")
@@ -2409,9 +2450,9 @@ struct LauncherView: View {
                                      : String(localized: "Rechercher des apps, des commandes, calculer… (> terminal, : emoji)"))
             if model.mode == .library {
                 // Question posée à l'IA sans passage à l'appui : ce n'est pas une recherche dans les bibliothèques.
-                let plain = model.answering && model.answer.open && model.answer.passages.isEmpty
+                let plain = model.answering && model.answer.open && model.answer.passages.isEmpty, weather = model.answering && model.answer.direct
                 HStack(spacing: 6) {
-                    Image(systemName: plain ? "sparkles" : "books.vertical.fill").font(.system(size: 11, weight: .semibold))
+                    Image(systemName: weather ? "cloud.sun.fill" : plain ? "sparkles" : "books.vertical.fill").font(.system(size: 11, weight: .semibold))
                     Text(plain ? model.answer.providerTitle
                          : model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques"))
                         .lineLimit(1)
@@ -2419,7 +2460,7 @@ struct LauncherView: View {
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                 .atMost(200)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill((plain ? Color.orange : Color.green).opacity(0.28)))
+                .background(Capsule().fill((weather ? Color.blue : plain ? .orange : .green).opacity(0.28)))
             } else if model.mode == .terminal {
                 Text(ShellSession.shared.shortDirectory).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .lineLimit(1).truncationMode(.head).atMost(180)

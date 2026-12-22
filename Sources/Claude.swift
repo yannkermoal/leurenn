@@ -25,6 +25,8 @@ enum ClaudeConfig {
     static let pictureCount = 2
     /// Recherche Web de Claude pour une question posée sans passage à l'appui (facturée à la recherche ; activée par défaut).
     static var searchesWeb: Bool { UserDefaults.standard.object(forKey: "answerWeb") as? Bool ?? true }
+    /// Schémas, graphiques et tableaux dessinés dans les réponses (activés par défaut).
+    static var drawsVisuals: Bool { UserDefaults.standard.object(forKey: "answerVisuals") as? Bool ?? true }
     /// Recherches au plus pour une question.
     static let webSearchCount = 3
     /// La question part-elle avec la recherche Web ? Claude seulement, et seulement sans document à l'appui.
@@ -209,7 +211,7 @@ final class ClaudeAnswer: ObservableObject {
     private var ownPictures: [SentPicture] = []
 
     /// La réponse est là : une question de suivi peut partir.
-    var canFollowUp: Bool { state == .done && !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && turns.count < Self.maxTurns }
+    var canFollowUp: Bool { state == .done && (!direct || ClaudeConfig.enabled && ClaudeConfig.ready) && !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && turns.count < Self.maxTurns }
 
     private var task: Task<Void, Never>?
     /// Index du bloc dans le flux → index du segment.
@@ -231,6 +233,20 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     var plainText: String { segments.map(\.text).joined() }
+    /// La réponse telle qu'elle se colle ailleurs : la météo y devient une phrase, avec sa source.
+    var copyText: String { ClaudeRender.copyText(plainText) }
+    /// Carte ouverte depuis le lanceur, sans IA (« météo Lyon »).
+    @Published private(set) var direct = false
+
+    func showWeather(_ question: String, _ query: WeatherQuery) {
+        begin(question, passages: [])
+        open = true
+        direct = true
+        providerTitle = String(localized: "Météo")
+        modelName = WeatherStore.source.title
+        segments = [Segment(text: "```meteo\nville: \(query.city)\njour: \(query.day)\n```")]
+        state = .done
+    }
 
     /// `open` : question posée depuis la recherche, à laquelle l'IA peut répondre sans passage.
     func ask(_ question: String, passages: [PassageHit], open: Bool = false) {
@@ -458,7 +474,7 @@ final class ClaudeAnswer: ObservableObject {
             "stream": true,
             "fallbacks": "default",
             "output_config": ["effort": "low"],
-            "system": visionInstructions,
+            "system": visionInstructions + visualRule(weather: false),
             "messages": messages,
         ]
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
@@ -476,7 +492,7 @@ final class ClaudeAnswer: ObservableObject {
         let picture: [String: Any] = ["inline_data": ["mime_type": image.mediaType, "data": image.data]]
         let contents = geminiConversation(history, question) { i, text in (i == 0 ? [picture] : []) + [["text": text]] }
         let body: [String: Any] = [
-            "system_instruction": ["parts": [["text": visionInstructions]]],
+            "system_instruction": ["parts": [["text": visionInstructions + visualRule(weather: false)]]],
             "contents": contents,
             "generationConfig": ["maxOutputTokens": 8000],
         ]
@@ -506,6 +522,7 @@ final class ClaudeAnswer: ObservableObject {
         queryBlocks = [:]
         afterSearch = false
         open = false
+        direct = false
         self.question = question
         self.passages = passages
         local = ClaudeConfig.provider == .local
@@ -539,6 +556,31 @@ final class ClaudeAnswer: ObservableObject {
     et explique ce qu'elle montre (les éléments, leurs liens, le sens de lecture). Sinon résume d'après le texte lu, \
     sans inventer ce que tu ne vois pas.
     """
+
+    /// Ce que l'app sait dessiner. Les chiffres de la météo ne passent jamais par l'IA : elle nomme la ville, l'app fait le reste.
+    static func visualRule(weather: Bool) -> String {
+        var rule = ""
+        if ClaudeConfig.drawsVisuals {
+            rule += """
+             L'app dessine tes schémas et graphiques. Quand un dessin se comprend mieux qu'un texte (architecture, étapes, \
+            échanges entre systèmes, états, chronologie, répartition, évolution chiffrée), ou quand on te le demande, ajoute \
+            un seul bloc ```mermaid, de type flowchart, sequenceDiagram, stateDiagram-v2, mindmap, timeline, pie ou xychart-beta, \
+            sans style ni couleur, avec 15 éléments au plus et des étiquettes courtes en français, entre guillemets dès \
+            qu'elles contiennent une ponctuation. Pour xychart-beta : title "…", x-axis ["…", "…"], y-axis "unité", puis \
+            bar "nom de la série" [1, 2] ou line "nom de la série" [1, 2]. Ne mets dans un graphique que des chiffres que tu \
+            connais ou que les passages donnent. Pour comparer plusieurs choses selon plusieurs critères, fais un tableau Markdown. \
+            N'annonce pas le dessin et ne redis pas en texte tout ce qu'il montre.
+            """
+        }
+        if weather, WeatherStore.enabled {
+            rule += """
+             Si on te demande la météo d'une ville, écris une phrase courte puis un bloc ```meteo contenant deux lignes, \
+            « ville: Lyon, France » et « jour: aujourd'hui » (ou demain, samedi…) : l'app y affiche les prévisions en direct, sur sept jours. \
+            Laisse « ville: » vide si aucune ville n'est donnée. N'écris aucun chiffre de météo toi-même et ne cherche pas la météo sur le Web.
+            """
+        }
+        return rule.inAppLanguage
+    }
 
     private static let instructions = """
     Tu aides quelqu'un qui code à retrouver une notion dans ses propres documents (cours, documentation, notes). \
@@ -598,8 +640,19 @@ final class ClaudeAnswer: ObservableObject {
             messages.append(["role": "user", "content": content(i, turn.question)])
             messages.append(["role": "assistant", "content": [["type": "text", "text": turn.text.trimmingCharacters(in: .whitespacesAndNewlines)]]])
         }
-        messages.append(["role": "user", "content": content(history.count, question)])
+        messages.append(["role": "user", "content": content(history.count, shownWeather(history) + question)])
         return messages
+    }
+
+    /// Les prévisions affichées plus haut, que l'IA n'a pas vues : sans elles, « et dimanche ? » resterait sans réponse.
+    static func shownWeather(_ history: [Turn]) -> String {
+        let texts = history.flatMap { ClaudeRender.weatherQueries(in: $0.text) }.compactMap { query in
+            WeatherStore.known(query.city).map { report in
+                "\(report.place.name) : maintenant \(Temperature.text(report.now.temperature)), \(report.now.sky.title) ; "
+                    + report.days.indices.map { "\(report.name(of: $0, long: true)) \(report.days[$0].sky.title), \(Temperature.text(report.days[$0].low)) à \(Temperature.text(report.days[$0].high)), pluie \(Int(report.days[$0].rain * 100)) %" }.joined(separator: " ; ")
+            }
+        }
+        return texts.isEmpty ? "" : "Prévisions déjà affichées à l'écran (tu peux t'appuyer dessus) :\n" + texts.joined(separator: "\n") + "\n\nQuestion : "
     }
 
     private static func geminiConversation(_ history: [Turn], _ question: String, parts: (Int, String) -> [[String: Any]]) -> [[String: Any]] {
@@ -608,7 +661,7 @@ final class ClaudeAnswer: ObservableObject {
             contents.append(["role": "user", "parts": parts(i, turn.question)])
             contents.append(["role": "model", "parts": [["text": turn.text]]])
         }
-        contents.append(["role": "user", "parts": parts(history.count, question)])
+        contents.append(["role": "user", "parts": parts(history.count, shownWeather(history) + question)])
         return contents
     }
 
@@ -661,9 +714,9 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     private static func system(open: Bool, numbered: Bool, web: Bool = false) -> String {
-        guard open else { return numbered ? localInstructions : instructions }
-        if web { return webInstructions }
-        return numbered ? openInstructions + numberingRule : openInstructions
+        guard open else { return (numbered ? localInstructions : instructions) + visualRule(weather: false) }
+        if web { return webInstructions + visualRule(weather: true) }
+        return (numbered ? openInstructions + numberingRule : openInstructions) + visualRule(weather: true)
     }
 
     /// Message envoyé aux modèles qui reçoivent les passages numérotés dans le texte.
@@ -719,7 +772,7 @@ final class ClaudeAnswer: ObservableObject {
             messages.append(["role": "assistant", "content": turn.text])
             first += turn.passages.count
         }
-        let prompt = numberedPrompt(question: question, passages: passages, from: first)
+        let prompt = numberedPrompt(question: shownWeather(history) + question, passages: passages, from: first)
         let model = LocalServer.chatModel
         // Qwen 3 : réponse directe, sans phase de réflexion (plus rapide sur un Mac).
         let noThink = model.lowercased().contains("qwen3") ? " /no_think" : ""
@@ -1008,7 +1061,8 @@ struct ClaudeAnswerView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                header
+                // Une carte météo seule porte déjà tout : sans en-tête, elle tient entière dans la fenêtre.
+                if !answer.direct { header }
                 if let image = answer.image {
                     Image(decorative: image, scale: 2).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                         .frame(maxHeight: 110, alignment: .leading)
@@ -1017,7 +1071,7 @@ struct ClaudeAnswerView: View {
                 }
                 ForEach(answer.turns) { turn in
                     asked(turn.question)
-                    blocks(ClaudeRender.blocks(text: turn.text)).opacity(0.75)
+                    blocks(ClaudeRender.blocks(text: turn.text), old: true)
                     Divider().opacity(0.4)
                 }
                 if !answer.turns.isEmpty { asked(answer.question).id("suivi") }
@@ -1062,7 +1116,7 @@ struct ClaudeAnswerView: View {
                 }
                 pictures
                 if answer.sourceCount > 0 { sources }
-                else if answer.open, answer.state == .done {
+                else if answer.open, !answer.direct, answer.state == .done {
                     Label(answer.webSearches > 0 ? String(localized: "Réponse de l'IA après recherche sur le Web, sans page citée")
                           : String(localized: "Réponse de l'IA, sans document à l'appui"), systemImage: "sparkles")
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.orange.opacity(0.9))
@@ -1113,13 +1167,22 @@ struct ClaudeAnswerView: View {
 
     private var content: some View { blocks(ClaudeRender.blocks(answer)) }
 
-    private func blocks(_ list: [ClaudeRender.Block]) -> some View {
+    /// `old` : réponse d'une question précédente, un peu en retrait (les dessins, eux, gardent leurs couleurs).
+    private func blocks(_ list: [ClaudeRender.Block], old: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(list.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .prose(let text):
                     Text(text).font(.system(size: 13.5)).lineSpacing(3).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true).opacity(old ? 0.75 : 1)
+                case .visual(let visual, let code): VisualCard(visual: visual, code: code)
+                case .table(let table): AnswerTableView(table: table)
+                case .weather(let query): WeatherCard(query: query)
+                case .pending(let text):
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    }
                 case .code(let code):
                     Text(code).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -1212,7 +1275,12 @@ struct ClaudeAnswerView: View {
 /// Mise en forme de la réponse : texte (Markdown en ligne) et blocs de code,
 /// avec un numéro cliquable après chaque passage cité.
 enum ClaudeRender {
-    enum Block { case prose(AttributedString), code(String) }
+    enum Block {
+        case prose(AttributedString), code(String)
+        case visual(Visual, String), table(AnswerTable), weather(WeatherQuery)
+        /// Dessin dont le texte arrive encore.
+        case pending(String)
+    }
 
     private static let open: Character = "\u{E000}", close: Character = "\u{E001}"
 
@@ -1224,13 +1292,48 @@ enum ClaudeRender {
             for source in segment.sources { if let n = numbers[source] { raw += "\(open)\(n)\(close)" } }
             for page in segment.web { raw += "\(open)\(answer.cited.count + page + 1)\(close)" }
         }
-        return blocks(text: raw)
+        return blocks(text: raw, streaming: answer.state == .streaming)
     }
 
-    static func blocks(text raw: String) -> [Block] {
+    private static func language(_ part: String) -> String {
+        part.prefix { !$0.isNewline }.trimmingCharacters(in: .whitespaces).lowercased()
+    }
+    private static let weatherNames: Set<String> = ["meteo", "météo", "weather"]
+
+    /// Cartes météo d'une réponse, dans l'ordre.
+    static func weatherQueries(in raw: String) -> [WeatherQuery] {
+        raw.components(separatedBy: "```").enumerated().filter { $0.offset % 2 == 1 && weatherNames.contains(language($0.element)) }
+            .map { WeatherQuery(block: $0.element) }
+    }
+
+    static func copyText(_ raw: String) -> String {
+        var parts = raw.components(separatedBy: "```")
+        for i in parts.indices where i % 2 == 1 {
+            guard weatherNames.contains(language(parts[i])) else { parts[i] = "```" + parts[i] + "```"; continue }
+            let query = WeatherQuery(block: parts[i])
+            parts[i] = WeatherStore.known(query.city).map { report in
+                "\(report.place.name) · \(report.summary(day: query.day))\n\(report.advice(for: query.day)) (\(report.source.title))"
+            } ?? query.city
+        }
+        return parts.joined()
+    }
+
+    static func blocks(text raw: String, streaming: Bool = false) -> [Block] {
         var result: [Block] = []
-        for (i, part) in raw.components(separatedBy: "```").enumerated() {
+        let parts = raw.components(separatedBy: "```")
+        for (i, part) in parts.enumerated() {
             if i % 2 == 1 {
+                let name = language(part), body = part.drop { !$0.isNewline }.dropFirst()
+                    .replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
+                let arriving = streaming && i == parts.count - 1
+                if name == "mermaid", ClaudeConfig.drawsVisuals {
+                    if arriving { result.append(.pending(String(localized: "Dessin en cours…"))); continue }
+                    if let visual = Visual.parse(body) { result.append(.visual(visual, body.trimmingCharacters(in: .newlines))); continue }
+                }
+                if weatherNames.contains(name), WeatherStore.enabled {
+                    result.append(arriving ? .pending(String(localized: "Lecture de la météo…")) : .weather(WeatherQuery(block: body)))
+                    continue
+                }
                 // Bloc de code : la première ligne peut nommer le langage.
                 var lines = part.components(separatedBy: "\n")
                 if let first = lines.first, !first.contains(" "), lines.count > 1 { lines.removeFirst() }
@@ -1247,11 +1350,19 @@ enum ClaudeRender {
                    case .prose(let previous) = result[last] {
                     result[last] = .prose(previous + prose(text))
                 } else {
-                    result.append(.prose(prose(text)))
+                    for piece in AnswerTable.split(text) {
+                        guard let rows = piece.table else { result.append(.prose(prose(piece.text))); continue }
+                        let plain = rows.map { $0.map { String(prose($0.replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)).characters) }.joined(separator: "\t") }
+                        result.append(.table(AnswerTable(head: rows[0].map(cell), rows: rows.dropFirst().map { $0.map(cell) }, sides: piece.sides, plain: plain.joined(separator: "\n"))))
+                    }
                 }
             }
         }
         return result
+    }
+
+    private static func cell(_ text: String) -> AttributedString {
+        prose(text.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression))
     }
 
     private static func prose(_ text: String) -> AttributedString {
