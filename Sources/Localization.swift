@@ -59,8 +59,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
 /// Réglage « Langue » (Réglages › Général) : les lignes de la section, posée dans la fenêtre des réglages.
 struct LanguageSetting: View {
-    @State private var chosen = AppLanguage.chosen
-    @State private var changed = false
+    @ViewState private var chosen = AppLanguage.chosen
+    @ViewState private var changed = false
 
     var body: some View {
         Picker("Langue de Touch Present", selection: $chosen) {

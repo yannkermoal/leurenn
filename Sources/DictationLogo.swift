@@ -231,9 +231,9 @@ final class VoiceLevel {
 /// Choix du logo : les vignettes montrent la voix en direct sur celle qui est choisie ou survolée.
 struct DictationLogoPicker: View {
     @Binding var selection: String
-    @State private var hovered: DictationLogo?
+    @ViewState private var hovered: DictationLogo?
     /// Fenêtre des réglages fermée ou couverte : l'aperçu s'arrête, il use sinon du processeur sans être vu.
-    @State private var visible = true
+    @ViewState private var visible = true
 
     var body: some View {
         let chosen = DictationLogo(rawValue: selection) ?? .echo

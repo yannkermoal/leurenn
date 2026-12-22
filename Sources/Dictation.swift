@@ -618,7 +618,7 @@ final class OrbWindow: NSPanel {
 /// Le logo choisi : il suit la voix pendant l'enregistrement, et s'agite pendant la transcription.
 struct OrbView: View {
     @ObservedObject var controller: DictationController
-    @State private var voice = VoiceLevel()
+    @ViewState private var voice = VoiceLevel()
 
     var body: some View {
         // Fenêtre cachée entre deux dictées : rien ne se redessine.

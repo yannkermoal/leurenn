@@ -154,8 +154,8 @@ struct AsyncThumbnail: View {
     let url: URL
     /// Plus grand côté, en pixels.
     let side: Int
-    @State private var image: NSImage?
-    @State private var failed = false
+    @ViewState private var image: NSImage?
+    @ViewState private var failed = false
 
     private static let cache = NSCache<NSString, NSImage>()
 

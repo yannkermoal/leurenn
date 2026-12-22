@@ -367,7 +367,7 @@ final class ShellSession: ObservableObject {
 struct TerminalBrowser: View {
     @ObservedObject var session: ShellSession
     /// Taille de la sortie au dernier défilement : sans nouvelle ligne, la vue ne bouge pas (relecture, sélection).
-    @State private var followed = 0
+    @ViewState private var followed = 0
 
     var body: some View {
         ScrollViewReader { proxy in

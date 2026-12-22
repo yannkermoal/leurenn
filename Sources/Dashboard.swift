@@ -620,7 +620,7 @@ private struct Legend: View {
 private struct ProjectsTab: View {
     @ObservedObject var model: DashboardModel
     /// Liste « Temps sans projet » dépliée au-delà des premières lignes.
-    @State private var showAllUnassigned = false
+    @ViewState private var showAllUnassigned = false
     /// Lignes montrées d'emblée dans « Temps sans projet ».
     static let unassignedShown = 8
 

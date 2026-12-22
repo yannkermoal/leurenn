@@ -1470,7 +1470,7 @@ struct ShortcutsEditor: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject private var store = ShortcutStore.shared
     /// Refus affiché sous la ligne : la combinaison tapée sert déjà à autre chose dans l'app.
-    @State private var refusals: [Shortcut: String] = [:]
+    @ViewState private var refusals: [Shortcut: String] = [:]
 
     var body: some View {
         Section {
