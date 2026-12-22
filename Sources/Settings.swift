@@ -70,6 +70,7 @@ final class Settings {
             "dictationLanguage": "fr-FR",
             "dictationShortcut": "optionSpace",
             "dictationSounds": true,
+            "dictationLogo": "echo",
             "restoreClipboard": true,
             "meetingSummary": true,
             "meetingOnlineSummary": false,
@@ -195,6 +196,8 @@ final class Settings {
     var dictationShortcut: String {
         get { defaults.string(forKey: "dictationShortcut") ?? "optionSpace" } set { set(newValue, "dictationShortcut") }
     }
+    /// Logo affiché pendant la dictée (voir `DictationLogo`).
+    var dictationLogo: String { get { defaults.string(forKey: "dictationLogo") ?? "echo" } set { set(newValue, "dictationLogo") } }
     var dictationSounds: Bool { get { bool("dictationSounds") } set { set(newValue, "dictationSounds") } }
     /// Remettre le presse-papiers d'avant après avoir collé la dictée.
     var restoreClipboard: Bool { get { bool("restoreClipboard") } set { set(newValue, "restoreClipboard") } }

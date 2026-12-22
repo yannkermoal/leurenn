@@ -125,8 +125,9 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   `⌃⌥ Espace`, ou une touche seule (`⌥` droite, `⌘` droite, `fn`).
 - **⇥ pendant la dictée** : choisir ce que l'on fait du texte (⇧⇥ revient) : coller tel quel, corriger,
   mettre en e-mail ou en liste à puces, traduire en anglais (avec une IA réglée), créer un post-it ou chercher
-  dans le lanceur. Le choix s'affiche sous l'orbe.
-- **Orbe animée** en bas de l'écran : elle respire avec votre voix, puis tourne pendant la transcription
+  dans le lanceur. Le choix s'affiche sous le logo.
+- **Logo animé** en bas de l'écran, qui suit votre voix puis s'agite pendant la transcription. Sept dessins au choix dans
+  Réglages › Dictée : Écho (par défaut), Perle noire, Fil vivant, Goutte, Cœur d'anneau, Couronne et Anneau
 - **Plusieurs modèles, tous sur le Mac**, téléchargés d'un clic depuis les réglages :
   - **Parakeet Ultra** (par défaut, 740 Mo) : très rapide et précis, 25 langues européennes
   - **Cohere Transcribe 2** (2,35 Go) : le plus précis, 14 langues, et sa version **Nano** (528 Mo)
@@ -470,7 +471,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous |
 | `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
 | `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |
-| `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et orbe, réunions |
+| `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `DictationLogo.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et son logo, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.

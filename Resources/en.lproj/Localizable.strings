@@ -220,6 +220,7 @@
 "Analysé sur ce Mac" = "Analyzed on this Mac";
 "Anglais" = "English";
 "Animaux et nature" = "Animals and nature";
+"Anneau" = "Ring";
 "Annoter" = "Annotate";
 "Annoter (double-clic ou E)" = "Annotate (double-click or E)";
 "Annoter (ou E)" = "Annotate (or E)";
@@ -527,11 +528,13 @@
 "Couper" = "Cut";
 "Couper / rétablir le son" = "Mute / unmute";
 "Courants" = "Popular";
+"Couronne" = "Crown";
 "Crayon" = "Pen";
 "Créer un post-it avec les actions à faire" = "Create a sticky note with the action items";
 "Créez votre premier projet" = "Create your first project";
 "Curseur" = "Cursor";
 "Curseur et clics" = "Cursor and clicks";
+"Cœur d'anneau" = "Ring Core";
 "Cœur, fusée, flèche, euro…" = "Heart, rocket, arrow, euro…";
 "Dans %@ · Terminal" = "In %@ · Terminal";
 "Dans %@, dans le Terminal." = "In %@, in Terminal.";
@@ -734,6 +737,7 @@
 "Fichiers cachés affichés." = "Hidden files are now visible.";
 "Fichiers cachés masqués." = "Hidden files are hidden again.";
 "Fichiers trouvés" = "Files found";
+"Fil vivant" = "Living Thread";
 "Fin" = "End";
 "Fin de la pause" = "Break over";
 "Fin de saisie" = "End of input";
@@ -773,6 +777,7 @@
 "Google AI Studio : %@" = "Google AI Studio: %@";
 "Google AI Studio est injoignable (%@)." = "Google AI Studio can’t be reached (%@).";
 "Google AI Studio injoignable (%@)." = "Google AI Studio can’t be reached (%@).";
+"Goutte" = "Drop";
 "Grand" = "Large";
 "Grande" = "Large";
 "Général" = "General";
@@ -898,6 +903,7 @@
 "Le texte dicté est collé tel quel. %@" = "The dictated text was pasted as is. %@";
 "Le travail compte pour la concentration et le score ; les distractions sont bloquées pendant une session." = "Work counts toward focus and the score; distractions are blocked during a session.";
 "Le téléphone doit être sur le même réseau Wi-Fi." = "The phone must be on the same Wi-Fi network.";
+"Le verre lui-même se déforme avec la voix." = "The glass itself changes shape with your voice.";
 "Lecture du projet…" = "Reading the project…";
 "Lecture du son impossible." = "Couldn’t read the audio.";
 "Lecture du son interrompue." = "Reading the audio was interrupted.";
@@ -914,6 +920,7 @@
 "Les titres des fenêtres demandent « Enregistrement de l'écran » ; l'adresse des sites, « Automatisation » du navigateur. Les apps ignorées et la navigation privée ne sont jamais détaillées. Rien n'est envoyé sur Internet." = "Window titles require “Screen Recording”; website URLs require the browser’s “Automation”. Ignored apps and private browsing are never detailed. Nothing is sent over the Internet.";
 "Les touches ne s'affichent jamais dans les champs de mot de passe ni dans les apps ignorées." = "Keystrokes are never shown in password fields or in ignored apps.";
 "Les touches tapées, affichées à l'écran pendant une présentation." = "Your keystrokes, shown on screen during a presentation.";
+"Les traits de voix, rangés en cercle." = "The voice bars, arranged in a circle.";
 "Les éléments de la corbeille seront supprimés définitivement." = "The items in the Trash will be permanently deleted.";
 "Les éléments épinglés sont gardés. Cette action est définitive." = "Pinned items are kept. This can’t be undone.";
 "Levez-vous, étirez-vous, regardez au loin. Vous reprendrez plus frais." = "Stand up, stretch, look into the distance. You’ll come back refreshed.";
@@ -925,6 +932,7 @@
 "Limite de l'offre gratuite de Google atteinte : la vectorisation reprendra plus tard, ou passez à l'offre payante dans AI Studio." = "Google free tier limit reached: embedding will resume later, or switch to the paid tier in AI Studio.";
 "Lire aussi cette app…" = "Also read this app…";
 "Liste de tâches" = "To-do list";
+"Logo pendant la dictée" = "Logo while dictating";
 "Loupe" = "Magnifier";
 "Ma journée" = "My Day";
 "Ma journée : temps et score" = "My Day: time and score";
@@ -1102,6 +1110,7 @@
 "Pauses de plus de %lld s : %lld" = "Pauses longer than %lld s: %lld";
 "Pendant le dessin" = "While drawing";
 "Pendant une réunion ou une vidéo" = "During a meeting or a video";
+"Perle noire" = "Black Pearl";
 "Petit" = "Small";
 "Petite" = "Small";
 "Pictogrammes" = "Pictograms";
@@ -1497,6 +1506,8 @@
 "Transformer en diaporama avec l'IA (Claude ou Gemini) : un nouveau post-it, prêt à présenter" = "Turn into a slideshow with AI (Claude or Gemini): a new sticky note, ready to present";
 "Travail" = "Work";
 "Triangle" = "Triangle";
+"Trois fils nus, que la voix fait onduler." = "Three bare threads that ripple with your voice.";
+"Trois fils vivent à l'intérieur de la perle." = "Three threads live inside the pearl.";
 "Trop de demandes d'un coup : réessayez dans un instant." = "Too many requests at once: try again in a moment.";
 "Trop de demandes à Voyage AI : nouvel essai dans un instant." = "Too many requests to Voyage AI: retrying in a moment.";
 "Trousseau de ce Mac" = "This Mac’s keychain";
@@ -1530,9 +1541,11 @@
 "Un raccourci ouvre l'app, ou la masque si elle est déjà devant. Par exemple ⌃⌥⌘S pour Safari." = "A shortcut opens the app, or hides it if it’s already in front. For example ⌃⌥⌘S for Safari.";
 "Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Lancé par un partage d'écran (Zoom, Meet, Teams, Webex…), il s'arrête tout seul à la fin du partage. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer." = "One shortcut gets the screen ready before you share it; pressing it again puts everything back. When started by screen sharing (Zoom, Meet, Teams, Webex…), it stops on its own when sharing ends. Do Not Disturb is set in Control Center: macOS doesn’t let apps turn it on.";
 "Un reranker relit la question avec chacun des %lld premiers passages et les reclasse : la réponse s'appuie sur les plus pertinents, même sans recherche par le sens. Pour du français, bge-reranker-v2-m3 avec un serveur TEI sur une machine du réseau. Si le reranker ne répond pas, le classement habituel reste." = "A reranker rereads the question with each of the first %lld passages and reranks them: the answer relies on the most relevant ones, even without search by meaning. For French, bge-reranker-v2-m3 with a TEI server on a machine on your network. If the reranker doesn’t respond, the usual ranking stays.";
+"Un seul fil irisé ondule autour de la perle." = "A single iridescent thread ripples around the pearl.";
 "Un silence de %lld s : un passage à mieux préparer ?" = "A %lld s silence: a passage worth rehearsing more?";
 "Un site (« github.com/dupont »), une app (« Figma ») ou un mot présent dans le titre de la fenêtre (nom du dossier, du dépôt, du document…)." = "A site (“github.com/smith”), an app (“Figma”), or a word in the window title (folder, repository, document name…).";
 "Une clé API Claude commence par « sk-ant- »." = "A Claude API key starts with “sk-ant-”.";
+"Une perle ; des fils s'en détachent quand vous parlez." = "A pearl; threads drift away from it as you speak.";
 "Une réponse courte sur 8 passages." = "A short answer from 8 passages.";
 "Une réponse courte sur les %lld meilleurs passages, en un seul appel. Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle." = "A short answer from the %lld best passages, in a single call. The launcher’s answer mode commands switch modes at any time. In search, depuis:2025 or avant:2024-06 keeps only files modified in that range.";
 "Une réponse rédigée à partir de ces passages, avec ses sources" = "An answer written from these passages, with its sources";
@@ -1546,6 +1559,7 @@
 "Vectorisation : %lld passages sur %lld…" = "Embedding: %lld of %lld passages…";
 "Vectorise une phrase d'essai avec ce modèle." = "Embeds a test sentence with this model.";
 "Vectoriser maintenant" = "Embed now";
+"Verre noir, filet fin et traits de voix." = "Black glass, a fine rim and voice bars.";
 "Verrouiller l'écran" = "Lock screen";
 "Version %@ disponible" = "Version %@ available";
 "Version %@ prête : installée au prochain redémarrage" = "Version %@ ready: installs at next restart";
@@ -1697,6 +1711,7 @@
 "Échap pour quitter" = "Esc to exit";
 "Échec de l'enregistrement" = "Couldn’t save";
 "Échec du téléchargement (%lld)" = "Download failed (%lld)";
+"Écho" = "Echo";
 "Économiseur d'écran" = "Screen Saver";
 "Écouter le son de l'ordinateur : chaque question entendue affiche sa réponse (⌘L)" = "Listen to the computer’s sound: each question heard brings up its answer (⌘L)";
 "Écouter le son de l'ordinateur dès l'ouverture du prompteur" = "Listen to the computer’s sound as soon as the teleprompter opens";

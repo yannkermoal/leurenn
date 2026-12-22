@@ -615,39 +615,18 @@ final class OrbWindow: NSPanel {
     }
 }
 
-/// L'orbe : elle respire avec la voix pendant l'enregistrement, tourne pendant la transcription.
+/// Le logo choisi : il suit la voix pendant l'enregistrement, et s'agite pendant la transcription.
 struct OrbView: View {
     @ObservedObject var controller: DictationController
+    @State private var voice = VoiceLevel()
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 60)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let transcribing = controller.phase == .transcribing
-            let level = CGFloat(controller.level)
-            let breathe = transcribing ? 0.92 + 0.05 * sin(t * 5) : 1 + level * 0.45 + 0.03 * sin(t * 2.4)
-            let colors: [Color] = transcribing
-                ? [.cyan, .blue, .purple, .cyan]
-                : [Color(red: 0.55, green: 0.35, blue: 1), .pink, .orange, Color(red: 0.3, green: 0.6, blue: 1),
-                   Color(red: 0.55, green: 0.35, blue: 1)]
             ZStack {
-                // Halo
-                Circle()
-                    .fill(AngularGradient(colors: colors, center: .center, angle: .radians(t * 1.4)))
-                    .frame(width: 46, height: 46)
-                    .scaleEffect(breathe * 1.25)
-                    .blur(radius: 14)
-                    .opacity(0.45 + Double(level) * 0.5)
-                // Corps
-                Circle()
-                    .fill(AngularGradient(colors: colors, center: .center,
-                                          angle: .radians(transcribing ? t * 6 : t * 1.4)))
-                    .overlay(
-                        Circle().fill(RadialGradient(colors: [.white.opacity(0.75), .clear], center: .init(x: 0.35, y: 0.3),
-                                                     startRadius: 0, endRadius: 22)))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8))
-                    .frame(width: 40, height: 40)
-                    .scaleEffect(breathe)
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+                DictationLogoView(logo: DictationLogo.current, time: t.truncatingRemainder(dividingBy: 3600),
+                                  level: voice.next(transcribing ? 0 : Double(controller.level), at: t), busy: transcribing)
                 if controller.locked {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 9, weight: .bold))
@@ -680,7 +659,6 @@ struct OrbView: View {
                     .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: controller.level)
             .animation(.easeOut(duration: 0.15), value: controller.treatment)
         }
     }

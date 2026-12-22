@@ -945,6 +945,9 @@ private struct SettingsDetail: View {
             Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule. ⇥ pendant la dictée : corriger, mettre en e-mail ou en liste, traduire, créer un post-it ou chercher dans le lanceur.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+        Section("Logo pendant la dictée") {
+            DictationLogoPicker(selection: bind(\.dictationLogo))
+        }
         Section("Modèle de transcription") {
             ForEach(TranscriptionModel.recommended) { m in
                 ModelRow(model: m, selected: selected == m) { s.dictationModel = m.rawValue }
