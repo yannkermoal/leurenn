@@ -584,9 +584,13 @@ private struct DockGrip: View {
     @StateObject private var hover = DockHoverState()
 
     var body: some View {
+        let grabbed = hover.on || model.drag != 0
+        // Posée hors du verre, sur n'importe quel fond : le cœur clair se voit sur du sombre, le bord sombre sur du clair.
         Capsule()
-            .fill(Color.white.opacity(hover.on || model.drag != 0 ? 0.55 : 0.22))
+            .fill(Color.white.opacity(grabbed ? 0.95 : 0.6))
             .frame(width: hover.on ? 26 : 20, height: 4)
+            .padding(1)
+            .background(Capsule().fill(Color.black.opacity(grabbed ? 0.6 : 0.5)))
             .frame(width: DockController.railWidth, height: 14)
             .contentShape(Rectangle())
             .onHover { inside in
