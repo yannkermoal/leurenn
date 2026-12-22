@@ -474,6 +474,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `DictationLogo.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et son logo, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
+| `Tools/make-dmg.sh`, `Tools/DiskImageLayout.swift` | image disque d'installation : fond, flèche et place des icônes |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
 

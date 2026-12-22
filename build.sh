@@ -144,16 +144,10 @@ case "${1:-}" in
     fi
     echo "✅ $ZIP (mises à jour automatiques)"
 
-    # Image disque pour une première installation : l'app et un raccourci vers Applications.
+    # Image disque pour une première installation : on glisse l'app sur Applications (Tools/make-dmg.sh).
     # Ouverte depuis l'image, l'app propose aussi de se ranger toute seule (AppMover.swift).
     DMG="$BUILD_DIR/TouchPresent-$VERSION.dmg"
-    STAGE="$BUILD_DIR/dmg"
-    rm -rf "$STAGE" "$DMG"
-    mkdir -p "$STAGE"
-    ditto "$APP" "$STAGE/$APP_NAME.app"
-    ln -s /Applications "$STAGE/Applications"
-    hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
-    rm -rf "$STAGE"
+    Tools/make-dmg.sh "$APP" "$DMG"
     if [ -n "$IDENTITY" ]; then
       codesign --force --timestamp --sign "$SIGN" "$DMG"
     fi
