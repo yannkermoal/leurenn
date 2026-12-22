@@ -191,6 +191,26 @@ final class ClaudeAnswer: ObservableObject {
     @Published private(set) var reportURL: URL?
     @Published private(set) var deep: DeepResult?
 
+    /// Une question déjà répondue de la conversation, avec ce qui était parti avec elle.
+    struct Turn: Identifiable {
+        let id: Int
+        let question: String
+        let text: String
+        /// Ses propres passages : ils suivent ceux des questions d'avant dans `ClaudeAnswer.passages`.
+        var passages: [PassageHit] = []
+        var pictures: [SentPicture] = []
+    }
+    /// Questions précédentes, quand on enchaîne avec une question de suivi.
+    @Published private(set) var turns: [Turn] = []
+    /// Au-delà, chaque question renverrait trop de texte : on repart d'une nouvelle question.
+    static let maxTurns = 10
+    /// Passages et images partis avec la question en cours seulement.
+    private var ownPassages: [PassageHit] = []
+    private var ownPictures: [SentPicture] = []
+
+    /// La réponse est là : une question de suivi peut partir.
+    var canFollowUp: Bool { state == .done && !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && turns.count < Self.maxTurns }
+
     private var task: Task<Void, Never>?
     /// Index du bloc dans le flux → index du segment.
     private var blocks: [Int: Int] = [:]
@@ -215,7 +235,33 @@ final class ClaudeAnswer: ObservableObject {
     /// `open` : question posée depuis la recherche, à laquelle l'IA peut répondre sans passage.
     func ask(_ question: String, passages: [PassageHit], open: Bool = false) {
         begin(question, passages: passages)
+        ownPassages = passages
         self.open = open
+        send(question, passages: passages, history: [])
+    }
+
+    /// Question de suivi : les questions et réponses d'avant repartent avec elle. `fresh` : passages trouvés pour elle,
+    /// ajoutés à ceux déjà envoyés.
+    func followUp(_ question: String, passages fresh: [PassageHit]) {
+        guard canFollowUp else { return }
+        let history = turns + [Turn(id: turns.count, question: self.question, text: plainText, passages: ownPassages, pictures: ownPictures)]
+        let (open, image, seen, sent) = (self.open, self.image, passages, sentPictures)
+        let known = Set(seen.map(\.id))
+        let added = fresh.filter { !known.contains($0.id) }
+        begin(question, passages: seen + added)
+        ownPassages = added
+        turns = history
+        if let image {
+            askAbout(image, question, history: history)
+            return
+        }
+        self.open = open
+        sentPictures = sent
+        send(question, passages: added, history: history)
+    }
+
+    private func send(_ question: String, passages: [PassageHit], history: [Turn]) {
+        let open = self.open
         var key = ""
         if gemini {
             guard let found = KeyVault.read(.google) else {
@@ -233,26 +279,31 @@ final class ClaudeAnswer: ObservableObject {
         // Un modèle local ne reçoit que le texte : la plupart ne lisent pas les images.
         let targets = !local && ClaudeConfig.sendsImages ? Self.pictureTargets(passages) : []
         let (gemini, local) = (gemini, local)
-        let web = ClaudeConfig.usesWeb(open: open, passages: passages.count)
+        let web = ClaudeConfig.usesWeb(open: open, passages: self.passages.count)
         self.web = web
         task = Task { [weak self] in
             let pictures = await Self.load(targets, passages: passages)
             guard !Task.isCancelled else { return }
-            if !pictures.isEmpty { await MainActor.run { self?.sentPictures = pictures.map(\.url) } }
+            if !pictures.isEmpty {
+                await MainActor.run {
+                    self?.ownPictures = pictures
+                    self?.sentPictures += pictures.map(\.url)
+                }
+            }
             let request: URLRequest
             if gemini {
-                request = Self.geminiAnswerRequest(question: question, passages: passages, key: key, open: open, pictures: pictures)
+                request = Self.geminiAnswerRequest(question: question, passages: passages, key: key, open: open, pictures: pictures, history: history)
             } else if local {
-                do { request = try Self.localRequest(question: question, passages: passages, open: open) }
+                do { request = try Self.localRequest(question: question, passages: passages, open: open, history: history) }
                 catch {
                     await MainActor.run { self?.fail(error.localizedDescription) }
                     return
                 }
             } else {
-                request = Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, web: web)
+                request = Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, web: web, history: history)
                 if web {
                     // Recherche Web coupée sur le compte : la même question repart sans elle.
-                    await self?.stream(request, withoutWeb: Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures))
+                    await self?.stream(request, withoutWeb: Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, history: history))
                     return
                 }
             }
@@ -297,6 +348,7 @@ final class ClaudeAnswer: ObservableObject {
     /// Mode étendu ou expert : analyste, puis contradicteur et vérifications selon les réglages.
     func askDeep(_ question: String, passages: [PassageHit], mode: AnswerMode) {
         begin(question, passages: passages)
+        ownPassages = passages
         self.mode = mode
         modelName += " · \(mode.title)"
         stage = String(localized: "Préparation des \(passages.count) passages…")
@@ -335,6 +387,10 @@ final class ClaudeAnswer: ObservableObject {
     /// Une question sur une capture d'écran, toujours par une API en ligne : Claude, ou Gemini à défaut.
     func askImage(_ question: String, image: CGImage) {
         begin(question, passages: [])
+        askAbout(image, question, history: [])
+    }
+
+    private func askAbout(_ image: CGImage, _ question: String, history: [Turn]) {
         self.image = image
         local = false
         gemini = false
@@ -349,13 +405,13 @@ final class ClaudeAnswer: ObservableObject {
             providerTitle = "Claude"
             modelName = ClaudeConfig.name(ClaudeConfig.model)
             guard let key = KeyVault.read(.claude) else { state = .failed(String(localized: "Clé Claude illisible dans le trousseau.")); return }
-            request = Self.visionRequest(question: question, image: encoded, key: key)
+            request = Self.visionRequest(question: question, image: encoded, key: key, history: history)
         case .gemini:
             gemini = true
             providerTitle = "Gemini"
             modelName = ClaudeConfig.geminiModel
             guard let key = KeyVault.read(.google) else { state = .failed(String(localized: "Clé Google AI Studio illisible dans le trousseau.")); return }
-            request = Self.geminiVisionRequest(question: question, image: encoded, key: key)
+            request = Self.geminiVisionRequest(question: question, image: encoded, key: key, history: history)
         }
         task = Task { [weak self] in await self?.stream(request) }
     }
@@ -392,7 +448,10 @@ final class ClaudeAnswer: ObservableObject {
     plutôt que de l'inventer.
     """.inAppLanguage
 
-    static func visionRequest(question: String, image: (data: String, mediaType: String), key: String) -> URLRequest {
+    /// L'image accompagne la première question ; celles de suivi ne portent que du texte.
+    static func visionRequest(question: String, image: (data: String, mediaType: String), key: String, history: [Turn] = []) -> URLRequest {
+        let picture: [String: Any] = ["type": "image", "source": ["type": "base64", "media_type": image.mediaType, "data": image.data]]
+        let messages = conversation(history, question) { i, text in (i == 0 ? [picture] : []) + [["type": "text", "text": text]] }
         let body: [String: Any] = [
             "model": ClaudeConfig.model,
             "max_tokens": 8000,
@@ -400,10 +459,7 @@ final class ClaudeAnswer: ObservableObject {
             "fallbacks": "default",
             "output_config": ["effort": "low"],
             "system": visionInstructions,
-            "messages": [["role": "user", "content": [
-                ["type": "image", "source": ["type": "base64", "media_type": image.mediaType, "data": image.data]],
-                ["type": "text", "text": question],
-            ]]],
+            "messages": messages,
         ]
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
@@ -416,13 +472,12 @@ final class ClaudeAnswer: ObservableObject {
         return request
     }
 
-    static func geminiVisionRequest(question: String, image: (data: String, mediaType: String), key: String) -> URLRequest {
+    static func geminiVisionRequest(question: String, image: (data: String, mediaType: String), key: String, history: [Turn] = []) -> URLRequest {
+        let picture: [String: Any] = ["inline_data": ["mime_type": image.mediaType, "data": image.data]]
+        let contents = geminiConversation(history, question) { i, text in (i == 0 ? [picture] : []) + [["text": text]] }
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": visionInstructions]]],
-            "contents": [["role": "user", "parts": [
-                ["inline_data": ["mime_type": image.mediaType, "data": image.data]],
-                ["text": question],
-            ]]],
+            "contents": contents,
             "generationConfig": ["maxOutputTokens": 8000],
         ]
         let model = ClaudeConfig.geminiModel
@@ -440,6 +495,9 @@ final class ClaudeAnswer: ObservableObject {
     func begin(_ question: String, passages: [PassageHit]) {
         cancel()
         image = nil
+        turns = []
+        ownPassages = []
+        ownPictures = []
         sentPictures = []
         web = false
         webSources = []
@@ -502,8 +560,60 @@ final class ClaudeAnswer: ObservableObject {
 
     /// `pictures` : images des passages, jointes après eux (un résultat de recherche ne contient que du texte).
     /// `web` : l'IA peut lancer quelques recherches sur le Web (outil exécuté par Anthropic, pages citées).
+    /// `history` : questions et réponses d'avant, avec leurs passages. Claude numérote ses sources sur toute la
+    /// conversation, dans l'ordre d'apparition : le même que celui de `passages`.
     static func request(question: String, passages: [PassageHit], key: String, open: Bool = false,
-                        pictures: [SentPicture] = [], web: Bool = false) -> URLRequest {
+                        pictures: [SentPicture] = [], web: Bool = false, history: [Turn] = []) -> URLRequest {
+        let messages = conversation(history, question) { i, text in
+            i < history.count ? claudeContent(text, passages: history[i].passages, pictures: history[i].pictures)
+                : claudeContent(text, passages: passages, pictures: pictures)
+        }
+        var body: [String: Any] = [
+            "model": ClaudeConfig.model,
+            "max_tokens": 8000,
+            "stream": true,
+            "fallbacks": "default",
+            "output_config": ["effort": "low"],
+            "system": system(open: open, numbered: false, web: web),
+            "messages": messages,
+        ]
+        if web {
+            body["tools"] = [["type": "web_search_20250305", "name": "web_search", "max_uses": ClaudeConfig.webSearchCount]]
+        }
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = web ? 180 : 120
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    /// Questions et réponses en alternance, la nouvelle question à la fin ; `content` rend le contenu de la question numéro i.
+    private static func conversation(_ history: [Turn], _ question: String, content: (Int, String) -> [[String: Any]]) -> [[String: Any]] {
+        var messages: [[String: Any]] = []
+        for (i, turn) in history.enumerated() {
+            messages.append(["role": "user", "content": content(i, turn.question)])
+            messages.append(["role": "assistant", "content": [["type": "text", "text": turn.text.trimmingCharacters(in: .whitespacesAndNewlines)]]])
+        }
+        messages.append(["role": "user", "content": content(history.count, question)])
+        return messages
+    }
+
+    private static func geminiConversation(_ history: [Turn], _ question: String, parts: (Int, String) -> [[String: Any]]) -> [[String: Any]] {
+        var contents: [[String: Any]] = []
+        for (i, turn) in history.enumerated() {
+            contents.append(["role": "user", "parts": parts(i, turn.question)])
+            contents.append(["role": "model", "parts": [["text": turn.text]]])
+        }
+        contents.append(["role": "user", "parts": parts(history.count, question)])
+        return contents
+    }
+
+    /// Une question pour Claude : ses passages, leurs images, puis le texte.
+    private static func claudeContent(_ question: String, passages: [PassageHit], pictures: [SentPicture]) -> [[String: Any]] {
         var content: [[String: Any]] = passages.enumerated().map { rank, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             return [
@@ -519,27 +629,7 @@ final class ClaudeAnswer: ObservableObject {
             content.append(["type": "image", "source": ["type": "base64", "media_type": picture.mediaType, "data": picture.data]])
         }
         content.append(["type": "text", "text": question])
-        var body: [String: Any] = [
-            "model": ClaudeConfig.model,
-            "max_tokens": 8000,
-            "stream": true,
-            "fallbacks": "default",
-            "output_config": ["effort": "low"],
-            "system": system(open: open, numbered: false, web: web),
-            "messages": [["role": "user", "content": content]],
-        ]
-        if web {
-            body["tools"] = [["type": "web_search_20250305", "name": "web_search", "max_uses": ClaudeConfig.webSearchCount]]
-        }
-        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
-        request.httpMethod = "POST"
-        request.timeoutInterval = web ? 180 : 120
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        return request
+        return content
     }
 
     // MARK: Flux
@@ -577,33 +667,39 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     /// Message envoyé aux modèles qui reçoivent les passages numérotés dans le texte.
-    private static func numberedPrompt(question: String, passages: [PassageHit]) -> String {
-        passages.isEmpty ? question : "Passages :\n\n\(numbered(passages))\n\nQuestion : \(question)"
+    private static func numberedPrompt(question: String, passages: [PassageHit], from first: Int = 0) -> String {
+        passages.isEmpty ? question : "Passages :\n\n\(numbered(passages, from: first))\n\nQuestion : \(question)"
     }
 
     /// Passages numérotés [1], [2]… pour les modèles qui citent leurs sources par numéro (local, Gemini).
-    static func numbered(_ passages: [PassageHit]) -> String {
+    /// `first` : passages déjà numérotés par les questions d'avant.
+    static func numbered(_ passages: [PassageHit], from first: Int = 0) -> String {
         passages.enumerated().map { i, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
-            return "[\(i + 1)] \(hit.fullTitle) (\(hit.fileName)\(page))\n\(text(of: hit, rank: i))"
+            return "[\(first + i + 1)] \(hit.fullTitle) (\(hit.fileName)\(page))\n\(text(of: hit, rank: i))"
         }.joined(separator: "\n\n")
     }
 
     /// Réponse de Gemini à partir des passages numérotés, en flux (`streamGenerateContent?alt=sse`).
     static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String, open: Bool = false,
-                                    pictures: [SentPicture] = []) -> URLRequest {
-        var parts: [[String: Any]] = [["text": numberedPrompt(question: question, passages: passages)]]
-        if !pictures.isEmpty {
-            parts = [["text": "Passages :\n\n\(numbered(passages))"]]
-            for picture in pictures {
-                parts.append(["text": "Image du passage [\(picture.rank + 1)] :"])
+                                    pictures: [SentPicture] = [], history: [Turn] = []) -> URLRequest {
+        let contents = geminiConversation(history, question) { i, text in
+            let first = history.prefix(i).map(\.passages.count).reduce(0, +)
+            let own = i < history.count ? history[i].passages : passages
+            let images = i < history.count ? history[i].pictures : pictures
+            guard !images.isEmpty else { return [["text": numberedPrompt(question: text, passages: own, from: first)]] }
+            var parts: [[String: Any]] = [["text": "Passages :\n\n\(numbered(own, from: first))"]]
+            for picture in images {
+                parts.append(["text": "Image du passage [\(first + picture.rank + 1)] :"])
                 parts.append(["inline_data": ["mime_type": picture.mediaType, "data": picture.data]])
             }
-            parts.append(["text": "Question : \(question)"])
+            parts.append(["text": "Question : \(text)"])
+            return parts
         }
+        let cites = !passages.isEmpty || !open || history.contains { !$0.passages.isEmpty }
         let body: [String: Any] = [
-            "system_instruction": ["parts": [["text": system(open: open, numbered: !passages.isEmpty || !open)]]],
-            "contents": [["role": "user", "parts": parts]],
+            "system_instruction": ["parts": [["text": system(open: open, numbered: cites)]]],
+            "contents": contents,
             "generationConfig": ["maxOutputTokens": 8000],
         ]
         var request = URLRequest(url: URL(string:
@@ -616,8 +712,14 @@ final class ClaudeAnswer: ObservableObject {
         return request
     }
 
-    static func localRequest(question: String, passages: [PassageHit], open: Bool = false) throws -> URLRequest {
-        let prompt = numberedPrompt(question: question, passages: passages)
+    static func localRequest(question: String, passages: [PassageHit], open: Bool = false, history: [Turn] = []) throws -> URLRequest {
+        var messages: [[String: Any]] = [], first = 0
+        for turn in history {
+            messages.append(["role": "user", "content": numberedPrompt(question: turn.question, passages: turn.passages, from: first)])
+            messages.append(["role": "assistant", "content": turn.text])
+            first += turn.passages.count
+        }
+        let prompt = numberedPrompt(question: question, passages: passages, from: first)
         let model = LocalServer.chatModel
         // Qwen 3 : réponse directe, sans phase de réflexion (plus rapide sur un Mac).
         let noThink = model.lowercased().contains("qwen3") ? " /no_think" : ""
@@ -625,9 +727,8 @@ final class ClaudeAnswer: ObservableObject {
             "model": model,
             "stream": true,
             "messages": [
-                ["role": "system", "content": system(open: open, numbered: !passages.isEmpty || !open)],
-                ["role": "user", "content": prompt + noThink],
-            ],
+                ["role": "system", "content": system(open: open, numbered: first > 0 || !passages.isEmpty || !open)],
+            ] + messages + [["role": "user", "content": prompt + noThink]],
         ])
     }
 
@@ -904,6 +1005,7 @@ struct ClaudeAnswerView: View {
     let open: (Int) -> Void
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -913,6 +1015,12 @@ struct ClaudeAnswerView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
                 }
+                ForEach(answer.turns) { turn in
+                    asked(turn.question)
+                    blocks(ClaudeRender.blocks(text: turn.text)).opacity(0.75)
+                    Divider().opacity(0.4)
+                }
+                if !answer.turns.isEmpty { asked(answer.question).id("suivi") }
                 switch answer.state {
                 case .failed(let message):
                     if !answer.segments.isEmpty { content }
@@ -963,6 +1071,12 @@ struct ClaudeAnswerView: View {
             .padding(.horizontal, 20).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Question de suivi : elle vient en haut, sa réponse s'écrit dessous.
+        .onChange(of: answer.turns.count) { count in
+            guard count > 0 else { return }
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("suivi", anchor: .top) } }
+        }
+        }
         .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == "tpsource", let n = Int(url.host ?? "") else { return .systemAction }
             open(n - 1)
@@ -984,13 +1098,24 @@ struct ClaudeAnswerView: View {
             Text(answer.modelName).font(.system(size: 11.5)).foregroundStyle(.secondary)
             if answer.state == .streaming { ProgressView().controlSize(.mini) }
             Spacer()
-            Text("« \(answer.question) »").font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            if answer.turns.isEmpty {
+                Text("« \(answer.question) »").font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            }
         }
     }
 
-    private var content: some View {
+    private func asked(_ question: String) -> some View {
+        Text(question).font(.system(size: 13, weight: .semibold))
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.08)))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var content: some View { blocks(ClaudeRender.blocks(answer)) }
+
+    private func blocks(_ list: [ClaudeRender.Block]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(ClaudeRender.blocks(answer).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(list.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .prose(let text):
                     Text(text).font(.system(size: 13.5)).lineSpacing(3).textSelection(.enabled)
@@ -1007,7 +1132,7 @@ struct ClaudeAnswerView: View {
 
     /// Images des sources citées (ou, à défaut, l'image arrivée en tête de la recherche) ; un clic l'ouvre.
     @ViewBuilder private var pictures: some View {
-        let shown = AnswerPicture.pictures(passages: answer.passages, cited: answer.cited, done: answer.state == .done)
+        let shown = AnswerPicture.pictures(passages: answer.passages, cited: answer.cited, done: answer.state == .done && answer.turns.isEmpty)
         ForEach(shown) { picture in
             VStack(alignment: .leading, spacing: 5) {
                 Button { NSWorkspace.shared.open(picture.url) } label: {
@@ -1099,6 +1224,10 @@ enum ClaudeRender {
             for source in segment.sources { if let n = numbers[source] { raw += "\(open)\(n)\(close)" } }
             for page in segment.web { raw += "\(open)\(answer.cited.count + page + 1)\(close)" }
         }
+        return blocks(text: raw)
+    }
+
+    static func blocks(text raw: String) -> [Block] {
         var result: [Block] = []
         for (i, part) in raw.components(separatedBy: "```").enumerated() {
             if i % 2 == 1 {

@@ -13,5 +13,8 @@
 	<!-- Événements Apple : adresse de l'onglet actif du navigateur (suivi du temps). -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>
+	<!-- Calendrier : agenda du lanceur, en lecture. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

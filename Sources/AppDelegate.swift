@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ClipboardHistory.shared.start()
         LauncherController.shared.installShortcut()
         AppHotkeys.shared.reload()
+        CommandHotkeys.shared.start()
         MeetingRecorder.shared.startDetection()
         DockController.shared.start()
         SecureInputWatcher.shared.start()

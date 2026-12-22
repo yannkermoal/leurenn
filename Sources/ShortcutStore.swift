@@ -167,12 +167,16 @@ final class ShortcutStore: ObservableObject {
     var hasCustom: Bool { !custom.isEmpty }
 
     /// À qui appartient déjà cette combinaison dans Touch Present ? (nil : à personne)
-    func owner(of combo: KeyCombo, except shortcut: Shortcut) -> String? {
+    /// `item` : ligne du lanceur dont on change le raccourci (elle ne se gêne pas elle-même).
+    func owner(of combo: KeyCombo, except shortcut: Shortcut?, item: String? = nil) -> String? {
         func same(_ other: KeyCombo?) -> Bool { other?.keyCode == combo.keyCode && other?.modifiers == combo.modifiers }
         if let other = Shortcut.allCases.first(where: { $0 != shortcut && same(self.combo($0)) }) { return other.title }
         if same(KeyCombo(string: Settings.shared.launcherShortcut)) { return String(localized: "Lanceur") }
-        if Settings.shared.appHotkeys.values.contains(where: { same(KeyCombo(string: $0)) }) {
+        if Settings.shared.appHotkeys.contains(where: { "app:" + $0.key != item && same(KeyCombo(string: $0.value)) }) {
             return String(localized: "Raccourci d'une app")
+        }
+        if let other = LauncherCustom.shared.entries.first(where: { $0.key != item && same($0.value.hotkey.flatMap { KeyCombo(string: $0) }) }) {
+            return other.value.title
         }
         let dictation = DictationShortcut.current
         if combo.keyCode == 49, (dictation == .optionSpace && combo.modifiers == 2048)
@@ -270,6 +274,8 @@ final class ShortcutStore: ObservableObject {
     /// Pendant qu'on tape un nouveau raccourci dans les réglages : les raccourcis de l'app sont relâchés,
     /// sinon la combinaison tapée déclencherait son action au lieu d'arriver au champ.
     func suspend() {
+        CommandHotkeys.shared.suspend()
+        if started { AppHotkeys.shared.suspend() }
         guard started, !suspended else { return }
         suspended = true
         ids.values.forEach { HotKeyCenter.shared.unregister($0) }
@@ -277,6 +283,8 @@ final class ShortcutStore: ObservableObject {
     }
 
     func resume() {
+        CommandHotkeys.shared.resume()
+        if started { AppHotkeys.shared.resume() }
         guard suspended else { return }
         suspended = false
         registerAll()

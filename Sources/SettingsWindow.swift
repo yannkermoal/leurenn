@@ -626,6 +626,20 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Un raccourci ouvre l'app, ou la masque si elle est déjà devant. Par exemple ⌃⌥⌘S pour Safari.")
         }
+        Section {
+            QuicklinkSettings()
+        } header: {
+            Text("Liens rapides")
+        } footer: {
+            Text("Tapez le mot-clé puis votre recherche : « yt lofi » cherche « lofi » sur YouTube. Sans {texte}, le lien s'ouvre tel quel (page Web, dossier, lien d'une app). « Partout » le propose sous toute recherche, après Google.")
+        }
+        Section {
+            LauncherCustomSettings()
+        } header: {
+            Text("Alias et raccourcis des commandes")
+        } footer: {
+            Text("Dans le lanceur, choisissez une ligne, appuyez sur ⌥ puis « Donner un alias… » ou « Donner un raccourci… ».")
+        }
     }
 
     @ViewBuilder private var clipboard: some View {

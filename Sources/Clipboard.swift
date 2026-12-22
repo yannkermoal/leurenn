@@ -286,8 +286,20 @@ final class AppHotkeys {
     static let shared = AppHotkeys()
     private var ids: [UInt32] = []
     private var signature = ""
+    private var suspended = false
+
+    /// Relâchés pendant qu'on tape un nouveau raccourci, sinon la combinaison ouvrirait son app.
+    func suspend() {
+        suspended = true
+        ids.forEach { HotKeyCenter.shared.unregister($0) }
+        ids = []
+        signature = ""
+    }
+
+    func resume() { suspended = false; reload() }
 
     func reload() {
+        guard !suspended else { return }
         let current = Settings.shared.appHotkeys
         let sig = current.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ";")
         guard sig != signature else { return }

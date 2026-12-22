@@ -149,6 +149,16 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   Ce que vous ouvrez souvent remonte en tête. ⌘↩ : afficher dans le Finder · ⌘1 à ⌘9 : ouvrir directement.
 - **Écran vide** : vos favoris (⌘P sur une app, une commande ou un texte), ce que vous lancez le plus, les apps
   ouvertes récemment, puis les commandes.
+- **Le meilleur résultat garde la tête** : ↩ ouvre l'app ou la commande qui porte les mots tapés ; la ligne de l'IA ou
+  du terminal ne passe devant que si rien ne porte ce nom.
+- **Alias et raccourcis** : sur n'importe quelle ligne, ⌥ puis « Donner un alias… » (« saf » la met en tête) ou
+  « Donner un raccourci… » (la combinaison marche depuis toutes les apps). Liste dans Réglages › Lanceur.
+- **Liens rapides** : « yt lofi » cherche sur YouTube, « wiki lune » sur Wikipédia ; GitHub, Google Maps et Google
+  Traduction aussi. Ajoutez les vôtres dans Réglages › Lanceur : une adresse, avec `{texte}` là où va votre saisie.
+- **Emoji et symboles** : tapez « : » puis un mot (« :coeur », « :flèche »), en français ou en anglais. ← → ↑ ↓ pour
+  choisir, ↩ colle, ⌘↩ copie ; les teintes de peau sont dans le menu ⌥. Les noms viennent de macOS, rien n'est téléchargé.
+- **Mon agenda** : les rendez-vous des 7 prochains jours de l'app Calendrier ; ↩ rejoint la visio (Zoom, Meet, Teams…).
+  Celui qui commence dans l'heure s'affiche à l'ouverture du lanceur. Lecture seule, rien ne quitte le Mac.
 - **Retour d'un niveau** : Échap, ⌫ sur un champ vide ou la flèche ramènent à l'écran précédent, avec le texte tapé
   et la ligne choisie (Moniteur → Processus → Moniteur).
 - **Calculatrice** : « 12*4,5 », « 150 + 10 % », « 20 % de 150 », « 3 h 20 en minutes », « 100 °F en °C »,
@@ -165,11 +175,14 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   peut alors chercher sur le Web (3 recherches au plus par question) : la recherche en cours s'affiche, les pages
   citées sont numérotées sous la réponse et s'ouvrent d'un clic ou avec ⌘1–9. Anthropic facture chaque recherche
   (environ 1 centime de dollar) ; le réglage « Chercher sur le Web quand vos documents ne répondent pas », dans
-  Réglages › IA, la coupe. Gemini et le modèle local répondent d'après leurs seules connaissances. Échap revient à la recherche. La ligne n'apparaît que si l'IA est activée (Réglages › IA).
+  Réglages › IA, la coupe. Gemini et le modèle local répondent d'après leurs seules connaissances. Pour enchaîner, tapez une
+  **question de suivi** sous la réponse, puis ↩ : la conversation repart avec elle (10 questions de suivi au plus).
+  Échap revient à la recherche. La ligne n'apparaît que si l'IA est activée (Réglages › IA).
 - **Actions annexes (⌥)** : un appui sur ⌥ seule (ou ⌘K) ouvre le menu des actions de l'élément sélectionné
   (ouvrir, afficher dans le Finder, copier le chemin, ouvrir un terminal dans le dossier, chercher dans les
-  bibliothèques, demander à l'IA dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⌥ ou Échap le referme. ⇥ reste
-  l'action directe : la réponse de l'IA dans une bibliothèque, le terminal depuis la recherche.
+  bibliothèques, demander à l'IA dans un autre mode…). ↑↓ puis ↩, ou ⌘1–9 ; ⌥ ou Échap le referme. ⌥↩
+  demande toujours à l'IA, dans la recherche comme dans une bibliothèque ; ⇥ exécute la saisie dans le terminal
+  depuis la recherche, et ouvre ce menu dans les listes.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
   ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
@@ -225,7 +238,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   est vectorisé une fois, les vecteurs restent sur ce Mac ; les résultats par mots arrivent tout de suite, puis sont
   mêlés à ceux par le sens.
 - **Réponses avec leurs sources** : par un modèle local (par exemple `qwen3:8b`), par Gemini (Google AI Studio,
-  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⇥ dans le lanceur envoie
+  offre gratuite possible) ou par Claude. Avec votre propre clé API, ⌥↩ (ou ⇥) dans une bibliothèque envoie
   la question et les 8 meilleurs passages à Claude (Sonnet 5.6, Haiku 5.5 ou Opus 5.6) ou à Gemini. La réponse arrive en direct,
   chaque affirmation porte le numéro de sa source, et ⌘1–9 ouvre la source à la bonne page. La clé reste dans le
   Trousseau ; vos fichiers ne sont jamais envoyés en entier. Les trois meilleurs passages partent avec un extrait
@@ -334,6 +347,7 @@ cd touch-present
 | Micro | dictée et réunions | demandé à la première dictée |
 | Accessibilité | coller la dictée, ranger les fenêtres, raccourcis de texte, télécommande | Réglages Système › Confidentialité et sécurité |
 | Caméra | bulle de la caméra pendant un enregistrement vidéo (facultatif) | demandée à la première utilisation |
+| Calendrier (facultatif) | « Mon agenda » dans le lanceur | demandé à la première ouverture de l'agenda |
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
 | Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
@@ -441,6 +455,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
 | `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
+| `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous |
 | `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
 | `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et orbe, réunions |
