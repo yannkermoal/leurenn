@@ -476,6 +476,7 @@
 "Commande à exécuter…" = "Command to run…";
 "Commandes" = "Commands";
 "Commandes précédentes" = "Previous commands";
+"Commandes précédentes, ou choix dans le menu d'un programme" = "Previous commands, or choices in a program's menu";
 "Compatible avec tous les Mac, plus simple" = "Works on every Mac, simpler";
 "Compléter le projet" = "Complete the project";
 "Compte rendu prêt" = "Meeting notes ready";
@@ -1390,6 +1391,7 @@
 "Sous une réponse de l'IA : envoyer la question de suivi tapée" = "Below an AI answer: send the follow-up question you typed";
 "Sous-titres" = "Captions";
 "Sous-titres en direct" = "Live captions";
+"Sous-titres en direct : le micro est ouvert. Cliquez pour arrêter" = "Live captions: the microphone is on. Click to stop";
 "Stockage" = "Storage";
 "Style Nacre noire : verre fumé et pièces arrondies. Le filet irisé entoure ce qui est choisi ou en cours ; l'irisation règle son éclat." = "Black Nacre style: smoked glass and rounded shapes. The iridescent line surrounds whatever is selected or running; Iridescence sets how bright it is.";
 "Style Nacre noire : verre fumé, pièces arrondies et liseré irisé. L'irisation règle l'éclat des contours ; l'élément actif reste toujours plus lumineux." = "Black Nacre style: smoked glass, rounded shapes and an iridescent edge. Iridescence sets how bright the outlines are; the active element always stays brighter.";
@@ -1742,6 +1744,7 @@
 "équilibré" = "balanced";
 "étapes : %@" = "steps: %@";
 "… (début coupé)" = "… (beginning cut off)";
+"↑ ↓ pour choisir, ou tapez une réponse…" = "↑ ↓ to choose, or type an answer…";
 "↩ : marquer comme répondue" = "↩: mark as answered";
 "↩ : retirer de la liste" = "↩: remove from the list";
 "⌃C pour arrêter" = "⌃C to stop";

@@ -621,7 +621,8 @@ struct OrbView: View {
     @State private var voice = VoiceLevel()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60)) { timeline in
+        // Fenêtre cachée entre deux dictées : rien ne se redessine.
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: !controller.isActive)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let transcribing = controller.phase == .transcribing
             ZStack {

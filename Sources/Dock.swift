@@ -25,7 +25,7 @@ final class DockController {
     var panelFrame: NSRect? { panel?.isVisible == true ? panel?.frame : nil }
 
     func start() {
-        let names: [Notification.Name] = [.settingsChanged, .drawingStateChanged, .dictationChanged, .focusChanged,
+        let names: [Notification.Name] = [.captionsChanged, .settingsChanged, .drawingStateChanged, .dictationChanged, .focusChanged,
                                           .timersChanged]
         for name in names {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -159,6 +159,7 @@ final class DockModel: ObservableObject {
     var hasLiveActivity: Bool {
         MeetingRecorder.shared.isRecording || !TimerHub.shared.active.isEmpty
             || FocusController.shared.menuBarText != nil || DictationController.shared.isActive
+            || LiveCaptions.shared.showsCaptions
     }
 }
 
@@ -228,6 +229,12 @@ struct DockView: View {
             if DictationController.shared.isActive {
                 DockLiveButton(help: String(localized: "Dictée en cours"), action: { DictationController.shared.toggleHandsFree() }) {
                     Image(systemName: "waveform").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.red)
+                }
+            }
+            if LiveCaptions.shared.showsCaptions {
+                DockLiveButton(help: String(localized: "Sous-titres en direct : le micro est ouvert. Cliquez pour arrêter"),
+                               action: { LiveCaptions.shared.stop() }) {
+                    Image(systemName: "captions.bubble.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.blue)
                 }
             }
         }

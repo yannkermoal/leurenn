@@ -60,7 +60,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   (invisible au partage d'écran et dans les vidéos) montre votre débit, les « euh » de la dernière minute et le
   temps passé sur la diapo, et vous prévient : « Ralentissez », « Faites une pause », « Passez à la suite ».
 - **Sous-titres en direct** : ce que vous dites s'affiche en bas de l'écran, pour le public et le partage d'écran
-  (reconnaissance vocale d'Apple, sur le Mac quand la langue le permet).
+  (reconnaissance vocale d'Apple, sur le Mac quand la langue le permet). Le texte s'efface après 4 secondes sans parole.
+  Pour les couper : la bulle bleue du dock, le × qui apparaît sous la souris, ou le lanceur.
 - **Télécommande sur iPhone** : scannez le QR code, une page s'ouvre sur le téléphone (même Wi-Fi, rien à installer) :
   diapo suivante ou précédente (diaporama de Touch Present, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
   sous-titres. Un code secret dans l'adresse protège l'accès.
@@ -193,7 +194,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   depuis la recherche, et ouvre ce menu dans les listes.
 - **Terminal** : tapez « > » (ou le bouton à côté de la recherche) puis une commande ; ↩ l'exécute dans zsh
   et la sortie s'affiche dans le lanceur, avec le code de retour. `cd` est retenu, ↑ ↓ rappellent les commandes,
-  ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
+  ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Un programme qui dessine un menu (Claude Code sur un serveur, par exemple) reçoit aussi ↑ ↓ ← → ⇥, Espace et Échap quand rien n'est tapé. Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
   ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
   variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
   protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
@@ -444,7 +445,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
-| `Library.swift`, `FolderWatcher.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, mis à jour quand un fichier change, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
+| `Library.swift`, `FolderWatcher.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift`, `TerminalScreen.swift` | bibliothèques (index local SQLite FTS5, mis à jour quand un fichier change, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
 | `DeepAnswer.swift`, `Reranker.swift`, `SearchBench.swift` | modes de réponse Étendu et Expert, reranker, mesure de la recherche |
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |

@@ -232,6 +232,8 @@ final class VoiceLevel {
 struct DictationLogoPicker: View {
     @Binding var selection: String
     @State private var hovered: DictationLogo?
+    /// Fenêtre des réglages fermée ou couverte : l'aperçu s'arrête, il use sinon du processeur sans être vu.
+    @State private var visible = true
 
     var body: some View {
         let chosen = DictationLogo(rawValue: selection) ?? .echo
@@ -251,12 +253,13 @@ struct DictationLogoPicker: View {
             Text((hovered ?? chosen).detail).font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+        .background(WindowVisibility(visible: $visible))
     }
 
     private func tile(_ logo: DictationLogo, chosen: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return VStack(spacing: 2) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: !chosen && hovered != logo)) { timeline in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !visible || (!chosen && hovered != logo))) { timeline in
                 let time = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
                 let live = chosen || hovered == logo
                 DictationLogoView(logo: logo, time: live ? time : 2.1, level: live ? Self.voice(time) : 0.4)
@@ -272,4 +275,36 @@ struct DictationLogoPicker: View {
 
     /// Une voix imaginaire, pour l'aperçu : des mots, puis des silences.
     static func voice(_ time: Double) -> Double { max(0, sin(time * 2.3)) * (0.55 + 0.45 * abs(sin(time * 8.5))) * 0.85 }
+}
+
+/// Suit la fenêtre qui contient la vue : `visible` devient faux quand elle est fermée ou entièrement couverte.
+struct WindowVisibility: NSViewRepresentable {
+    @Binding var visible: Bool
+
+    func makeNSView(context: Context) -> Watcher { Watcher() }
+    func updateNSView(_ view: Watcher, context: Context) {
+        view.changed = { now in if visible != now { visible = now } }
+    }
+
+    final class Watcher: NSView {
+        var changed: ((Bool) -> Void)?
+        private var observer: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
+                                                              object: window, queue: .main) { [weak self] _ in self?.report() }
+            DispatchQueue.main.async { [weak self] in self?.report() }
+        }
+
+        private func report() {
+            guard let window else { return }
+            changed?(window.occlusionState.contains(.visible))
+        }
+
+        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    }
 }

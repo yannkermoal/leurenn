@@ -2156,6 +2156,20 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     private static let digits: [Int: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 23: 4, 22: 5, 26: 6, 28: 7, 25: 8]
 
+    private static func programKey(_ code: Int, _ flags: NSEvent.ModifierFlags) -> ShellSession.Key? {
+        if code == 48 { return flags.isEmpty ? .tab : flags == .shift ? .backTab : nil }
+        guard flags.isEmpty else { return nil }
+        switch code {
+        case 126: return .up
+        case 125: return .down
+        case 123: return .left
+        case 124: return .right
+        case 53: return .escape
+        case 49: return .space
+        default: return nil
+        }
+    }
+
     /// ↑↓ ↩ ⌘↩ ⇧↩ Échap ⌘P ⌘⌫ ⌘, ⌘1-9
     func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -2251,7 +2265,14 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
         if model.mode == .terminal {
             let shell = ShellSession.shared
+            // Le programme dessine son écran (menu de Claude Code…) et rien n'est tapé : ces touches sont pour lui.
+            if shell.isRunning, shell.takesKeys, model.query.isEmpty, let key = Self.programKey(Int(event.keyCode), flags) {
+                shell.press(key)
+                return true
+            }
             switch Int(event.keyCode) {
+            case 53 where shell.takesKeys && !model.query.isEmpty:
+                model.query = ""; return true
             case 53:
                 if shell.isRunning { shell.stop() } else if !model.query.isEmpty { model.query = "" } else { model.leave() }
                 return true
@@ -2302,6 +2323,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
 struct LauncherView: View {
     @ObservedObject var model: LauncherModel
+    /// Le bas de la fenêtre suit le programme en cours dans le terminal.
+    @ObservedObject private var shell = ShellSession.shared
 
     var body: some View {
         // Les gouttes ne se fondent que lorsqu'elles se touchent presque (écart réel : 10 points).
@@ -2605,6 +2628,9 @@ struct LauncherView: View {
             return model.flat.isEmpty ? [(String(localized: "Revenir"), "⌫")] : [(String(localized: "Quitter"), "↩"), (String(localized: "Forcer l'arrêt"), "⌘↩"), (String(localized: "Revenir"), "⎋")]
         }
         if model.mode == .terminal {
+            if ShellSession.shared.isRunning, ShellSession.shared.takesKeys {
+                return [(String(localized: "Choisir"), "↑↓"), (String(localized: "Envoyer"), "↩"), (String(localized: "Annuler"), "⎋"), (String(localized: "Interrompre"), "⌃C")]
+            }
             return ShellSession.shared.isRunning
                 ? [(String(localized: "Envoyer"), "↩"), (String(localized: "Interrompre"), "⌃C"), (String(localized: "Fin de saisie"), "⌃D")]
                 : [(String(localized: "Exécuter"), "↩"), (String(localized: "Dans Terminal"), "⌘↩"), (String(localized: "Historique"), "↑"), (String(localized: "Effacer"), "⌘K")]
@@ -2859,6 +2885,7 @@ private struct LauncherInput: View {
         let secret = running && shell.awaitsSecret
         LauncherField(model: model,
                       placeholder: secret ? String(localized: "Mot de passe (masqué), puis ↩")
+                                 : running && shell.takesKeys ? String(localized: "↑ ↓ pour choisir, ou tapez une réponse…")
                                  : running ? String(localized: "Réponse à envoyer au programme…")
                                  : placeholder,
                       secret: secret)

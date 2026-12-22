@@ -18,10 +18,8 @@ final class ShellSession: ObservableObject {
         @Published var ended: Date?
         /// Ouverte dans l'app Terminal plutôt qu'ici.
         var openedInTerminal = false
-        /// Position dans la ligne en cours, retour chariot en attente, séquence d'échappement coupée.
-        fileprivate var column = 0
-        fileprivate var pendingReturn = false
-        fileprivate var pendingEscape = ""
+        /// L'écran du programme : ce qu'il dessine, et ce qui a défilé au-dessus.
+        fileprivate let screen = TerminalScreen(columns: ShellSession.columns, rows: ShellSession.rows)
 
         init(command: String, directory: String) {
             self.command = command
@@ -41,18 +39,22 @@ final class ShellSession: ObservableObject {
     /// Entrée du programme en cours : ce qu'on tape lui est envoyé.
     private var input: FileHandle?
     private var lastInterrupt = Date.distantPast
+    private var interrupts = 0
+    private var interruptsNeeded = 2
     /// Le programme en cours attend un mot de passe : la saisie est masquée et n'entre pas dans l'historique.
     @Published private(set) var awaitsSecret = false
+    /// Le programme en cours dessine lui-même son écran (Claude Code, un menu à choix) : ↑ ↓ ⇥ Échap lui sont envoyées.
+    @Published private(set) var takesKeys = false
 
     private static let directoryKey = "terminalDirectory"
     private static let historyKey = "terminalHistory"
-    private static let maxOutput = 120_000
     /// Programmes plein écran, qui redessinent tout le terminal : envoyés dans l'app Terminal.
     /// ssh, sudo, man, python… n'en font pas partie : ils se lisent et se pilotent ligne par ligne, ici.
     private static let fullScreen: Set<String> = ["vim", "vi", "nvim", "nano", "pico", "emacs", "top", "htop", "btop",
                                                   "less", "more", "tmux", "screen", "lazygit", "k9s", "ncdu", "mc"]
-    /// Largeur donnée aux programmes : ce qui tient sur une ligne de la sortie du lanceur.
+    /// Taille donnée aux programmes ; la largeur est ce qui tient sur une ligne de la sortie du lanceur.
     static let columns = 92
+    static let rows = 50
 
     var isRunning: Bool { running != nil }
 
@@ -115,7 +117,7 @@ final class ShellSession: ObservableObject {
         // Alias du terminal de l'utilisateur, puis la commande telle quelle, puis le dossier où elle a fini
         // (pour que « cd » soit retenu). La commande passe par eval pour que les alias s'y appliquent.
         let script = """
-        stty rows 50 columns \(Self.columns) 2>/dev/null
+        stty rows \(Self.rows) columns \(Self.columns) 2>/dev/null
         trap 'print -r -- "$PWD" > "$TP_CWD_FILE" 2>/dev/null; exit 130' INT TERM HUP
         eval "$TP_ALIASES" 2>/dev/null
         cd -- "$TP_CWD" 2>/dev/null
@@ -187,6 +189,7 @@ final class ShellSession: ObservableObject {
                 self.process = nil
                 self.input = nil
                 self.awaitsSecret = false
+                self.takesKeys = false
                 self.objectWillChange.send()
             }
         }
@@ -211,7 +214,33 @@ final class ShellSession: ObservableObject {
         let secret = awaitsSecret
         awaitsSecret = false
         if !secret, !line.trimmingCharacters(in: .whitespaces).isEmpty { remember(line) }
-        write(line + "\n")
+        // La touche Entrée envoie un retour chariot, comme un clavier ; le terminal en fait une fin de ligne si besoin.
+        guard takesKeys, !line.isEmpty else { write(line + "\r"); return }
+        // Un programme qui dessine sa saisie prendrait le tout pour un texte collé : Entrée part juste après.
+        write(line)
+        let entry = running
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            guard let self, self.running === entry else { return }
+            self.write("\r")
+        }
+    }
+
+    enum Key { case up, down, left, right, tab, backTab, escape, space }
+
+    /// Une touche pour le programme qui dessine son écran.
+    func press(_ key: Key) {
+        guard isRunning, let screen = running?.screen else { return }
+        let arrow = screen.applicationCursor ? "\u{1B}O" : "\u{1B}["
+        switch key {
+        case .up: write(arrow + "A")
+        case .down: write(arrow + "B")
+        case .right: write(arrow + "C")
+        case .left: write(arrow + "D")
+        case .tab: write("\t")
+        case .backTab: write("\u{1B}[Z")
+        case .escape: write("\u{1B}")
+        case .space: write(" ")
+        }
     }
 
     /// ⌃D : fin de saisie (ferme « cat », une invite python, une session ssh).
@@ -226,11 +255,14 @@ final class ShellSession: ObservableObject {
     }
 
     /// ⌃C ou Échap : interrompt le programme en cours, comme dans un terminal (une session ssh reste ouverte,
-    /// c'est la commande distante qui s'arrête). Une seconde fois dans les deux secondes : arrêt forcé.
+    /// c'est la commande distante qui s'arrête). Une seconde fois dans les deux secondes : arrêt forcé ; une troisième
+    /// fois pour un programme qui dessine son écran, car Claude Code demande lui-même deux ⌃C pour quitter.
     func stop() {
         guard let process, process.isRunning else { return }
         let now = Date()
-        if now.timeIntervalSince(lastInterrupt) < 2 { forceStop(); return }
+        interrupts = now.timeIntervalSince(lastInterrupt) < 2 ? interrupts + 1 : 1
+        if interrupts == 1 { interruptsNeeded = takesKeys ? 3 : 2 }
+        if interrupts >= interruptsNeeded { forceStop(); return }
         lastInterrupt = now
         awaitsSecret = false
         write("\u{03}")
@@ -276,66 +308,21 @@ final class ShellSession: ObservableObject {
     }
 
     private func append(_ raw: String, to entry: Entry) {
-        var text = entry.output
+        var text = ""
         Self.feed(raw, into: &text, entry: entry)
-        if text.count > Self.maxOutput {
-            text = String(localized: "… (début coupé)") + "\n" + String(text.suffix(Self.maxOutput))
-        }
-        entry.output = text
-        if entry === running {
-            let waiting = Self.asksForSecret(text)
-            if waiting != awaitsSecret { awaitsSecret = waiting }
-        }
+        if entry.output != text { entry.output = text }
+        let replies = entry.screen.takeReplies()
+        guard entry === running else { return }
+        if !replies.isEmpty { write(replies) }
+        let waiting = Self.asksForSecret(text)
+        if waiting != awaitsSecret { awaitsSecret = waiting }
+        if entry.screen.isInteractive != takesKeys { takesKeys = entry.screen.isInteractive }
     }
 
-    private static let escapes = "\u{1B}\\[[0-9;?<=>]*[ -/]*[@-~]|\u{1B}\\][^\u{07}\u{1B}]*(\u{07}|\u{1B}\\\\)|\u{1B}[()][0-9A-Za-z]|\u{1B}[=>78cDEHMN]"
-
-    /// Ajoute un morceau de sortie comme le ferait un terminal simple : codes de couleur retirés, retour chariot
-    /// qui réécrit la ligne (barres de progression), retour arrière qui efface (gras de « man »), tabulations
-    /// alignées. Ce qui est coupé en fin de morceau (séquence, retour chariot) est repris au morceau suivant.
+    /// Ajoute un morceau de sortie à l'écran de cette commande ; `text` reçoit tout ce qui est affiché.
     static func feed(_ raw: String, into text: inout String, entry: Entry) {
-        var chunk = entry.pendingEscape + raw
-        entry.pendingEscape = ""
-        // Une séquence d'échappement coupée en fin de morceau attend la suite.
-        if let esc = chunk.range(of: "\u{1B}", options: .backwards) {
-            let tail = String(chunk[esc.lowerBound...])
-            if tail.count < 64, tail.range(of: "^(" + escapes + ")", options: .regularExpression) == nil {
-                entry.pendingEscape = tail
-                chunk = String(chunk[..<esc.lowerBound])
-            }
-        }
-        let clean = chunk.replacingOccurrences(of: escapes, with: "", options: .regularExpression)
-        var out = text.unicodeScalars
-        var column = entry.column
-        var pendingReturn = entry.pendingReturn
-        for scalar in clean.unicodeScalars {
-            switch scalar {
-            case "\r":
-                pendingReturn = true
-            case "\n":
-                pendingReturn = false
-                out.append(scalar)
-                column = 0
-            case "\u{08}":
-                if column > 0, !out.isEmpty { out.removeLast(); column -= 1 }
-            case "\t":
-                if pendingReturn { eraseLine(&out, &column); pendingReturn = false }
-                repeat { out.append(" "); column += 1 } while column % 8 != 0
-            default:
-                guard scalar.value >= 0x20, scalar.value != 0x7F else { continue }
-                if pendingReturn { eraseLine(&out, &column); pendingReturn = false }
-                out.append(scalar)
-                column += 1
-            }
-        }
-        entry.column = column
-        entry.pendingReturn = pendingReturn
-        text = String(out)
-    }
-
-    private static func eraseLine(_ out: inout String.UnicodeScalarView, _ column: inout Int) {
-        if column > 0 { out.removeLast(min(column, out.count)) }
-        column = 0
+        entry.screen.feed(raw)
+        text = entry.screen.text
     }
 
     /// Retire les codes de couleur et applique les retours chariot (barres de progression).
@@ -379,6 +366,8 @@ final class ShellSession: ObservableObject {
 /// La sortie des commandes, dans la grande goutte du lanceur.
 struct TerminalBrowser: View {
     @ObservedObject var session: ShellSession
+    /// Taille de la sortie au dernier défilement : sans nouvelle ligne, la vue ne bouge pas (relecture, sélection).
+    @State private var followed = 0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -398,7 +387,9 @@ struct TerminalBrowser: View {
             .onAppear { proxy.scrollTo("bottom") }
             .onChange(of: session.entries.count) { _ in withAnimation { proxy.scrollTo("bottom") } }
             .onReceive(Timer.publish(every: 0.4, on: .main, in: .common).autoconnect()) { _ in
-                if session.isRunning { proxy.scrollTo("bottom") }
+                guard session.isRunning, let size = session.entries.last?.output.utf8.count, size != followed else { return }
+                followed = size
+                proxy.scrollTo("bottom")
             }
         }
     }
@@ -416,7 +407,7 @@ struct TerminalBrowser: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 hint("↩", String(localized: "Exécuter la commande, ou répondre au programme en cours"))
-                hint("↑ ↓", String(localized: "Commandes précédentes"))
+                hint("↑ ↓", String(localized: "Commandes précédentes, ou choix dans le menu d'un programme"))
                 hint("⌘↩", String(localized: "Ouvrir dans l'app Terminal"))
                 hint("⌃C", String(localized: "Interrompre le programme en cours (deux fois : arrêt forcé)"))
                 hint("⌃D", String(localized: "Fin de saisie : ferme une session ssh, python…"))

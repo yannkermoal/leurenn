@@ -25,7 +25,16 @@ final class LiveCaptions: ObservableObject {
     private var task: SFSpeechRecognitionTask?
     private var restartTimer: Timer?
     private var silenceTimer: Timer?
+    private var eraseTimer: Timer?
     private var window: NSPanel?
+    private var mouseMonitors: [Any] = []
+    /// La souris est sur le sous-titre : son bouton × apparaît.
+    @Published var hovered = false
+    /// Cadre du texte dans la fenêtre (origine en haut à gauche), pour savoir si la souris est dessus.
+    fileprivate var textFrame = CGRect.zero
+
+    /// Secondes sans un mot avant que le texte s'efface de l'écran.
+    static let eraseDelay: TimeInterval = 4
 
     /// Sous-titres visibles affichés.
     var showsCaptions: Bool { clients.contains("captions") }
@@ -50,7 +59,7 @@ final class LiveCaptions: ObservableObject {
     func uses(_ client: String) -> Bool { clients.contains(client) }
 
     private func updateWindow() {
-        if showsCaptions, isOn { if window == nil { showWindow() } } else { window?.orderOut(nil); window = nil }
+        if showsCaptions, isOn { if window == nil { showWindow() } } else { closeWindow() }
     }
 
     private func begin() {
@@ -60,13 +69,16 @@ final class LiveCaptions: ObservableObject {
                 SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
             }
             guard status == .authorized, await MicRecorder.permission() else {
-                self.clients.removeAll()
+                self.giveUp()
                 Toast.show(icon: "captions.bubble", title: String(localized: "Sous-titres"),
                            message: String(localized: "Autorisez le micro et la reconnaissance vocale dans Réglages Système › Confidentialité."),
                            autoHide: 6)
                 return
             }
+            // Arrêtés pendant la demande d'autorisation : le micro ne s'ouvre pas.
+            guard !self.clients.isEmpty, !self.isOn else { return }
             guard let recognizer = SFSpeechRecognizer(locale: Transcriber.locale), recognizer.isAvailable else {
+                self.giveUp()
                 Toast.show(icon: "captions.bubble", title: String(localized: "Sous-titres"),
                            message: String(localized: "La reconnaissance vocale d'Apple n'est pas disponible pour \(Transcriber.locale.identifier)."),
                            autoHide: 6)
@@ -76,6 +88,7 @@ final class LiveCaptions: ObservableObject {
             let input = self.engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0 else {
+                self.giveUp()
                 Toast.show(icon: "mic.slash", title: String(localized: "Sous-titres"), message: String(localized: "Aucun micro disponible."), autoHide: 4)
                 return
             }
@@ -85,6 +98,7 @@ final class LiveCaptions: ObservableObject {
             self.engine.prepare()
             do { try self.engine.start() } catch {
                 input.removeTap(onBus: 0)
+                self.giveUp()
                 Toast.show(icon: "mic.slash", title: String(localized: "Sous-titres"), message: error.localizedDescription, autoHide: 5)
                 return
             }
@@ -102,20 +116,26 @@ final class LiveCaptions: ObservableObject {
         }
     }
 
+    /// Démarrage impossible : plus personne n'est servi, et l'affichage le dit.
+    private func giveUp() {
+        clients.removeAll()
+        NotificationCenter.default.post(name: .captionsChanged, object: nil)
+    }
+
     private func shutdown() {
         guard isOn else { return }
         isOn = false
         restartTimer?.invalidate()
         restartTimer = nil
         silenceTimer?.invalidate()
+        eraseTimer?.invalidate()
         task?.cancel()
         task = nil
         request?.endAudio()
         request = nil
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        window?.orderOut(nil)
-        window = nil
+        closeWindow()
         NotificationCenter.default.post(name: .captionsChanged, object: nil)
     }
 
@@ -134,7 +154,7 @@ final class LiveCaptions: ObservableObject {
             guard let self, let result else { return }
             DispatchQueue.main.async {
                 guard self.request === request else { return }
-                self.current = result.bestTranscription.formattedString
+                self.show(result.bestTranscription.formattedString)
                 self.record(result.bestTranscription.segments.map(\.substring))
                 if result.isFinal { self.commit(self.current) }
                 self.scheduleSilence()
@@ -162,6 +182,24 @@ final class LiveCaptions: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { done = Array((done + [trimmed]).suffix(2)) }
         current = ""
+    }
+
+    /// Affiche la phrase en cours. Sans mot nouveau pendant quelques secondes, le texte s'efface.
+    func show(_ text: String) {
+        guard text != current else { return }
+        current = text
+        eraseTimer?.invalidate()
+        let timer = Timer(timeInterval: Self.eraseDelay, repeats: false) { [weak self] _ in self?.erase() }
+        RunLoop.main.add(timer, forMode: .common)
+        eraseTimer = timer
+    }
+
+    private func erase() {
+        // La reconnaissance repart de zéro : la phrase effacée ne revient pas avec le mot suivant.
+        if !current.isEmpty { beginRequest() }
+        current = ""
+        done = []
+        followMouse(NSEvent.mouseLocation)
     }
 
     /// Après 2,5 s sans parole, la phrase est close et une nouvelle reconnaissance démarre (texte plus court à l'écran).
@@ -196,7 +234,35 @@ final class LiveCaptions: ObservableObject {
         panel.contentView = NSHostingView(rootView: CaptionView(captions: self).environment(\.colorScheme, .dark))
         panel.orderFrontRegardless()
         window = panel
+        // La fenêtre laisse passer les clics, sauf quand la souris est sur le texte : le bouton × répond alors.
+        let moved: (NSEvent) -> Void = { [weak self] _ in self?.followMouse(NSEvent.mouseLocation) }
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: moved) { mouseMonitors.append(monitor) }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { moved($0); return $0 }) { mouseMonitors.append(monitor) }
     }
+
+    private func closeWindow() {
+        mouseMonitors.forEach { NSEvent.removeMonitor($0) }
+        mouseMonitors = []
+        hovered = false
+        window?.orderOut(nil)
+        window = nil
+    }
+
+    private func followMouse(_ point: NSPoint) {
+        guard let window else { return }
+        let inside = !visibleText.isEmpty && Self.isOver(point, window: window.frame, text: textFrame)
+        guard inside != hovered else { return }
+        hovered = inside
+        window.ignoresMouseEvents = !inside
+    }
+
+    /// `point` et `window` sont en coordonnées d'écran (origine en bas) ; `text` est compté depuis le haut de la fenêtre.
+    static func isOver(_ point: NSPoint, window: NSRect, text: CGRect) -> Bool {
+        // Le bouton × déborde un peu du coin.
+        text.insetBy(dx: -12, dy: -12).contains(CGPoint(x: point.x - window.minX, y: window.maxY - point.y))
+    }
+
+    var visibleText: String { Self.visibleText(done: done, current: current) }
 }
 
 extension Notification.Name {
@@ -207,7 +273,7 @@ struct CaptionView: View {
     @ObservedObject var captions: LiveCaptions
 
     var body: some View {
-        let text = LiveCaptions.visibleText(done: captions.done, current: captions.current)
+        let text = captions.visibleText
         VStack {
             Spacer(minLength: 0)
             if !text.isEmpty {
@@ -221,9 +287,30 @@ struct CaptionView: View {
                     .padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.62)))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
-                    .animation(.easeOut(duration: 0.15), value: text)
+                    .overlay(alignment: .topTrailing) {
+                        if captions.hovered {
+                            Button { captions.stop() } label: {
+                                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                    .frame(width: 26, height: 26)
+                                    .background(Circle().fill(Color(white: 0.12)))
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Arrêter les sous-titres en direct")
+                            .accessibilityLabel(Text("Arrêter les sous-titres en direct"))
+                            .offset(x: 10, y: -10)
+                        }
+                    }
+                    .background(GeometryReader { box in
+                        let frame = box.frame(in: .named("captions"))
+                        Color.clear.onAppear { captions.textFrame = frame }.onChange(of: frame) { captions.textFrame = $0 }
+                    })
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: text.isEmpty ? 0.5 : 0.15), value: text)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: "captions")
     }
 }
