@@ -413,9 +413,9 @@ enum LauncherFavorites {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, alias, hotkey }
+    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, project, attach, alias, hotkey }
     /// Modes où ⎋ et ⌫ (champ vide) ramènent au niveau d'avant.
-    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda]
+    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .project, .attach]
 
     @Published var query = "" {
         didSet {
@@ -476,6 +476,10 @@ final class LauncherModel: ObservableObject {
     /// Mode « Emoji » : les rangées de la grille.
     @Published private(set) var emojis: [EmojiEntry] = []
     private(set) var emojiRows: [EmojiRow] = []
+    /// Modes « Projet » et « Rattacher » : le projet ouvert, et l'élément derrière chaque ligne affichée.
+    @Published private(set) var page: ProjectPage?
+    private var projectRows: [String: ProjectItem] = [:]
+    private var reading: UUID?
     /// Bibliothèque choisie par son mot-clé (nil : toutes).
     @Published private(set) var libraryFilter: UUID?
     @Published private(set) var hits: [PassageHit] = [] { didSet { refreshLinked() } }
@@ -514,11 +518,16 @@ final class LauncherModel: ObservableObject {
     var flat: [LauncherItem] { sections.flatMap(\.items) }
 
     init() {
-        for name in [Rates.didLoad, Notification.Name.clipboardChanged, Notification.Name.librariesChanged] {
+        for name in [Rates.didLoad, Notification.Name.clipboardChanged] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.update()
             })
         }
+        observers.append(NotificationCenter.default.addObserver(forName: .librariesChanged, object: nil, queue: .main) { [weak self] _ in
+            // L'index se met à jour tout seul : les résultats qu'on est en train de lire ne bougent pas.
+            guard let self, self.mode != .library || self.hits.isEmpty else { return }
+            self.update()
+        })
         observers.append(NotificationCenter.default.addObserver(forName: .launcherChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self, !self.index.isEmpty else { return }
             self.rebuildIndex()
@@ -561,7 +570,7 @@ final class LauncherModel: ObservableObject {
 
     private func everythingButApps() -> [LauncherItem] {
         LauncherSources.commands(self) + SystemCommands.items + WindowManager.launcherItems + VideoStudio.launcherItems
-            + SnippetStore.shared.launcherItems + QuicklinkStore.shared.launcherItems(self) + LauncherSources.systemSettings + LauncherSources.folders()
+            + ProjectStore.shared.active.map(projectItem) + SnippetStore.shared.launcherItems + QuicklinkStore.shared.launcherItems(self) + LauncherSources.systemSettings + LauncherSources.folders()
     }
 
     /// Ajoute à une ligne son alias et son raccourci du moment.
@@ -611,6 +620,209 @@ final class LauncherModel: ObservableObject {
         selection = 0
         update()
         Agenda.shared.refresh { [weak self] in if self?.mode == .agenda { self?.update() } }
+    }
+
+    // MARK: Projets
+
+    /// Ligne d'un projet dans la recherche : son nom, son client et ses mots-clés l'ouvrent.
+    private func projectItem(_ project: Project) -> LauncherItem {
+        LauncherItem(id: "project:" + project.id, title: project.name, subtitle: project.client, kind: "Projet",
+                     icon: .symbol("folder.fill", project.color), keywords: ([project.client] + project.rules).filter { !$0.isEmpty }, keepsOpen: true) {
+            [weak self] in self?.enterProject(project.id)
+        }
+    }
+
+    func enterProject(_ id: String) { push(); openProject(id) }
+
+    /// Montre tout de suite ce qui a déjà été lu de ce projet, puis le relit.
+    private func openProject(_ id: String?) {
+        guard let project = ProjectStore.shared.project(id: id) else { mode = .search; return }
+        mode = .project
+        query = ""
+        selection = 0
+        if page?.project.id != project.id { page = ProjectPage(project: project) }
+        update()
+        let input = ProjectPage.Input(), token = UUID()
+        reading = token
+        DispatchQueue.global(qos: .userInitiated).async {
+            let read = ProjectPage.read(project, input)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.reading == token else { return }
+                self.show(read)
+            }
+        }
+    }
+
+    /// Remplace la page ; la ligne choisie le reste.
+    private func show(_ page: ProjectPage) {
+        self.page = page
+        guard mode == .project || mode == .attach else { return }
+        let chosen = flat.indices.contains(selection) && selection > 0 ? flat[selection].id : nil
+        update()
+        if let chosen, let i = flat.firstIndex(where: { $0.id == chosen }) { selection = i }
+    }
+
+    /// Le projet, par sections. Sans saisie, l'essentiel ; en tapant, on cherche dans tout ce qui lui est rattaché.
+    private func projectSections(_ q: String) -> [LauncherSection] {
+        guard let page else { return [] }
+        projectRows = [:]
+        var result: [LauncherSection] = []
+        for kind in ProjectItem.Kind.allCases {
+            let all = page.linked.filter { $0.kind == kind && (q.isEmpty || Fuzzy.fold($0.title).contains(q)) }.sorted(by: Self.projectOrder(kind))
+            let shown = all.prefix(q.isEmpty ? Self.projectShown[kind] ?? 5 : 40)
+            let title = Self.projectTitle(kind)
+            guard !shown.isEmpty else { continue }
+            result.append(LauncherSection(title: shown.count < all.count ? String(localized: "\(title) · \(shown.count) sur \(all.count)") : title,
+                                          items: shown.map { projectRow($0, reason: page.reasons[$0.key]?.label) }))
+        }
+        if q.isEmpty, page.loaded {
+            result.append(LauncherSection(title: String(localized: "Temps passé"), items: [LauncherItem(
+                id: "projecttime", title: String(localized: "\(DayStats.format(page.month)) sur 30 jours"),
+                subtitle: String(localized: "\(DayStats.format(page.week)) sur les 7 derniers jours"), kind: "Ma journée",
+                icon: .symbol("clock.fill", .indigo)) { [weak self] in self?.editProject() }]))
+        }
+        let folders = page.project.folders.filter { q.isEmpty || Fuzzy.fold($0).contains(q) }.map { path in
+            LauncherItem(id: "projectfolder:" + path, title: (path as NSString).lastPathComponent,
+                         subtitle: (path as NSString).deletingLastPathComponent.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~"),
+                         kind: "Dossier", icon: .file(path), path: path) { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+        }
+        let tools = !q.isEmpty || !page.loaded ? [] : [
+            LauncherItem(id: "projectattach", title: String(localized: "Rattacher un élément…"), subtitle: String(localized: "Ce que les mots du projet n'ont pas trouvé"),
+                         kind: "Projet", icon: .symbol("link", .teal), keepsOpen: true) { [weak self] in self?.enterAttach() },
+            LauncherItem(id: "projectaddfolder", title: String(localized: "Ajouter un dossier…"), subtitle: String(localized: "Tous ses documents iront dans le projet"),
+                         kind: "Projet", icon: .symbol("folder.badge.plus", .teal)) { [weak self] in self?.addProjectFolder() },
+        ]
+        if !folders.isEmpty { result.append(LauncherSection(title: String(localized: "Dossiers"), items: folders)) }
+        if !tools.isEmpty { result.append(LauncherSection(title: String(localized: "Compléter le projet"), items: tools)) }
+        return result
+    }
+
+    /// Ce qui n'est pas dans le projet, à y mettre d'un ↩.
+    private func attachSections(_ q: String) -> [LauncherSection] {
+        guard let page else { return [] }
+        projectRows = [:]
+        return ProjectItem.Kind.allCases.compactMap { kind in
+            let all = page.others.filter { $0.kind == kind && (q.isEmpty || Fuzzy.fold($0.title).contains(q)) }.sorted(by: Self.projectOrder(kind))
+            let items = all.prefix(q.isEmpty ? 8 : 40).map { projectRow($0, reason: page.project.links[$0.key] == false ? String(localized: "retiré à la main") : nil) }
+            let title = Self.projectTitle(kind)
+            return items.isEmpty ? nil : LauncherSection(title: items.count < all.count ? String(localized: "\(title) · \(items.count) sur \(all.count)") : title, items: items)
+        }
+    }
+
+    /// Lignes montrées avant de taper quoi que ce soit.
+    private static let projectShown: [ProjectItem.Kind: Int] = [.event: 3, .task: 6, .meeting: 3, .document: 6, .note: 4]
+
+    private static func projectTitle(_ kind: ProjectItem.Kind) -> String {
+        switch kind {
+        case .event: return String(localized: "Prochains rendez-vous")
+        case .task: return String(localized: "Tâches ouvertes")
+        case .meeting: return String(localized: "Réunions")
+        case .document: return String(localized: "Documents")
+        case .note: return String(localized: "Post-it")
+        }
+    }
+
+    /// Les rendez-vous du plus proche au plus lointain, les tâches dans l'ordre de la liste, le reste du plus récent au plus ancien.
+    private static func projectOrder(_ kind: ProjectItem.Kind) -> (ProjectItem, ProjectItem) -> Bool {
+        switch kind {
+        case .event: return { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+        case .task: return { _, _ in false }
+        default: return { ($0.date ?? .distantPast, $1.title) > ($1.date ?? .distantPast, $0.title) }
+        }
+    }
+
+    private func projectRow(_ item: ProjectItem, reason: String?) -> LauncherItem {
+        let day = item.date.map(Self.projectDay)
+        func row(_ subtitle: [String?], _ kind: String, _ icon: LauncherItem.Icon, _ run: @escaping () -> Void) -> LauncherItem {
+            LauncherItem(id: "in:" + item.key, title: item.title, subtitle: subtitle.compactMap { $0 }.joined(separator: " · "), kind: kind, icon: icon,
+                         path: item.path, keepsOpen: mode == .attach, run: run)
+        }
+        let line: LauncherItem
+        let url = item.path.map { URL(fileURLWithPath: $0) }
+        switch item.kind {
+        case .event:
+            guard let event = item.event else { return row([reason], "Rendez-vous", .symbol("calendar", .red)) {} }
+            let known = Agenda.item(event)
+            line = LauncherItem(id: known.id, title: known.title, subtitle: [day, Agenda.hours(event), reason].compactMap { $0 }.joined(separator: " · "),
+                                kind: known.kind, icon: known.icon, note: known.note, keepsOpen: mode == .attach, run: known.run)
+        case .task: line = row([reason], "Tâche", .symbol("circle", .orange)) { TodoPanelController.shared.show() }
+        case .meeting: line = row([day, reason], "Réunion", .symbol("person.2.wave.2.fill", .purple)) { if let url { NSWorkspace.shared.open(url) } }
+        case .note: line = row([reason], "Post-it", .symbol("note.text", .yellow)) { if let url { PostItController.shared.reveal(url) } }
+        case .document: line = row([day, reason], "Document", item.path.map { .file($0) } ?? .symbol("doc", .gray)) { if let url { NSWorkspace.shared.open(url) } }
+        }
+        projectRows[line.id] = item
+        return line
+    }
+
+    /// « Aujourd'hui », « Demain », « Hier », puis le jour (avec l'année si ce n'est pas celle-ci).
+    static func projectDay(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return String(localized: "Aujourd'hui") }
+        if calendar.isDateInTomorrow(date) { return String(localized: "Demain") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Hier") }
+        let style = Date.FormatStyle.dateTime.day().month(.wide).locale(Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR"))
+        return date.formatted(calendar.isDate(date, equalTo: Date(), toGranularity: .year) ? style : style.year())
+    }
+
+    /// L'élément du projet derrière la ligne choisie.
+    var selectedProjectItem: ProjectItem? {
+        guard mode == .project || mode == .attach, flat.indices.contains(selection) else { return nil }
+        return projectRows[flat[selection].id]
+    }
+
+    func enterAttach() {
+        guard page != nil else { return }
+        push()
+        openAttach()
+    }
+
+    private func openAttach() {
+        mode = .attach
+        query = ""
+        selection = 0
+        update()
+    }
+
+    /// Rattache ou retire à la main ; ce choix l'emporte ensuite sur les mots du projet.
+    func correct(_ item: ProjectItem, linked: Bool) {
+        guard let page else { return }
+        let position = selection
+        let corrected = page.corrected(item, linked: linked)
+        // Une lecture commencée avant la correction ne doit pas l'effacer.
+        reading = nil
+        ProjectStore.shared.setLinks(corrected.project.links, of: page.project.id)
+        self.page = corrected
+        update()
+        selection = max(0, min(flat.count - 1, position))
+        Toast.show(icon: linked ? "link" : "minus.circle", title: linked ? String(localized: "Rattaché à « \(page.project.name) »")
+                   : String(localized: "Retiré de « \(page.project.name) »"), message: item.title, autoHide: 2)
+    }
+
+    /// Coche la tâche dans la liste de tâches.
+    func finishTask(_ item: ProjectItem) {
+        TodoStore.shared.refresh()
+        guard let page, let i = TodoStore.shared.items.firstIndex(where: { !$0.done && ProjectLinks.item(task: $0.text, done: false).key == item.key }) else { return }
+        TodoStore.shared.items[i].done = true
+        reading = nil
+        self.page?.items = page.items.filter { $0.key != item.key }
+        update()
+        Toast.show(icon: "checkmark.circle.fill", title: String(localized: "Tâche faite"), message: item.title, autoHide: 2)
+    }
+
+    private func editProject() {
+        guard let project = page.flatMap({ ProjectStore.shared.project(id: $0.project.id) }) else { return }
+        DashboardController.shared.show()
+        DashboardModel.shared.edit(project)
+    }
+
+    /// Le lanceur s'efface le temps de choisir, puis revient sur le projet.
+    private func addProjectFolder() {
+        guard let project = page?.project else { return }
+        close()
+        let folders = ProjectLinks.chooseFolders(for: project.name)
+        ProjectStore.shared.addFolders(folders, to: project.id)
+        LauncherController.shared.show()
+        enterProject(project.id)
     }
 
     /// Ligne « Autoriser l'accès au calendrier » : macOS pose la question, puis l'agenda s'ouvre.
@@ -768,13 +980,14 @@ final class LauncherModel: ObservableObject {
         let query: String
         let itemID: String?
         let library: UUID?
+        let project: String?
     }
     /// Niveaux traversés depuis l'ouverture du lanceur ; vide : on revient à la recherche, champ vide.
     private var trail: [Level] = []
 
     private func push() {
         trail.append(Level(mode: mode, query: query, itemID: flat.indices.contains(selection) ? flat[selection].id : nil,
-                           library: libraryFilter))
+                           library: libraryFilter, project: page?.project.id))
     }
 
     /// Retour d'un seul niveau (flèche de l'en-tête, Échap, ⌫ sur un champ vide), avec le texte tapé et la ligne
@@ -800,6 +1013,8 @@ final class LauncherModel: ObservableObject {
         case .library: openLibrary(level?.library)
         case .emoji: openEmoji()
         case .agenda: openAgenda()
+        case .project: openProject(level?.project)
+        case .attach: openAttach()
         case .search, .vision, .alias, .hotkey, nil: mode = .search
         }
         target = nil
@@ -1067,6 +1282,11 @@ final class LauncherModel: ObservableObject {
             selection = min(selection, max(0, flat.count - 1))
             return
         }
+        if mode == .project || mode == .attach {
+            sections = mode == .project ? projectSections(q) : attachSections(q)
+            selection = min(selection, max(0, flat.count - 1))
+            return
+        }
         if mode == .servers {
             let selected = flat.indices.contains(selection) ? flat[selection].id : nil
             let shown = servers.filter {
@@ -1152,7 +1372,7 @@ final class LauncherModel: ObservableObject {
                     Toast.show(icon: "doc.on.doc", title: String(localized: "Copié"), message: calc.copy, autoHide: 2.5)
                 }]))
             }
-            let kindBonus: [String: Double] = ["Application": 3, "Commande": 2, "Dossier": 1, "Réglage": 0]
+            let kindBonus: [String: Double] = ["Projet": 4, "Application": 3, "Commande": 2, "Dossier": 1, "Réglage": 0]
             let scored = index.compactMap { item -> (LauncherItem, Double, Bool)? in
                 // L'alias tapé en entier passe devant tout le reste.
                 let alias = item.alias.map(Fuzzy.fold)
@@ -1252,7 +1472,7 @@ final class LauncherModel: ObservableObject {
     var selectedEvent: Agenda.Event? {
         guard flat.indices.contains(selection), flat[selection].id.hasPrefix("event:") else { return nil }
         let id = flat[selection].id
-        return Agenda.shared.events.first { Agenda.item($0).id == id }
+        return selectedProjectItem?.event ?? Agenda.shared.events.first { Agenda.item($0).id == id }
     }
 
     // MARK: Emoji
@@ -1369,7 +1589,11 @@ final class LauncherModel: ObservableObject {
         }
         // Une réponse est affichée et une question est tapée : elle part à la suite.
         if answering, action == .primary, !query.trimmingCharacters(in: .whitespaces).isEmpty { followUp(); return }
-        if let event = selectedEvent, mode == .agenda || mode == .search, action != .primary {
+        if mode == .attach {
+            if let item = selectedProjectItem { correct(item, linked: true) }
+            return
+        }
+        if let event = selectedEvent, [.agenda, .search, .project].contains(mode), action != .primary {
             if action == .alternate, let call = event.call {
                 LauncherAction.copy(call.absoluteString, title: String(localized: "Lien de la visio copié"))
             } else {
@@ -1592,6 +1816,27 @@ final class LauncherModel: ObservableObject {
             }
         case .agenda:
             eventActions(add)
+        case .attach:
+            guard let item = selectedProjectItem else { break }
+            add("attach", String(localized: "Rattacher au projet"), "link", "↩") { [weak self] in self?.perform(.primary) }
+            if let path = item.path {
+                add("open", String(localized: "Ouvrir"), "arrow.up.forward.app") { [weak self] in self?.close(); NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+            }
+        case .project:
+            guard flat.indices.contains(selection) else { break }
+            let row = flat[selection]
+            if row.id.hasPrefix("event:") { eventActions(add) }
+            else { add("open", String(localized: "Ouvrir « \(row.title) »"), "arrow.up.forward.app", "↩") { [weak self] in self?.perform(.primary) } }
+            if let item = selectedProjectItem, let project = page?.project {
+                if item.kind == .task { add("done", String(localized: "Marquer comme faite"), "checkmark.circle") { [weak self] in self?.finishTask(item) } }
+                add("detach", String(localized: "Retirer de « \(project.name) »"), "minus.circle") { [weak self] in self?.correct(item, linked: false) }
+            }
+            if let path = row.path {
+                add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) }
+                add("path", String(localized: "Copier le chemin"), "link") { LauncherAction.copy(path, title: String(localized: "Chemin copié")) }
+            }
+            if row.id != "projectattach" { add("attach", String(localized: "Rattacher un élément…"), "link") { [weak self] in self?.enterAttach() } }
+            add("edit", String(localized: "Modifier le projet"), "slider.horizontal.3") { [weak self] in self?.close(); self?.editProject() }
         case .search:
             if !text.isEmpty {
                 add("terminal", String(localized: "Exécuter « \(text) » dans le terminal"), "terminal", "⇥") { [weak self] in self?.runInTerminal(text) }
@@ -1960,7 +2205,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
             case .search:
                 if model.completesLink { model.perform(.primary) } else if !text.isEmpty { model.runInTerminal(text) }
             case .library: if model.answering { model.followUp() } else { model.askClaude() }
-            case .clipboard, .servers, .processes, .emoji, .agenda: model.toggleActions()
+            case .clipboard, .servers, .processes, .emoji, .agenda, .project, .attach: model.toggleActions()
             default: break
             }
             return true
@@ -2079,6 +2324,9 @@ struct LauncherView: View {
                     } else if model.mode == .agenda, model.flat.isEmpty {
                         Text(model.query.isEmpty ? "Aucun rendez-vous dans les 7 prochains jours." : "Aucun rendez-vous ne correspond.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if model.mode == .project || model.mode == .attach, model.flat.isEmpty {
+                        Text(model.page?.loaded != true ? "Lecture du projet…" : !model.query.isEmpty ? "Rien ne correspond." : "Tout est déjà dans le projet.")
+                            .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if model.mode == .monitor {
                         SystemMonitorView(monitor: SystemMonitor.shared)
                     } else {
@@ -2124,6 +2372,8 @@ struct LauncherView: View {
                           placeholder: model.answering ? (model.answer.canFollowUp ? String(localized: "Question de suivi…") : String(localized: "Réponse en cours…"))
                                      : model.mode == .emoji ? String(localized: "Cœur, fusée, flèche, euro…")
                                      : model.mode == .agenda ? String(localized: "Rechercher un rendez-vous…")
+                                     : model.mode == .project ? String(localized: "Chercher dans le projet…")
+                                     : model.mode == .attach ? String(localized: "Élément à rattacher…")
                                      : model.mode == .alias ? String(localized: "Alias, par exemple « saf »")
                                      : model.mode == .hotkey ? String(localized: "Tapez le raccourci…")
                                      : model.mode == .clipboard ? String(localized: "Rechercher dans le presse-papiers…")
@@ -2169,7 +2419,7 @@ struct LauncherView: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.red.opacity(0.32)))
             } else if let (title, color) = badge {
-                Text(title).font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                Text(title).font(.system(size: 11.5, weight: .semibold, design: .rounded)).lineLimit(1).atMost(200)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(color.opacity(0.32)))
             } else if model.mode == .clipboard {
@@ -2189,6 +2439,7 @@ struct LauncherView: View {
         switch model.mode {
         case .emoji: return (String(localized: "Emoji"), .yellow)
         case .agenda: return (String(localized: "Agenda"), .red)
+        case .project, .attach: return model.page.map { ($0.project.name, $0.project.color) }
         case .alias: return (String(localized: "Alias"), .indigo)
         case .hotkey: return (String(localized: "Raccourci"), .indigo)
         default: return nil
@@ -2283,6 +2534,11 @@ struct LauncherView: View {
         case .agenda:
             let n = Agenda.access == .granted ? model.flat.count : 0
             return n > 1 ? String(localized: "\(n) rendez-vous") : n == 1 ? String(localized: "1 rendez-vous") : String(localized: "Agenda")
+        case .project, .attach:
+            guard let page = model.page, page.loaded else { return String(localized: "Lecture du projet…") }
+            let n = page.linked.count
+            return (n > 1 ? String(localized: "\(n) éléments rattachés") : String(localized: "\(n) élément rattaché"))
+                + (page.partial ? String(localized: " · dossier trop grand, liste partielle") : "")
         case .search, .alias, .hotkey:
             return "Touch Present"
         }
@@ -2303,6 +2559,13 @@ struct LauncherView: View {
             return (event.call == nil ? [(String(localized: "Ouvrir dans Calendrier"), "↩")]
                     : [(String(localized: "Rejoindre"), "↩"), (String(localized: "Copier le lien"), "⇧↩"), (String(localized: "Calendrier"), "⌘↩")])
                 + [(String(localized: "Revenir"), "⎋")]
+        case .attach:
+            return (model.flat.isEmpty ? [] : [(String(localized: "Rattacher"), "↩")]) + [(String(localized: "Revenir"), "⎋")]
+        case .project:
+            guard model.flat.indices.contains(model.selection) else { return [(String(localized: "Revenir"), "⎋")] }
+            return [(model.selectedEvent?.call != nil ? String(localized: "Rejoindre") : String(localized: "Ouvrir"), "↩")]
+                + (model.flat[model.selection].path == nil ? [] : [(String(localized: "Afficher dans le Finder"), "⌘↩")])
+                + [(String(localized: "Actions"), "⌥"), (String(localized: "Revenir"), "⎋")]
         case .alias:
             return [(typed ? String(localized: "Enregistrer") : String(localized: "Retirer l'alias"), "↩"), (String(localized: "Annuler"), "⎋")]
         case .hotkey:

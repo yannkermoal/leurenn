@@ -83,6 +83,7 @@ struct ShortcutGroup: Identifiable {
                 (String(localized: "Échap"), String(localized: "Effacer, puis fermer")),
                 (">", String(localized: "Terminal : exécuter une commande")),
                 ("?", String(localized: "Chercher dans mes bibliothèques")),
+                (String(localized: "nom"), String(localized: "Nom d'un projet : ses documents, réunions, tâches, rendez-vous et temps passé")),
                 (":", String(localized: "Emoji et symboles : ← → ↑ ↓ pour choisir, ↩ pour coller")),
                 (String(localized: "mot-clé ␣"), String(localized: "Lien rapide : « yt lofi » cherche sur YouTube")),
                 (String(localized: "Capture"), String(localized: "Bouton du lanceur : montrer une zone de l'écran à l'IA (↩ ou ⌘1–4)")),

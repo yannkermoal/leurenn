@@ -16,6 +16,10 @@ struct Project: Codable, Identifiable, Equatable {
     /// ou mot du titre de fenêtre (nom du dossier, du dépôt, du client…).
     var rules: [String] = []
     var archived = false
+    /// Dossiers du projet : tous leurs documents lui appartiennent.
+    var folders: [String] = []
+    /// Corrections faites à la main (voir `ProjectItem.key`) : rattaché ou retiré, quoi que disent les mots.
+    var links: [String: Bool] = [:]
 
     static let colors: [Color] = [
         Color(red: 0.40, green: 0.37, blue: 0.98), Color(red: 0.20, green: 0.78, blue: 0.70),
@@ -31,6 +35,23 @@ struct Project: Codable, Identifiable, Equatable {
             let r = rule.trimmingCharacters(in: .whitespaces).lowercased()
             return !r.isEmpty && haystack.contains(r)
         }
+    }
+}
+
+extension Project {
+    /// Les champs absents (projets enregistrés par une version précédente) gardent leur valeur par défaut.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try c.decode(String.self, forKey: .name))
+        id = try c.decode(String.self, forKey: .id)
+        client = try c.decodeIfPresent(String.self, forKey: .client) ?? ""
+        colorIndex = try c.decodeIfPresent(Int.self, forKey: .colorIndex) ?? 0
+        hourlyRate = try c.decodeIfPresent(Double.self, forKey: .hourlyRate) ?? 0
+        billable = try c.decodeIfPresent(Bool.self, forKey: .billable) ?? true
+        rules = try c.decodeIfPresent([String].self, forKey: .rules) ?? []
+        archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+        folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? []
+        links = try c.decodeIfPresent([String: Bool].self, forKey: .links) ?? [:]
     }
 }
 
@@ -81,6 +102,16 @@ final class ProjectStore: ObservableObject {
     }
 
     func delete(_ id: String) { projects.removeAll { $0.id == id } }
+
+    func setLinks(_ links: [String: Bool], of id: String) {
+        if let i = projects.firstIndex(where: { $0.id == id }), projects[i].links != links { projects[i].links = links }
+    }
+
+    func addFolders(_ paths: [String], to id: String) {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
+        let new = paths.filter { !projects[i].folders.contains($0) }
+        if !new.isEmpty { projects[i].folders += new }
+    }
 
     /// Ajoute une règle à un projet (« ce site compte pour ce projet »).
     func addRule(_ rule: String, to id: String) {

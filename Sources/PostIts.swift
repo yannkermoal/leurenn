@@ -223,6 +223,12 @@ final class PostItController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Montre ce post-it, à droite de l'écran.
+    func reveal(_ url: URL) {
+        guard let note = notes.first(where: { $0.url == url }) else { return }
+        openDocked(note, top: (NSScreen.main?.visibleFrame.maxY ?? 800) - 90)
+    }
+
     /// Le post-it ouvert depuis le dock : un seul à la fois, les autres (non épinglés) se rangent.
     private var dockedOpen: URL?
 

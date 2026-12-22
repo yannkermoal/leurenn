@@ -1692,7 +1692,7 @@ private struct LibrariesSettings: View {
         } header: {
             Text("Vos bibliothèques")
         } footer: {
-            Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers.")
+            Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers. Un fichier ajouté, modifié ou supprimé est pris en compte tout seul, en quelques secondes.")
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let provider = providers.first else { return false }

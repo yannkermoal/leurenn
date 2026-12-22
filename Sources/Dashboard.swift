@@ -132,6 +132,8 @@ final class DashboardModel: ObservableObject {
         project.hourlyRate = Double(draftRate.replacingOccurrences(of: ",", with: ".")
             .trimmingCharacters(in: .whitespaces)) ?? 0
         let store = ProjectStore.shared
+        // Les corrections faites dans le lanceur pendant la modification sont gardées.
+        project.links = store.project(id: project.id)?.links ?? project.links
         if store.project(id: project.id) == nil { store.projects.append(project) } else { store.update(project) }
         for rule in project.rules { store.addRule(rule, to: project.id) }
         draft = nil
@@ -823,6 +825,7 @@ private struct ProjectEditor: View {
                     .font(.system(size: 12))
                 }
                 rulesCard(draft)
+                foldersCard(draft)
                 HStack {
                     if !isNew {
                         Button(draft.archived ? String(localized: "Désarchiver") : String(localized: "Archiver")) { model.draft?.archived.toggle() }
@@ -873,6 +876,37 @@ private struct ProjectEditor: View {
                 Text(matched > 0 ? String(localized: "Ces règles correspondent à \(DayStats.format(matched)) sur les 30 derniers jours.")
                      : String(localized: "Aucune activité ne correspond encore sur les 30 derniers jours."))
                     .font(.system(size: 11)).foregroundStyle(matched > 0 ? Color.green : Color.secondary)
+            }
+        }
+    }
+
+    private func foldersCard(_ draft: Project) -> some View {
+        Card(title: String(localized: "Documents, réunions et tâches"), icon: "link") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien ne quitte ce Mac.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                ForEach(draft.folders, id: \.self) { path in
+                    HStack {
+                        Image(systemName: "folder").foregroundStyle(.secondary).frame(width: 16)
+                        Text((path as NSString).lastPathComponent).font(.system(size: 12)).lineLimit(1)
+                        Text((path as NSString).abbreviatingWithTildeInPath).font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button { model.draft?.folders.removeAll { $0 == path } } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Button {
+                    let chosen = ProjectLinks.chooseFolders(for: draft.name)
+                    model.draft?.folders += chosen.filter { !draft.folders.contains($0) }
+                } label: { Label("Ajouter un dossier…", systemImage: "folder.badge.plus") }
+                    .modifier(FocusButton(prominent: false))
+                let words = ProjectLinks.terms(of: draft).map { "« \($0.shown) »" }.joined(separator: ", ")
+                Text(words.isEmpty ? String(localized: "Donnez au projet un nom d'au moins trois lettres pour y rattacher ce qui le cite.")
+                     : String(localized: "Réunions, tâches, post-it, rendez-vous et documents des bibliothèques y vont aussi quand ils citent \(words)."))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

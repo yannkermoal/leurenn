@@ -520,8 +520,9 @@ final class VectorStore: ObservableObject {
             vectorCount = 0
             return
         }
+        // Occupé : ce qui vient de changer attend la fin, sinon ses vecteurs ne seraient demandés qu'au prochain changement.
         guard task == nil, LibraryStore.shared.progress.isEmpty else {
-            if !LibraryStore.shared.progress.isEmpty { scheduleSync(after: 3) }
+            scheduleSync(after: 3)
             return
         }
         lastError = nil

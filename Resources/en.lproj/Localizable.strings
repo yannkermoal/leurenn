@@ -1,6 +1,7 @@
 /* English. Key = French text from the code. Generated from the translation groups. */
 " ; " = "; ";
 " · %lld distraction(s) évitée(s)" = " · %lld distraction(s) avoided";
+" · dossier trop grand, liste partielle" = " · folder too large, partial list";
 " · en pause" = " · paused";
 " · mots et sens" = " · keywords and meaning";
 " · sens…" = " · meaning…";
@@ -46,8 +47,11 @@
 "%@ répond et classe juste, en %lld ms." = "%@ responds and ranks correctly, in %lld ms.";
 "%@ sert déjà à « %@ »." = "%@ is already used for “%@”.";
 "%@ sert maintenant à « %@ »." = "%@ is now used for “%@”.";
+"%@ sur 30 jours" = "%@ over 30 days";
+"%@ sur les 7 derniers jours" = "%@ over the last 7 days";
 "%@ · %@ actives · score %lld" = "%@ · %@ active · score %lld";
 "%@ · %lld passages" = "%@ · %lld passages";
+"%@ · %lld sur %lld" = "%@ · %lld of %lld";
 "%@ · image la plus proche de la demande, non citée par l'IA" = "%@ · closest image to your request, not cited by the AI";
 "%@ · vue par l'IA" = "%@ · seen by the AI";
 "%@… (quelques instants)" = "%@… (a few moments)";
@@ -102,7 +106,9 @@
 "%lld tâches à faire" = "%lld tasks to do";
 "%lld à faire" = "%lld to do";
 "%lld élément" = "%lld item";
+"%lld élément rattaché" = "%lld linked item";
 "%lld éléments" = "%lld items";
+"%lld éléments rattachés" = "%lld linked items";
 "(à vérifier)" = "(to be checked)";
 "**Total facturable : %@**" = "**Billable total: %@**";
 "**Verdict** : %@" = "**Verdict**: %@";
@@ -367,6 +373,7 @@
 "Ce point n'est pas dans vos documents." = "This isn’t covered in your documents.";
 "Ce post-it est vide." = "This sticky note is empty.";
 "Ce que les documents ne disent pas" = "What the documents don’t say";
+"Ce que les mots du projet n'ont pas trouvé" = "Whatever the project's words didn't find";
 "Ce que vous avez vu : « devis Durand », « tableau réunion »…" = "Something you saw: “Smith quote”, “meeting board”…";
 "Ce qui compte comme travail ou comme distraction." = "What counts as work or as a distraction.";
 "Ce qui compte pour ce projet" = "What counts for this project";
@@ -399,6 +406,7 @@
 "Chercher aussi dans les fichiers (Spotlight)" = "Also search files (Spotlight)";
 "Chercher aussi par le sens" = "Also search by meaning";
 "Chercher avec ce que vous tapez ensuite" = "Searches for what you type next";
+"Chercher dans le projet…" = "Search in the project…";
 "Chercher dans mes bibliothèques" = "Search my libraries";
 "Chercher dans toutes les bibliothèques" = "Search all libraries";
 "Chercher dans une seule" = "Search a single one";
@@ -410,6 +418,8 @@
 "Choisir un dossier…" = "Choose a folder…";
 "Choisir une app…" = "Choose an app…";
 "Choisissez le dossier à rendre consultable depuis le lanceur." = "Choose the folder to make searchable from the launcher.";
+"Choisissez les dossiers du projet « %@ »." = "Choose the folders of the project “%@”.";
+"Choisissez les dossiers du projet." = "Choose the project's folders.";
 "Choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…)" = "Choose a synced folder (Google Drive, iCloud Drive, Dropbox…)";
 "Choisissez une rubrique" = "Choose a section";
 "Chronologie" = "Timeline";
@@ -466,6 +476,7 @@
 "Commandes" = "Commands";
 "Commandes précédentes" = "Previous commands";
 "Compatible avec tous les Mac, plus simple" = "Works on every Mac, simpler";
+"Compléter le projet" = "Complete the project";
 "Compte rendu prêt" = "Meeting notes ready";
 "Compte à rebours %lld min" = "%lld-min countdown";
 "Compte à rebours de %lld min" = "%lld-min countdown";
@@ -528,6 +539,7 @@
 "Dans Terminal" = "In Terminal";
 "Dans le lanceur" = "In the launcher";
 "Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers." = "In the launcher: “?” followed by your question searches everywhere; the keyword followed by a space searches a single library. Touch Present only keeps a local index, on this Mac; removing a library deletes its index, never your files.";
+"Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers. Un fichier ajouté, modifié ou supprimé est pris en compte tout seul, en quelques secondes." = "In the launcher: “?” followed by your question searches everywhere; the keyword followed by a space searches a single library. Touch Present only keeps a local index, on this Mac; removing a library deletes its index, never your files. A file you add, change or delete is picked up by itself within seconds.";
 "Dans le lanceur, choisissez une ligne, appuyez sur ⌥ puis « Donner un alias… » ou « Donner un raccourci… »." = "In the launcher, select an item, press ⌥, then “Set an alias…” or “Set a shortcut…”.";
 "Dans le lanceur, ⇥ envoie votre question et les %lld meilleurs passages (jamais vos fichiers entiers) à Gemini par Google AI Studio : il rédige une réponse courte et cite ses sources par leur numéro. L'offre gratuite suffit ; Google peut alors utiliser les passages envoyés pour améliorer ses produits : préférez Claude ou un modèle local pour des documents confidentiels." = "In the launcher, ⇥ sends your question and the %lld best passages (never your whole files) to Gemini through Google AI Studio: it writes a short answer and cites its sources by number. The free tier is enough, but Google may then use the passages you send to improve its products: use Claude or a local model for confidential documents.";
 "Dans le lanceur, ⇥ envoie votre question et les %lld meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude." = "In the launcher, ⇥ sends your question and the %lld best passages (never your whole files) to the Anthropic API: Claude writes a short answer and cites its sources. Billed to your Claude Console account.";
@@ -581,17 +593,21 @@
 "Divertissement" = "Entertainment";
 "Dock Îlots au bord droit de l'écran" = "Islands dock on the right edge of the screen";
 "Dock Îlots au bord droit de l'écran (⌃⌥B)" = "Islands dock on the right edge of the screen (⌃⌥B)";
+"Document" = "Document";
 "Document lié : %@" = "Linked document: %@";
 "Documents" = "Documents";
 "Documents liés" = "Linked documents";
+"Documents, réunions et tâches" = "Documents, meetings and tasks";
 "Donner un alias…" = "Set an alias…";
 "Donner un raccourci…" = "Set a shortcut…";
+"Donnez au projet un nom d'au moins trois lettres pour y rattacher ce qui le cite." = "Give the project a name of at least three letters to link whatever mentions it.";
 "Données" = "Data";
 "Dossier" = "Folder";
 "Dossier de départ" = "Home";
 "Dossier des modèles" = "Models folder";
 "Dossier du projet où chercher l'erreur" = "Project folder to search for the error";
 "Dossier par défaut" = "Default folder";
+"Dossiers" = "Folders";
 "Double flèche" = "Double arrow";
 "Double-clic" = "Double-click";
 "Drapeaux" = "Flags";
@@ -882,6 +898,7 @@
 "Le texte dicté est collé tel quel. %@" = "The dictated text was pasted as is. %@";
 "Le travail compte pour la concentration et le score ; les distractions sont bloquées pendant une session." = "Work counts toward focus and the score; distractions are blocked during a session.";
 "Le téléphone doit être sur le même réseau Wi-Fi." = "The phone must be on the same Wi-Fi network.";
+"Lecture du projet…" = "Reading the project…";
 "Lecture du son impossible." = "Couldn’t read the audio.";
 "Lecture du son interrompue." = "Reading the audio was interrupted.";
 "Lecture du texte…" = "Reading text…";
@@ -920,6 +937,7 @@
 "Maintenez un raccourci, parlez, relâchez : le texte est collé là où vous écrivez." = "Hold a shortcut, speak, release: the text is pasted where you’re typing.";
 "Maintenir et parler, relâcher : le texte est collé" = "Hold and speak, release: the text is pasted";
 "Maintenir pour parler · %@" = "Hold to talk · %@";
+"Marquer comme faite" = "Mark as done";
 "Masquer" = "Hide";
 "Masquer (le post-it reste sauvegardé)" = "Hide (the sticky note stays saved)";
 "Masquer le dock automatiquement" = "Automatically hide the dock";
@@ -999,6 +1017,7 @@
 "Ne plus surligner le curseur" = "Stop highlighting the cursor";
 "Neutre" = "Neutral";
 "Nom" = "Name";
+"Nom d'un projet : ses documents, réunions, tâches, rendez-vous et temps passé" = "Project name: its documents, meetings, tasks, events and time spent";
 "Nom ou PID du processus…" = "Process name or PID…";
 "Notes de Touch Present" = "Touch Present notes";
 "Notes de l'orateur" = "Speaker notes";
@@ -1108,6 +1127,7 @@
 "Processus" = "Processes";
 "Processus…" = "Processes…";
 "Prochain rendez-vous" = "Next event";
+"Prochains rendez-vous" = "Upcoming events";
 "Projecteur" = "Spotlight";
 "Projecteur, loupe, minuteur" = "Spotlight, magnifier, timer";
 "Projet" = "Project";
@@ -1182,6 +1202,10 @@
 "Rappel de pause" = "Break reminder";
 "Rapport Markdown" = "Markdown report";
 "Rapport non écrit (%@)." = "Report not written (%@).";
+"Rattacher" = "Link";
+"Rattacher au projet" = "Link to the project";
+"Rattacher un élément…" = "Link an item…";
+"Rattaché à « %@ »" = "Linked to “%@”";
 "Recherche" = "Search";
 "Recherche Web indisponible sur ce compte (Console Claude › Capabilities) : réponse sans recherche." = "Web search is unavailable on this account (Claude Console › Capabilities): answered without searching.";
 "Recherche des fichiers…" = "Finding files…";
@@ -1224,6 +1248,7 @@
 "Requête invalide" = "Invalid request";
 "Reranker : erreur %lld%@." = "Reranker: error %lld%@.";
 "Retirer" = "Remove";
+"Retirer de « %@ »" = "Remove from “%@”";
 "Retirer des favoris" = "Remove from favorites";
 "Retirer l'alias" = "Remove alias";
 "Retirer l'alias et le raccourci" = "Remove the alias and shortcut";
@@ -1231,6 +1256,7 @@
 "Retirer le raccourci" = "Remove shortcut";
 "Retirer les tâches terminées" = "Remove completed tasks";
 "Retirez ce raccourci dans Réglages › Lanceur." = "Remove this shortcut in Settings › Launcher.";
+"Retiré de « %@ »" = "Removed from “%@”";
 "Retiré des favoris" = "Removed from favorites";
 "Retranscris le texte de la capture." = "Transcribe the text in the screenshot.";
 "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses." = "Finds a passage even when your words differ from its own, without anything leaving your network. For French documents, use a multilingual model like bge-m3: with Ollama on this Mac (ollama pull bge-m3, empty address), or on another machine with a TEI server (its address, for example http://192.168.1.20:8080/v1). This address can differ from the one used for answers.";
@@ -1245,6 +1271,7 @@
 "Revenir au travail" = "Back to work";
 "Revenir aux notes (⇥ ou Échap)" = "Back to notes (⇥ or Esc)";
 "Revenir à %@" = "Back to %@";
+"Rien ne correspond." = "Nothing matches.";
 "Rien pour le moment. Copiez du texte, un lien ou une image." = "Nothing yet. Copy some text, a link or an image.";
 "Rien trouvé." = "Nothing found.";
 "Rien à partager pour l'instant : enregistrez une vidéo ou présentez un diaporama." = "Nothing to share yet: record a video or present a slideshow.";
@@ -1302,6 +1329,7 @@
 "Réunion %@" = "Meeting %@";
 "Réunion en cours d'enregistrement : cliquez pour arrêter" = "Recording the meeting: click to stop";
 "Réunions" = "Meetings";
+"Réunions, tâches, post-it, rendez-vous et documents des bibliothèques y vont aussi quand ils citent %@." = "Meetings, tasks, sticky notes, events and library documents are linked too when they mention %@.";
 "S'appuyer sur mes bibliothèques" = "Use my libraries";
 "SOURCES" = "SOURCES";
 "Sans clavier ni souris pendant ce temps, le suivi s'arrête. Pendant une visio ou une vidéo, on attend plus longtemps." = "With no keyboard or mouse activity for this long, tracking stops. During a video call or a video, it waits longer.";
@@ -1355,6 +1383,7 @@
 "Sous-titres en direct" = "Live captions";
 "Stockage" = "Storage";
 "Style Nacre noire : verre fumé et pièces arrondies. Le filet irisé entoure ce qui est choisi ou en cours ; l'irisation règle son éclat." = "Black Nacre style: smoked glass and rounded shapes. The iridescent line surrounds whatever is selected or running; Iridescence sets how bright it is.";
+"Style Nacre noire : verre fumé, pièces arrondies et liseré irisé. L'irisation règle l'éclat des contours ; l'élément actif reste toujours plus lumineux." = "Black Nacre style: smoked glass, rounded shapes and an iridescent edge. Iridescence sets how bright the outlines are; the active element always stays brighter.";
 "Stylo, formes et texte" = "Pen, shapes, and text";
 "Suggestion" = "Suggestion";
 "Suggestions" = "Suggestions";
@@ -1391,6 +1420,7 @@
 "Tapez le mot-clé n'importe où (par exemple « ;mail ») : il est remplacé par le texte. Aussi dans le lanceur. Variables : {date}, {heure}, {presse-papiers}. Demande « Surveillance de l'entrée » et « Accessibilité » ; les champs de mot de passe ne sont jamais lus." = "Type the keyword anywhere (for example “;mail”): it’s replaced by the text. Also works in the launcher. Variables: {date}, {heure}, {presse-papiers}. Requires “Input Monitoring” and “Accessibility”; password fields are never read.";
 "Tapez le mot-clé puis votre recherche : « yt lofi » cherche « lofi » sur YouTube. Sans {texte}, le lien s'ouvre tel quel (page Web, dossier, lien d'une app). « Partout » le propose sous toute recherche, après Google." = "Type the keyword, then your search: “yt lofi” searches YouTube for “lofi”. Without {text}, the link opens as is (web page, folder, app link). “Everywhere” offers it below every search, after Google.";
 "Tapez le nom d'une app, d'une commande de Touch Present, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête." = "Type the name of an app, a Touch Present command, a Mac setting or a file. ↑↓ to choose, ↩ to open, ⌘↩ to show in Finder, ⌘1 to ⌘9 to pick directly. What you open often rises to the top.";
+"Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien ne quitte ce Mac." = "Type the project name in the launcher to see everything linked to it. Nothing leaves this Mac.";
 "Tapez le raccourci…" = "Type the shortcut…";
 "Tapez un mot vu à l'écran." = "Type a word you saw on screen.";
 "Tapez votre question : les passages les plus proches s'affichent, ↩ ouvre la source à la bonne page." = "Type your question: the closest passages appear, and ↩ opens the source at the right page.";
@@ -1403,6 +1433,7 @@
 "Temps et concentration" = "Time and focus";
 "Temps facturable" = "Billable time";
 "Temps par diapo" = "Time per slide";
+"Temps passé" = "Time spent";
 "Temps sans projet" = "Unassigned time";
 "Terminal" = "Terminal";
 "Terminal (tapez « > » dans la recherche)" = "Terminal (type “>” in the search field)";
@@ -1437,10 +1468,12 @@
 "Touches non autorisées" = "Keystroke display not allowed";
 "Touches, dessins et son" = "Keystrokes, drawings, and sound";
 "Tous les raccourcis…" = "All shortcuts…";
+"Tous ses documents iront dans le projet" = "All its documents will be in the project";
 "Tout Touch Present au clavier. ⌃⌥ = Contrôle + Option." = "All of Touch Present from the keyboard. ⌃⌥ = Control + Option.";
 "Tout effacer" = "Clear all";
 "Tout effacer (⌫)" = "Clear all (⌫)";
 "Tout effacer…" = "Erase all…";
+"Tout est déjà dans le projet." = "Everything is already in the project.";
 "Tout est fait" = "All done";
 "Tout le texte gardé est supprimé de ce Mac. Cette action est définitive." = "All kept text is deleted from this Mac. This can’t be undone.";
 "Tout quitter" = "Quit all";
@@ -1473,7 +1506,10 @@
 "Type" = "Type";
 "Type de chaque catégorie" = "Type of each category";
 "Types de fichiers" = "File types";
+"Tâche" = "Task";
+"Tâche faite" = "Task done";
 "Tâches" = "Tasks";
+"Tâches ouvertes" = "Open tasks";
 "Téléchargements" = "Downloads";
 "Télécharger" = "Download";
 "Télécharger %@ (%@) pour une dictée rapide et précise sur ce Mac ? En attendant, la transcription d'Apple est utilisée." = "Download %@ (%@) for fast, accurate dictation on this Mac? Until then, Apple’s transcription is used.";
@@ -1578,6 +1614,7 @@
 "ce Mac" = "this Mac";
 "chaque citation retrouvée mot pour mot dans sa source, sans appel à l'IA" = "each quote found word for word in its source, without calling the AI";
 "cherche ce qui fragilise la réponse : passages contraires, exceptions, sources datées" = "looks for what weakens the answer: contrary passages, exceptions, outdated sources";
+"cite « %@ »" = "mentions “%@”";
 "concentration" = "focus";
 "construit une réponse argumentée sur %lld passages" = "builds a reasoned answer from %lld passages";
 "dans %lld min" = "in %lld min";
@@ -1586,6 +1623,7 @@
 "depuis %@" = "since %@";
 "diapo" = "slide";
 "document lié" = "linked document";
+"dossier « %@ »" = "folder “%@”";
 "désactivé" = "off";
 "en cours" = "now";
 "environ 1 centime par réponse" = "about 1 cent per answer";
@@ -1613,6 +1651,7 @@
 "mots/min" = "words/min";
 "multilingue, le plus récent" = "multilingual, newest";
 "neutre" = "neutral";
+"nom" = "name";
 "nom du modèle" = "model name";
 "non" = "no";
 "non facturé" = "not billed";
@@ -1621,9 +1660,12 @@
 "oui" = "yes";
 "partiel" = "partial";
 "pause" = "break";
+"pendant « %@ »" = "during “%@”";
 "projecteur" = "spotlight";
 "rapide, le moins cher" = "fast, cheapest";
+"rattaché à la main" = "linked by hand";
 "relit chaque affirmation avec le passage cité" = "rereads each claim with the cited passage";
+"retiré à la main" = "removed by hand";
 "ssh, sudo, python… restent ici : tapez vos réponses, puis ↩. Seuls les programmes plein écran (vim, top, tmux…) s'ouvrent dans l'app Terminal." = "ssh, sudo, python… stay here: type your answers, then ↩. Only full-screen programs (vim, top, tmux…) open in the Terminal app.";
 "sur %lld" = "out of %lld";
 "sur 100" = "out of 100";
@@ -1670,6 +1712,7 @@
 "Édition" = "Edit";
 "Éjecter les disques" = "Eject disks";
 "Éjecter tous les disques" = "Eject all disks";
+"Élément à rattacher…" = "Item to link…";
 "Éléments au maximum" = "Maximum items";
 "Épais" = "Thick";
 "Épaisseur : %@" = "Thickness: %@";

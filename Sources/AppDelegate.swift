@@ -51,8 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ScreenShareWatcher.shared.start()
         SnippetExpander.shared.start()
         ScreenMemory.shared.refresh()
-        // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus.
+        // Bibliothèques déjà ajoutées par l'utilisateur : seuls les fichiers modifiés sont relus, puis à chaque changement.
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            LibraryStore.shared.startWatching()
             LibraryStore.shared.refreshAll()
             VectorStore.shared.scheduleSync(after: 10)
         }

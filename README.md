@@ -109,6 +109,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   titre de fenêtre), un client et un taux horaire. Le temps est compté automatiquement, chaque bloc
   peut être réattribué à la main, et l'export produit une synthèse Markdown et un relevé CSV
   (`Touch Present/Facturation/`)
+- **Tout le projet au même endroit** : donnez-lui un ou plusieurs dossiers ; ses documents, réunions, tâches, post-it et
+  rendez-vous se retrouvent sur sa page, dans le lanceur
 - **Synthèse du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
 - **Réglages comme dans Rize** : horaires de travail (jours, début, fin) en dehors desquels rien n'est noté,
   objectifs du jour (temps actif, concentration) affichés dans Ma journée, délai d'inactivité (et un délai plus
@@ -159,6 +161,11 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   choisir, ↩ colle, ⌘↩ copie ; les teintes de peau sont dans le menu ⌥. Les noms viennent de macOS, rien n'est téléchargé.
 - **Mon agenda** : les rendez-vous des 7 prochains jours de l'app Calendrier ; ↩ rejoint la visio (Zoom, Meet, Teams…).
   Celui qui commence dans l'heure s'affiche à l'ouverture du lanceur. Lecture seule, rien ne quitte le Mac.
+- **Page d'un projet** : tapez son nom (ou celui du client) pour voir ses prochains rendez-vous, ses tâches ouvertes, ses
+  réunions, ses documents, ses post-it et le temps passé. Sur la page, la saisie cherche dans tout le projet. Chaque ligne dit
+  pourquoi elle est là : dossier du projet, mot cité (nom, client, mot-clé) ou réunion enregistrée pendant un rendez-vous du
+  projet. ⌥ la retire ou en rattache une autre : votre choix l'emporte. Tout se calcule sur ce Mac, vos fichiers ne sont pas
+  modifiés.
 - **Retour d'un niveau** : Échap, ⌫ sur un champ vide ou la flèche ramènent à l'écran précédent, avec le texte tapé
   et la ligne choisie (Moniteur → Processus → Moniteur).
 - **Calculatrice** : « 12*4,5 », « 150 + 10 % », « 20 % de 150 », « 3 h 20 en minutes », « 100 °F en °C »,
@@ -229,6 +236,10 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   choisi s'affichent en bas des résultats (un clic, ou le menu ⌥, ouvre l'autre document à la bonne page) : les
   passages d'autres fichiers sur le même sujet, en écartant les pages bâties sur le même modèle. Deux au plus
   accompagnent la question posée à l'IA (réglage « Ajouter les documents liés »). Il faut au moins quatre documents.
+  **Mise à jour automatique** : un fichier ajouté, modifié, renommé ou supprimé est pris en compte en quelques
+  secondes, et lui seul est relu. Si le dossier devient introuvable (disque débranché), son index est gardé. Sur un
+  disque réseau, les changements faits depuis un autre ordinateur sont repris au lancement suivant ou avec
+  « Réindexer maintenant ».
   Rien n'est importé sans votre accord ; vos fichiers ne sont ni copiés ni modifiés, seul un index reste sur ce Mac.
 - **Réglages › IA** (tout est facultatif et désactivé par défaut) : un serveur local compatible OpenAI (Ollama,
   LM Studio, llama.cpp, vLLM, sur ce Mac ou sur une machine du réseau) ou des services en ligne ; vos clés API
@@ -432,7 +443,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
-| `Library.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
+| `Library.swift`, `FolderWatcher.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift` | bibliothèques (index local SQLite FTS5, mis à jour quand un fichier change, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
 | `DeepAnswer.swift`, `Reranker.swift`, `SearchBench.swift` | modes de réponse Étendu et Expert, reranker, mesure de la recherche |
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
@@ -454,6 +465,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
+| `ProjectLinks.swift` | ce qui rattache documents, réunions, tâches, post-it et rendez-vous à un projet |
 | `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
 | `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous |
 | `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |

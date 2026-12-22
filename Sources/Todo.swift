@@ -21,6 +21,7 @@ final class TodoStore: ObservableObject {
     /// Relit le fichier (il a pu changer depuis un autre Mac).
     func load() {
         saveWork?.cancel()
+        saveWork = nil
         loading = true
         defer { loading = false }
         guard let content = try? String(contentsOf: NotesStorage.todoFile, encoding: .utf8) else {
@@ -35,6 +36,11 @@ final class TodoStore: ObservableObject {
             }
             return nil
         }
+    }
+
+    /// Relit le fichier, sauf si une modification attend d'être écrite ou si la liste est ouverte (on y tape peut-être).
+    func refresh() {
+        if saveWork == nil, !TodoPanelController.shared.isVisible { load() }
     }
 
     func add() {
@@ -57,6 +63,7 @@ final class TodoStore: ObservableObject {
 
     func save() {
         saveWork?.cancel()
+        saveWork = nil
         var lines = ["# Tâches", ""]
         lines += items.map { "- [\($0.done ? "x" : " ")] \($0.text.replacingOccurrences(of: "\n", with: " "))" }
         NotesStorage.write(lines.joined(separator: "\n") + "\n", to: NotesStorage.todoFile)

@@ -52,20 +52,27 @@ final class Agenda {
     func refresh(_ done: @escaping () -> Void) {
         guard Self.access == .granted else { events = []; done(); return }
         if let override = Self.override { events = override.events; done(); return }
-        DispatchQueue.global(qos: .userInitiated).async { [store] in
+        DispatchQueue.global(qos: .userInitiated).async {
             let now = Date()
             let end = Calendar.current.date(byAdding: .day, value: Self.days, to: Calendar.current.startOfDay(for: now)) ?? now
-            let found = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: nil))
-                .filter { $0.status != .canceled }
-                .map { event in
-                    Event(id: event.eventIdentifier ?? UUID().uuidString, title: event.title ?? String(localized: "Sans titre"),
-                          start: event.startDate, end: event.endDate, allDay: event.isAllDay, calendar: event.calendar?.title ?? "",
-                          color: event.calendar?.color ?? .systemRed, place: event.location ?? "",
-                          call: Self.call(in: [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }))
-                }
-                .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+            let found = self.read(from: now, to: end)
             DispatchQueue.main.async { self.events = found; done() }
         }
+    }
+
+    /// Les rendez-vous d'une période, du premier au dernier (aucun sans accès au calendrier). Hors du fil principal.
+    func read(from start: Date, to end: Date) -> [Event] {
+        guard Self.access == .granted else { return [] }
+        if let override = Self.override { return override.events.filter { $0.end > start && $0.start < end } }
+        return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+            .filter { $0.status != .canceled }
+            .map { event in
+                Event(id: event.eventIdentifier ?? UUID().uuidString, title: event.title ?? String(localized: "Sans titre"),
+                      start: event.startDate, end: event.endDate, allDay: event.isAllDay, calendar: event.calendar?.title ?? "",
+                      color: event.calendar?.color ?? .systemRed, place: event.location ?? "",
+                      call: Self.call(in: [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }))
+            }
+            .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
     }
 
     // MARK: Visio

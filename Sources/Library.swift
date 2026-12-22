@@ -89,6 +89,14 @@ final class LibraryStore: ObservableObject {
     private var db: OpaquePointer?
     private var readDB: OpaquePointer?
     private var pending: [UUID] = []
+    /// Demandées pendant leur propre indexation : elles repassent ensuite (vrai : sans l'afficher).
+    private var again: [UUID: Bool] = [:]
+    /// Surveillance des dossiers : nil tant que l'app ne l'a pas demandée.
+    private var watcher: FolderWatcher?
+    private var changed: Set<UUID> = []
+    private var changedSince: Date?
+    private var changeWork: DispatchWorkItem?
+    private var mountObserver: Any?
     private let lock = NSLock()
     private var cancelledIDs: Set<UUID> = []
     /// Image affichée par un passage de note (clé : passage et fichier) ; vidé après chaque indexation.
@@ -141,6 +149,8 @@ final class LibraryStore: ObservableObject {
     /// Retire une bibliothèque : son index est effacé, ses fichiers ne sont pas touchés.
     func remove(_ id: UUID) {
         cancel(id, true)
+        again[id] = nil
+        changed.remove(id)
         libraries.removeAll { $0.id == id }
         save()
         queue.async { [weak self] in
@@ -170,43 +180,138 @@ final class LibraryStore: ObservableObject {
 
     /// Au lancement de l'app : remet à jour les bibliothèques déjà ajoutées (seuls les fichiers modifiés sont relus).
     func refreshAll() {
-        libraries.filter(\.enabled).forEach { index($0.id) }
+        libraries.filter(\.enabled).forEach { index($0.id, automatic: true) }
+    }
+
+    // MARK: Mise à jour automatique
+
+    /// Calme attendu après un changement avant de relire (une copie ou une série d'enregistrements ne compte qu'une
+    /// fois), et attente au plus quand les changements ne s'arrêtent pas.
+    static var quietDelay: TimeInterval = 3
+    static var longestDelay: TimeInterval = 30
+
+    /// Surveille les dossiers des bibliothèques activées ; seuls les fichiers modifiés sont relus.
+    func startWatching() {
+        guard watcher == nil else { return }
+        watcher = FolderWatcher { [weak self] in self?.foldersChanged($0) }
+        updateWatchedFolders()
+        // Disque externe rebranché : sa surveillance repart, et ce qui a changé ailleurs est relu.
+        mountObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self, let volume = (note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.path else { return }
+            let back = self.enabled.filter { $0.path == volume || $0.path.hasPrefix(volume + "/") }
+            guard !back.isEmpty else { return }
+            self.updateWatchedFolders(restart: true)
+            back.forEach { self.index($0.id, automatic: true, quiet: true) }
+        }
+    }
+
+    func stopWatching() {
+        watcher?.stop()
+        watcher = nil
+        changeWork?.cancel()
+        changed = []
+        changedSince = nil
+        if let mountObserver { NSWorkspace.shared.notificationCenter.removeObserver(mountObserver) }
+        mountObserver = nil
+    }
+
+    private func updateWatchedFolders(restart: Bool = false) {
+        watcher?.watch(enabled.map(\.path), restart: restart)
+    }
+
+    private func foldersChanged(_ changes: [FolderWatcher.Change]) {
+        let hit = enabled.filter { library in
+            let extensions = Set(library.extensions)
+            return changes.contains { FolderWatcher.concerns($0, root: library.path, extensions: extensions, skipped: Self.skippedFolders) }
+        }
+        guard !hit.isEmpty else { return }
+        changed.formUnion(hit.map(\.id))
+        let since = changedSince ?? Date()
+        changedSince = since
+        changeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let ids = self.changed
+            self.changed = []
+            self.changedSince = nil
+            self.enabled.filter { ids.contains($0.id) }.forEach { self.index($0.id, automatic: true, quiet: true) }
+        }
+        changeWork = work
+        let wait = min(Self.quietDelay, max(0, Self.longestDelay - Date().timeIntervalSince(since)))
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 
     private func save() {
         if let data = try? JSONEncoder().encode(libraries) { try? data.write(to: listURL, options: .atomic) }
+        updateWatchedFolders()
         NotificationCenter.default.post(name: .librariesChanged, object: nil)
     }
 
     // MARK: Indexation
 
-    func index(_ id: UUID) {
-        guard let library = libraries.first(where: { $0.id == id }), !pending.contains(id) else { return }
+    /// `automatic` : au lancement ou après un changement dans le dossier, sans que l'utilisateur l'ait demandé.
+    /// `quiet` : l'avancement ne s'affiche que s'il y a beaucoup à relire.
+    func index(_ id: UUID, automatic: Bool = false, quiet: Bool = false) {
+        guard let library = libraries.first(where: { $0.id == id }) else { return }
+        guard !pending.contains(id) else {
+            again[id] = quiet && again[id] ?? true
+            return
+        }
         pending.append(id)
         cancel(id, false)
-        progress[id] = (0, 0)
-        queue.async { [weak self] in self?.runIndex(library) }
+        if !quiet { progress[id] = (0, 0) }
+        queue.async { [weak self] in self?.runIndex(library, automatic: automatic, quiet: quiet) }
     }
 
-    private func runIndex(_ library: DocLibrary) {
+    private func finished(_ id: UUID) {
+        pending.removeAll { $0 == id }
+        progress[id] = nil
+        lock.lock(); noteImages = [:]; lock.unlock()
+        if let quiet = again.removeValue(forKey: id) { index(id, automatic: true, quiet: quiet) }
+    }
+
+    private static func modified(_ file: URL) -> Double {
+        (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
+    }
+
+    /// Un fichier en cours d'écriture ou pas encore téléchargé ne s'ouvre pas : ses anciens passages restent.
+    private static func opens(_ file: URL) -> Bool {
+        file.pathExtension.lowercased() == "pdf" ? PDFDocument(url: file) != nil : (try? FileHandle(forReadingFrom: file)) != nil
+    }
+
+    private func runIndex(_ library: DocLibrary, automatic: Bool, quiet: Bool) {
         let files = Self.files(in: library)
         let key = library.id.uuidString
         var known: [String: Double] = [:]
         query(db, "SELECT path, mtime FROM files WHERE library = ?", [key]) { row in
             known[Self.text(row, 0)] = sqlite3_column_double(row, 1)
         }
+        // Dossier introuvable (disque débranché, Drive arrêté) : l'index reste, au lieu de tout effacer.
+        var isFolder: ObjCBool = false
+        let reachable = FileManager.default.fileExists(atPath: library.path, isDirectory: &isFolder) && isFolder.boolValue
+        if !known.isEmpty, !reachable || automatic && files.isEmpty {
+            DispatchQueue.main.async { self.finished(library.id) }
+            return
+        }
         // Fichiers disparus ou décochés : retirés de l'index.
         let present = Set(files.map(\.path))
-        for gone in known.keys where !present.contains(gone) {
+        let removed = known.keys.filter { !present.contains($0) }
+        let stale = files.filter { known[$0.path] != Self.modified($0) }.count
+        if quiet, removed.isEmpty, stale == 0 {
+            DispatchQueue.main.async { self.finished(library.id) }
+            return
+        }
+        let shown = !quiet || stale > 5
+        for gone in removed {
             exec("DELETE FROM passages WHERE path = ? AND library = ?", [gone, key])
             exec("DELETE FROM files WHERE path = ? AND library = ?", [gone, key])
         }
         for (i, file) in files.enumerated() {
             if isCancelled(library.id) { break }
-            let mtime = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?
-                .timeIntervalSince1970 ?? 0
+            let mtime = Self.modified(file)
             if known[file.path] != mtime {
                 let passages = Self.passages(of: file, root: URL(fileURLWithPath: library.path, isDirectory: true))
+                if passages.isEmpty, known[file.path] != nil, !Self.opens(file) { continue }
                 exec("BEGIN")
                 exec("DELETE FROM passages WHERE path = ? AND library = ?", [file.path, key])
                 for p in passages {
@@ -217,16 +322,14 @@ final class LibraryStore: ObservableObject {
                      [file.path, key, String(mtime), String(passages.count)])
                 exec("COMMIT")
             }
-            if i % 2 == 0 || i == files.count - 1 {
+            if shown, i % 2 == 0 || i == files.count - 1 {
                 DispatchQueue.main.async { self.progress[library.id] = (i + 1, files.count) }
             }
         }
         var count = 0
         query(db, "SELECT count(*) FROM passages WHERE library = ?", [key]) { count = Int(sqlite3_column_int64($0, 0)) }
         DispatchQueue.main.async {
-            self.pending.removeAll { $0 == library.id }
-            self.progress[library.id] = nil
-            self.lock.lock(); self.noteImages = [:]; self.lock.unlock()
+            self.finished(library.id)
             guard !self.isCancelled(library.id) else { return }
             self.update(library.id) {
                 $0.fileCount = files.count
@@ -236,16 +339,17 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    static let skippedFolders: Set<String> = ["node_modules", ".git", "build", "dist", ".build", "DerivedData", "Pods", ".next", "vendor"]
+
     /// Fichiers du dossier aux types choisis (dossiers cachés, paquets, node_modules, .git et build ignorés).
     static func files(in library: DocLibrary) -> [URL] {
         let root = URL(fileURLWithPath: library.path, isDirectory: true)
         let exts = library.extensions
-        let skip: Set<String> = ["node_modules", ".git", "build", "dist", ".build", "DerivedData", "Pods", ".next", "vendor"]
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var found: [URL] = []
         for case let url as URL in walker {
-            if skip.contains(url.lastPathComponent) { walker.skipDescendants(); continue }
+            if skippedFolders.contains(url.lastPathComponent) { walker.skipDescendants(); continue }
             guard exts.contains(url.pathExtension.lowercased()) else { continue }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             if size > 0, size < 200_000_000 { found.append(url) }
@@ -638,6 +742,15 @@ extension LibraryStore {
                 out.append((sqlite3_column_int64(row, 0), library, Self.text(row, 2), head + "\n" + Self.text(row, 5),
                             Self.text(row, 4) + "\n" + Self.text(row, 5)))
             }
+        }
+        return out
+    }
+
+    /// Fichiers indexés d'une bibliothèque.
+    func indexedFiles(_ library: UUID) -> [String] {
+        var out: [String] = []
+        readQueue.sync {
+            query(readDB, "SELECT path FROM files WHERE library = ?", [library.uuidString]) { out.append(Self.text($0, 0)) }
         }
         return out
     }
