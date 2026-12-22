@@ -144,14 +144,13 @@ struct GlassCard: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        Group {
-            if #available(macOS 26.0, *) {
-                content.glassEffect(Glass.regular.tint(tint ?? Nacre.smokeColor).interactive(interactive), in: shape)
-            } else {
-                content.background(shape.fill(tint.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(.quaternary)))
-            }
+        // Le liseré fait partie du contenu du verre : posé après, il passerait sous le verre dans un GlassGroup.
+        let base = content.overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : 0))
+        if #available(macOS 26.0, *) {
+            base.glassEffect(Glass.regular.tint(tint ?? Nacre.smokeColor).interactive(interactive), in: shape)
+        } else {
+            base.background(shape.fill(tint.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(.quaternary)))
         }
-        .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : 0))
     }
 }
 

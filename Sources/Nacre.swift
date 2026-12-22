@@ -107,20 +107,19 @@ struct NacreGlass<S: InsettableShape>: ViewModifier {
     var interactive = false
 
     func body(content: Content) -> some View {
+        // Le contour fait partie du contenu du verre : posé après, il passerait sous le verre dans un GlassGroup.
         let base = content
             .background(shape.fill(Nacre.smokeFillColor))
             .background(tint.map { shape.fill($0.opacity(0.22)) })
-        Group {
-            if #available(macOS 26.0, *) {
-                base.glassEffect(Glass.regular.tint(tint ?? Nacre.smokeColor).interactive(interactive), in: shape)
-            } else {
-                base.background(shape.fill(.ultraThinMaterial))
-            }
+            .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(Nacre.edge + 0.07), .white.opacity(Nacre.edge - 0.05)],
+                                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                .allowsHitTesting(false))
+            .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : 0, period: Nacre.livePeriod))
+        if #available(macOS 26.0, *) {
+            base.glassEffect(Glass.regular.tint(tint ?? Nacre.smokeColor).interactive(interactive), in: shape)
+        } else {
+            base.background(shape.fill(.ultraThinMaterial))
         }
-        .overlay(shape.inset(by: 0.5).stroke(LinearGradient(colors: [.white.opacity(Nacre.edge + 0.07), .white.opacity(Nacre.edge - 0.05)],
-                                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            .allowsHitTesting(false))
-        .overlay(IridescentRim(shape: shape, strength: active ? Nacre.full : 0, period: Nacre.livePeriod))
     }
 }
 
