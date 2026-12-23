@@ -683,32 +683,32 @@ struct PostItView: View {
                 if !note.collapsed {
                     Button(action: onSlidesAI) { Image(systemName: "sparkles") }
                         .buttonStyle(.plain)
-                        .help("Transformer en diaporama avec l'IA (Claude ou Gemini) : un nouveau post-it, prêt à présenter")
+                        .named("Transformer en diaporama avec l'IA (Claude ou Gemini) : un nouveau post-it, prêt à présenter")
                     Button(action: onPresent) { Image(systemName: "play.rectangle") }
                         .buttonStyle(.plain)
-                        .help("Présenter en diaporama plein écran (une diapo par titre # ou ##, ou par ligne ---)")
+                        .named("Présenter en diaporama plein écran (une diapo par titre # ou ##, ou par ligne ---)")
                 }
                 Button(action: onPin) {
                     Image(systemName: note.pinned ? "pin.fill" : "pin")
                         .foregroundStyle(note.pinned ? Color.white.opacity(0.75) : Color.white.opacity(0.45))
                 }
                 .buttonStyle(.plain)
-                .help(note.pinned ? String(localized: "Au premier plan : cliquez pour le laisser passer derrière les apps")
+                .named(note.pinned ? String(localized: "Au premier plan : cliquez pour le laisser passer derrière les apps")
                                   : String(localized: "Garder au premier plan, au-dessus des apps"))
                 Button(action: onAlign) { Image(systemName: "rectangle.grid.1x2") }
                     .buttonStyle(.plain)
-                    .help("Aligner les post-it en haut à droite de l'écran")
+                    .named("Aligner les post-it en haut à droite de l'écran")
                 Button(action: onCollapse) { Image(systemName: note.collapsed ? "chevron.down" : "chevron.up") }
                     .buttonStyle(.plain)
-                    .help(note.collapsed ? String(localized: "Déplier (ou double-clic)") : String(localized: "Réduire à la première ligne (ou double-clic)"))
+                    .named(note.collapsed ? String(localized: "Déplier (ou double-clic)") : String(localized: "Réduire à la première ligne (ou double-clic)"))
                 if !note.collapsed {
                     Button(action: onDelete) { Image(systemName: "trash") }
                         .buttonStyle(.plain)
-                        .help("Supprimer (le fichier va dans la Corbeille)")
+                        .named("Supprimer (le fichier va dans la Corbeille)")
                 }
                 Button(action: onHide) { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
-                    .help("Masquer (le post-it reste sauvegardé)")
+                    .named("Masquer (le post-it reste sauvegardé)")
             }
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Color.white.opacity(0.55))
@@ -759,7 +759,7 @@ struct PostItView: View {
                             .frame(width: 12, height: 12)
                     }
                     .buttonStyle(.plain)
-                    .help(PostIt.colors[i].name)
+                    .named(PostIt.colors[i].name)
                 }
         }
     }

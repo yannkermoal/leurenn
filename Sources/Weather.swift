@@ -700,7 +700,7 @@ struct WeatherSettings: View {
     @StateObject private var test = ProviderTest()
 
     var body: some View {
-        Section {
+        SettingsSection {
             Toggle("Météo dans le lanceur et les réponses de l'IA", isOn: $enabled)
             if enabled {
                 LabeledContent("Ville par défaut") {
@@ -722,6 +722,7 @@ struct WeatherSettings: View {
                  ? "Apple Weather demande un compte développeur Apple payant, qui comprend 500 000 appels par mois. Sur developer.apple.com, dans Certificates, Identifiers & Profiles : créez un identifiant « Services ID », puis une clé avec WeatherKit coché, et téléchargez son fichier .p8. La clé reste dans le Trousseau. Tant qu'il manque un élément, Open-Meteo prend le relais. La ville est toujours cherchée auprès d'Open-Meteo."
                  : "Tapez « météo Lyon » ou « météo samedi » dans le lanceur. Seul le nom de la ville part vers Open-Meteo, jamais votre position. Service gratuit pour un usage non commercial.")
         }
+            .settingsAnchor("Météo")
     }
 
     @ViewBuilder private var apple: some View {

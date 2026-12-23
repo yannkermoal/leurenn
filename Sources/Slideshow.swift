@@ -14,9 +14,14 @@ enum SlideParser {
     /// Découpe un texte Markdown en diapos : à chaque ligne « --- » s'il y en a, sinon à chaque titre « # » ou « ## ».
     static func parse(_ markdown: String) -> [Slide] {
         let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-        let bySeparator = lines.contains { isSeparator($0) }
-        var chunks: [[String]] = [[]]
+        // Un « --- » dans un bloc de code (l'en-tête d'un schéma) ne coupe pas les diapos.
         var inCode = false
+        let bySeparator = lines.contains {
+            if $0.trimmingCharacters(in: .whitespaces).hasPrefix("```") { inCode.toggle() }
+            return !inCode && isSeparator($0)
+        }
+        inCode = false
+        var chunks: [[String]] = [[]]
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") { inCode.toggle() }
@@ -79,12 +84,19 @@ enum SlideParser {
 
 /// Diaporama plein écran à partir d'un post-it (ou de tout texte Markdown).
 /// → Espace ↓ clic : suivante · ← ↑ clic droit : précédente · Début / Fin · D : dessiner · R : répétition · S : sous-titres ·
-/// V : suivre ma voix · C : coach en direct · Q : QR des questions du public · Échap : quitter.
+/// V : suivre ma voix · C : coach en direct · Q : QR des questions du public · E : schémas pas à pas · Échap : quitter.
 final class SlideShow: ObservableObject {
     static let shared = SlideShow()
 
     @Published private(set) var slides: [Slide] = []
     @Published private(set) var index = 0
+    /// Étape du dévoilement des schémas sur la diapo en cours ; `Int.max` : tout est affiché.
+    @Published private(set) var step = Int.max
+    /// Dévoiler les schémas pas à pas (E, ou Réglages › Effets).
+    static var reveals: Bool {
+        get { UserDefaults.standard.bool(forKey: "slideReveals") }
+        set { UserDefaults.standard.set(newValue, forKey: "slideReveals") }
+    }
     @Published private(set) var started = Date()
     /// QR code des questions du public affiché sur les diapos (Q).
     @Published private(set) var showsAudienceQR = false
@@ -107,6 +119,7 @@ final class SlideShow: ObservableObject {
         slides = parsed
         lastMarkdown = markdown
         index = 0
+        step = Self.reveals ? 1 : .max
         started = Date()
         shownAt = started
         return true
@@ -143,14 +156,36 @@ final class SlideShow: ObservableObject {
         withAnimation(.easeOut(duration: 0.2)) { showsAudienceQR.toggle() }
     }
 
-    func next() { go(to: index + 1) }
-    func previous() { go(to: index - 1) }
+    /// Le morceau suivant du schéma, sinon la diapo suivante.
+    func next() {
+        if let steps = current?.steps, step < steps { reveal(step + 1) } else { go(to: index + 1) }
+    }
+
+    /// Revient d'une étape, sinon à la diapo d'avant, tout affichée.
+    func previous() {
+        if step > 1, step != .max { reveal(min(step, current?.steps ?? 1) - 1) } else { go(to: index - 1) }
+    }
+
+    private func reveal(_ newStep: Int) {
+        withAnimation(.easeOut(duration: 0.3)) { step = max(1, newStep) }
+    }
+
+    func toggleReveals() {
+        Self.reveals.toggle()
+        reveal(Self.reveals ? 1 : .max)
+        Toast.show(icon: "square.stack.3d.up", title: String(localized: "Schémas pas à pas"),
+                   message: Self.reveals ? String(localized: "Chaque clic dévoile la suite du schéma.") : String(localized: "Les schémas s'affichent d'un coup."), autoHide: 2.5)
+    }
 
     func go(to newIndex: Int) {
         guard !slides.isEmpty else { return }
         let clamped = max(0, min(slides.count - 1, newIndex))
         guard clamped != index else { return }
-        withAnimation(.easeInOut(duration: 0.28)) { index = clamped }
+        let forward = clamped > index
+        withAnimation(.easeInOut(duration: 0.28)) {
+            index = clamped
+            step = Self.reveals ? (forward ? 1 : slides[clamped].steps) : .max
+        }
         shownAt = Date()
         NotificationCenter.default.post(name: .slideShowChanged, object: nil)
     }
@@ -203,6 +238,7 @@ final class SlideShow: ObservableObject {
             case "v": VoiceFollow.shared.toggle()
             case "c": LiveCoach.shared.toggle()
             case "q": toggleAudienceQR()
+            case "e": toggleReveals()
             case "n": next()
             case "p": previous()
             default: return false
@@ -233,7 +269,7 @@ struct SlideShowView: View {
             ZStack {
                 background
                 if let slide = show.current {
-                    SlideView(slide: slide, unit: unit)
+                    SlideView(slide: slide, unit: unit, step: show.step)
                         .id(show.index)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: unit * 2)),
                                                 removal: .opacity))
@@ -297,6 +333,15 @@ struct SlideShowView: View {
 private struct SlideView: View {
     let slide: Slide
     let unit: CGFloat
+    let step: Int
+    private let blocks: [SlideBlock]
+
+    init(slide: Slide, unit: CGFloat, step: Int) {
+        self.slide = slide
+        self.unit = unit
+        self.step = step
+        blocks = slide.blocks
+    }
 
     var body: some View {
         if slide.isTitleOnly {
@@ -317,65 +362,53 @@ private struct SlideView: View {
                         .foregroundStyle(.white)
                         .padding(.bottom, unit * 0.6)
                 }
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    blockView(block)
+                if let beside {
+                    HStack(alignment: .top, spacing: unit * 1.6) {
+                        VStack(alignment: .leading, spacing: unit * 0.55) { list(beside.text) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        blockView(beside.figure).frame(maxWidth: .infinity)
+                    }
+                } else {
+                    list(blocks)
+                    if !blocks.contains(where: \.isFigure) { Spacer(minLength: 0) }
                 }
-                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .minimumScaleFactor(0.5)
         }
     }
 
-    enum Block {
-        case text(String, indent: Int, marker: String?)
-        case heading(String)
-        case code([String])
-        case gap
+    private func list(_ blocks: [SlideBlock]) -> some View {
+        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in blockView(block) }
     }
 
-    /// Lignes regroupées en blocs : puces, sous-titres, code, paragraphes.
-    var blocks: [Block] {
-        var result: [Block] = []
-        var code: [String]?
-        for line in slide.lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") {
-                if let lines = code { result.append(.code(lines)); code = nil } else { code = [] }
-                continue
-            }
-            if code != nil { code?.append(line); continue }
-            if trimmed.isEmpty {
-                if case .gap = result.last {} else if !result.isEmpty { result.append(.gap) }
-                continue
-            }
-            let indent = (line.prefix { $0 == " " || $0 == "\t" }.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }) / 2
-            if SlideParser.headingLevel(trimmed) != nil {
-                result.append(.heading(String(trimmed.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces)))
-            } else if trimmed.hasPrefix("- [ ] ") || trimmed.hasPrefix("* [ ] ") {
-                result.append(.text(String(trimmed.dropFirst(6)), indent: indent, marker: "○"))
-            } else if trimmed.lowercased().hasPrefix("- [x] ") || trimmed.lowercased().hasPrefix("* [x] ") {
-                result.append(.text(String(trimmed.dropFirst(6)), indent: indent, marker: "✓"))
-            } else if let first = trimmed.first, "-*+•".contains(first), trimmed.dropFirst().first == " " {
-                result.append(.text(String(trimmed.dropFirst(2)), indent: indent, marker: "•"))
-            } else if let dot = trimmed.firstIndex(where: { $0 == "." || $0 == ")" }),
-                      trimmed[..<dot].allSatisfy(\.isNumber), !trimmed[..<dot].isEmpty,
-                      trimmed[trimmed.index(after: dot)...].first == " " {
-                result.append(.text(String(trimmed[trimmed.index(dot, offsetBy: 2)...]), indent: indent,
-                                    marker: String(trimmed[...dot])))
-            } else if trimmed.hasPrefix("> ") {
-                result.append(.text(String(trimmed.dropFirst(2)), indent: indent, marker: "❝"))
-            } else {
-                result.append(.text(trimmed, indent: indent, marker: nil))
-            }
+    /// Un seul schéma, plus haut que large, avec du texte : ils se mettent côte à côte.
+    private var beside: (text: [SlideBlock], figure: SlideBlock)? {
+        guard blocks.filter(\.isFigure).count == 1, let place = blocks.firstIndex(where: \.isFigure),
+              case .visual(let visual, _) = blocks[place], visual.standsUp else { return nil }
+        var text = blocks
+        text.remove(at: place)
+        guard text.contains(where: { if case .gap = $0 { return false } else { return true } }) else { return nil }
+        return (text, blocks[place])
+    }
+
+    /// Plusieurs schémas se dévoilent l'un après l'autre.
+    private func reveal(of code: String) -> Int {
+        var left = step
+        for case .visual(let visual, let other) in blocks {
+            if other == code { return max(1, left) }
+            left -= visual.steps - 1
         }
-        if let lines = code { result.append(.code(lines)) }
-        return result
+        return .max
     }
 
     @ViewBuilder
-    func blockView(_ block: Block) -> some View {
+    func blockView(_ block: SlideBlock) -> some View {
         switch block {
+        case .visual(let visual, let code):
+            SlideFigure(content: .visual(visual, code: code), unit: unit, step: reveal(of: code))
+        case .table(let table):
+            SlideFigure(content: .table(table), unit: unit)
         case .gap:
             Color.clear.frame(height: unit * 0.4)
         case .heading(let text):
@@ -425,6 +458,17 @@ enum SlideAI {
         Tu réponds uniquement avec du Markdown, sans phrase d'introduction ni bloc de code autour.
         """.inAppLanguage
 
+    /// Une ou deux diapos illustrées, si les dessins sont permis dans Réglages › IA.
+    private static var visuals: String {
+        guard ClaudeConfig.drawsVisuals else { return "" }
+        return """
+
+            - quand un dessin se comprend mieux que des puces (étapes, architecture, échanges, dates, chiffres), la diapo \
+            contient son titre, deux puces au plus, puis un dessin ; 3 diapos dessinées au plus, aucune si rien ne s'y prête ;
+            - \(ClaudeAnswer.mermaidRule.replacingOccurrences(of: "en français", with: "dans la langue du contenu"))
+            """
+    }
+
     static func request(for text: String) -> String {
         """
         Transforme ce contenu en diaporama Markdown :
@@ -433,7 +477,7 @@ enum SlideAI {
         - 3 à 5 puces courtes par diapo (« - »), 12 mots au plus par puce, sans phrase complète inutile ;
         - sous chaque diapo, une ligne « Note : … » avec ce que l'orateur dit à voix haute (2 phrases au plus) ;
         - 6 à 12 diapos au total, la dernière pour conclure (« ## Ce qu'il faut retenir » ou « ## Merci ») ;
-        - n'invente aucun chiffre, nom ou fait absent du contenu.
+        - n'invente aucun chiffre, nom ou fait absent du contenu.\(visuals)
 
         Contenu :
         \(text)
@@ -464,7 +508,7 @@ enum SlideAI {
         Task { @MainActor in
             do {
                 let answer = try await OnlineAI.complete(system: instructions, prompt: request(for: String(note.text.prefix(60_000))),
-                                                         maxTokens: 4000)
+                                                         maxTokens: 6000)
                 let markdown = clean(answer)
                 let slides = SlideParser.parse(markdown)
                 guard slides.count >= 2 else { throw OnlineAI.Failure(message: String(localized: "La réponse ne ressemble pas à un diaporama.")) }

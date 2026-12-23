@@ -47,13 +47,13 @@ final class VoiceFollow {
         guard isOn, show.isOn, let slide = show.current, Date().timeIntervalSince(show.shownAt) > 4,
               show.index < show.slides.count - 1 else { return }
         let spoken = LiveCaptions.shared.heard.filter { $0.time >= show.shownAt }.map(\.word)
-        if Self.shouldAdvance(slide: slide, spoken: spoken) { show.next() }
+        if Self.shouldAdvance(slide: slide, spoken: spoken) { show.go(to: show.index + 1) }
     }
 
     /// Les 3 derniers mots importants de la diapo (notes, sinon texte, sinon titre).
     static func cue(for slide: Slide) -> [String] {
         let source = !slide.notes.isEmpty ? slide.notes.joined(separator: " ")
-            : !slide.lines.isEmpty ? slide.lines.joined(separator: " ") : (slide.title ?? "")
+            : !slide.spokenLines.isEmpty ? slide.spokenLines.joined(separator: " ") : (slide.title ?? "")
         let important = SpeechText.words(source).filter { $0.count >= 3 && !SpeechText.stopWords.contains($0) }
         return Array(important.suffix(3))
     }

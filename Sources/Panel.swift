@@ -115,7 +115,7 @@ private struct MainPage: View {
                     .frame(width: 26, height: 26)
             }
             .modifier(GlassButton(circle: true))
-            .help("Réglages")
+            .named("Réglages")
         }
     }
 
@@ -418,7 +418,7 @@ private struct RowAccessory: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
-        .help(help)
+        .named(help)
     }
 }
 

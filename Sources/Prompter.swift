@@ -554,7 +554,7 @@ struct PrompterView: View {
         }
         .buttonStyle(.plain)
         .nacreHover(Circle(), fill: false)
-        .help(help)
+        .named(help)
     }
 }
 

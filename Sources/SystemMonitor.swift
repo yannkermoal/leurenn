@@ -35,6 +35,7 @@ final class SystemMonitor: ObservableObject {
     private var clients: [String: TimeInterval] = [:]
     private var previousTicks: [[UInt32]] = []
     private var previousBytes: (rx: UInt64, tx: UInt64, at: Date, interface: String)?
+    private var lastDisk: (disk: Disk, at: Date)?
     private let queue = DispatchQueue(label: "touchpresent.monitor", qos: .utility)
 
     var cpuTotal: Double { cores.isEmpty ? 0 : cores.reduce(0) { $0 + $1.user + $1.system } / Double(cores.count) }
@@ -44,8 +45,11 @@ final class SystemMonitor: ObservableObject {
         let before = clients.values.min()
         clients[client] = interval
         guard clients.values.min() != before || timer == nil else { return }
+        let resuming = timer == nil
         reschedule()
         sample()
+        // Le processeur se mesure entre deux relevés : le second suit de près, sans attendre le prochain tour.
+        if resuming { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.timer != nil { self?.sample() } } }
     }
 
     func stop(_ client: String) {
@@ -53,8 +57,10 @@ final class SystemMonitor: ObservableObject {
         if clients.isEmpty {
             timer?.invalidate()
             timer = nil
-            previousTicks = []
-            previousBytes = nil
+            queue.async { [weak self] in
+                self?.previousTicks = []
+                self?.previousBytes = nil
+            }
         } else {
             reschedule()
         }
@@ -75,7 +81,9 @@ final class SystemMonitor: ObservableObject {
             let memory = Self.readMemory()
             let cores = self.readCores()
             let network = self.readNetwork()
-            let disk = Self.readDisk()
+            // L'espace libre coûte cher à demander et bouge peu : une lecture par demi-minute.
+            if self.lastDisk.map({ Date().timeIntervalSince($0.at) > 30 }) ?? true { self.lastDisk = (Self.readDisk(), Date()) }
+            let disk = self.lastDisk?.disk ?? Disk()
             DispatchQueue.main.async {
                 self.memory = memory
                 if !cores.isEmpty { self.cores = cores }
@@ -145,7 +153,8 @@ final class SystemMonitor: ObservableObject {
             })
         }
         defer { previousTicks = ticks }
-        guard previousTicks.count == ticks.count else { return ticks.map { _ in Core() } }
+        // Premier relevé : rien à comparer, l'affichage garde ses valeurs.
+        guard previousTicks.count == ticks.count else { return [] }
         return zip(ticks, previousTicks).map { now, before in
             let d = (0..<4).map { Double(now[$0] &- before[$0]) }
             let total = d.reduce(0, +)

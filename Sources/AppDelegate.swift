@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         AppHotkeys.shared.reload()
         CommandHotkeys.shared.start()
         MeetingRecorder.shared.startDetection()
+        MeetingPrepWatcher.shared.start()
         DockController.shared.start()
         SecureInputWatcher.shared.start()
         ScreenShareWatcher.shared.ownCaptureActive = {

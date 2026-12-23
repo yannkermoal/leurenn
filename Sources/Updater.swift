@@ -381,7 +381,7 @@ private struct ReleaseWindowView: View {
                 }
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).named("Fermer").foregroundStyle(.secondary)
             }
             .background(WindowDragArea())
 

@@ -3,6 +3,8 @@ import SwiftUI
 
 private final class ToolbarButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// VoiceOver lit la bulle d'aide : ces boutons n'ont qu'une icône.
+    override func accessibilityLabel() -> String? { toolTip ?? super.accessibilityLabel() }
 }
 
 /// Barre d'outils Liquid Glass, en haut de l'écran pendant le mode dessin.

@@ -816,7 +816,7 @@ private struct ProjectEditor: View {
                                             .padding(3)
                                             .overlay(Circle().stroke(Color.white.opacity(draft.colorIndex == i ? 0.9 : 0), lineWidth: 1.5))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.plain).named("Couleur \(i + 1)")
                                 }
                             }
                         }
@@ -858,7 +858,7 @@ private struct ProjectEditor: View {
                         Button { model.draft?.rules.removeAll { $0 == rule } } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).named("Retirer « \(rule) »")
                     }
                 }
                 HStack(spacing: 8) {
@@ -883,7 +883,7 @@ private struct ProjectEditor: View {
     private func foldersCard(_ draft: Project) -> some View {
         Card(title: String(localized: "Documents, réunions et tâches"), icon: "link") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien ne quitte ce Mac.")
+                Text("Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien n'est envoyé, sauf si vous interrogez l'IA sur ce projet.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 ForEach(draft.folders, id: \.self) { path in
                     HStack {
@@ -895,7 +895,7 @@ private struct ProjectEditor: View {
                         Button { model.draft?.folders.removeAll { $0 == path } } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).named("Retirer « \((path as NSString).lastPathComponent) »")
                     }
                 }
                 Button {
@@ -1201,7 +1201,7 @@ private struct NavButton: View {
                 .modifier(GlassCard(cornerRadius: 14, tint: nil, interactive: true))
         }
         .buttonStyle(.plain)
-        .help(help)
+        .named(help)
     }
 }
 

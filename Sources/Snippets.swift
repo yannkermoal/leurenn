@@ -129,7 +129,7 @@ struct SnippetSettings: View {
                 Button { store.snippets.removeAll { $0.id == snippet.id } } label: {
                     Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).named("Supprimer")
                 .padding(.top, 3)
             }
         }

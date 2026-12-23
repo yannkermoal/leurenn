@@ -350,7 +350,7 @@ struct FocusToastView: View {
                 }
                 Spacer(minLength: 0)
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).named("Fermer").foregroundStyle(.secondary)
             }
             if primary != nil || secondary != nil {
                 HStack(spacing: 8) {

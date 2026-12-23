@@ -34,7 +34,7 @@ swiftc -O -swift-version 5 \
   -target "$(uname -m)-apple-macos13.0" \
   -framework AppKit -framework Carbon -framework ServiceManagement -framework SwiftUI \
   -framework ScreenCaptureKit -framework Vision -framework Speech -framework AVFoundation -framework CoreAudio \
-  -Xlinker -weak_framework -Xlinker FoundationModels \
+  -Xlinker -weak_framework -Xlinker FoundationModels -Xlinker -weak_framework -Xlinker Translation \
   -import-objc-header "$TRANSCRIBE/include/transcribe.h" -L "$TRANSCRIBE/lib" -ltranscribe \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   Sources/*.swift -o "$APP/Contents/MacOS/$EXECUTABLE"

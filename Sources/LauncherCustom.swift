@@ -195,7 +195,7 @@ struct LauncherCustomSettings: View {
                 if let combo = entry.hotkey.flatMap({ KeyCombo(string: $0) }) { KeyCap(text: combo.display) }
                 Button { custom.remove(id) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain)
-                    .help("Retirer l'alias et le raccourci")
+                    .named("Retirer l'alias et le raccourci")
             }
         }
     }

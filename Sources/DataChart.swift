@@ -102,6 +102,7 @@ struct DataChart {
 
 struct DataChartFigure: View {
     let chart: DataChart
+    var plotHeight: CGFloat = 230
     @ViewState private var hovered: Int?
 
     private struct Mark: Identifiable { let id: String; let series: Int; let place: Int; let value: Double }
@@ -130,7 +131,7 @@ struct DataChartFigure: View {
                     .fixedSize(horizontal: true, vertical: false)
                     plot(side).frame(height: band * CGFloat(chart.categories.count) + (valuesOnBars ? 0 : 20))
                 }
-            } else { plot(side).frame(height: 230) }
+            } else { plot(side).frame(height: plotHeight) }
             if !chart.xTitle.isEmpty { Text(chart.xTitle).font(.system(size: 11)).foregroundStyle(Ink.soft).frame(maxWidth: .infinity) }
         }
     }
@@ -398,11 +399,13 @@ struct AnswerTable {
 
 struct AnswerTableView: View {
     let table: AnswerTable
+    /// Entier, sans défilement de côté (diapos).
+    var whole = false
     @ViewState private var over = false
 
     var body: some View {
         // Peu de colonnes : elles se partagent la largeur ; beaucoup : le tableau défile de côté.
-        let wide = table.head.count > 5
+        let wide = table.head.count > 5 && !whole
         Group {
             if wide { ScrollView(.horizontal) { grid(160).padding(.bottom, 8) } } else { grid(nil) }
         }

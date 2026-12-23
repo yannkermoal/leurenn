@@ -6,7 +6,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 
 > *English: Touch Present is a free, open-source macOS menu bar app for presenters and teachers:
 > draw on screen, show keystrokes, pinned & annotated screenshots, spotlight, magnifier, timer,
-> sticky notes, a to-do list, time tracking, on-device voice dictation and meeting transcription. The interface is in French.*
+> sticky notes that turn into slides, a to-do list, time tracking, on-device voice dictation, meeting transcription
+> and a launcher with AI answers. The interface is available in English and French.*
 
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
@@ -47,11 +48,14 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   plein écran, une diapo par titre `#` ou `##` (ou par ligne `---`). Puces, cases à cocher, code, gras.
   Les lignes « Note : … » sont pour l'orateur. → Espace clic : suivante · ← clic droit : précédente ·
   D : dessiner · R : répétition · S : sous-titres · V : suivre ma voix · C : coach en direct ·
-  Q : QR code des questions du public · Échap : quitter.
+  Q : QR code des questions du public · E : schémas pas à pas · Échap : quitter.
+- **Diapos illustrées** : un bloc ` ```mermaid ` ou un tableau Markdown dans le post-it devient un schéma, un graphique ou
+  un tableau, agrandi à la taille de la diapo. Un schéma peut se dévoiler pas à pas, un clic par étape. Dans une réponse de
+  l'IA, un bouton met le schéma dans un post-it, prêt à présenter.
 - **Diapos qui suivent votre voix** (V) : la suivante s'affiche quand vous prononcez la fin de la diapo
   (la fin de ses notes, sinon de son texte). Mains libres, sans télécommande.
 - **Diapos par l'IA** : le bouton ✦ d'un post-it transforme vos idées en vrai diaporama (titres, puces courtes,
-  notes de l'orateur) dans un nouveau post-it, prêt à présenter. Par Claude ou Gemini, avec votre clé ;
+  notes de l'orateur, un schéma quand il s'y prête) dans un nouveau post-it, prêt à présenter. Par Claude ou Gemini, avec votre clé ;
   seul le texte du post-it est envoyé.
 - **Coach de répétition** : présentez à voix haute (R dans le diaporama, ou le lanceur) ; à la fin, débit en mots
   par minute, mots de remplissage (« euh », « du coup »…), silences et temps par diapo, avec des conseils.
@@ -62,6 +66,9 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Sous-titres en direct** : ce que vous dites s'affiche en bas de l'écran, pour le public et le partage d'écran
   (reconnaissance vocale d'Apple, sur le Mac quand la langue le permet). Le texte s'efface après 4 secondes sans parole.
   Pour les couper : la bulle bleue du dock, le × qui apparaît sous la souris, ou le lanceur.
+  **Traduits** si vous le voulez : vous parlez français, le public lit en anglais (ou dans une autre langue), avec ou sans
+  vos mots en dessous. Traduction d'Apple, sur ce Mac (macOS 26 ou plus récent) ; désactivée par défaut, dans
+  Réglages › Projecteur, loupe, minuteur.
 - **Télécommande sur iPhone** : scannez le QR code, une page s'ouvre sur le téléphone (même Wi-Fi, rien à installer) :
   diapo suivante ou précédente (diaporama de Touch Present, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
   sous-titres. Un code secret dans l'adresse protège l'accès.
@@ -162,7 +169,15 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Emoji et symboles** : tapez « : » puis un mot (« :coeur », « :flèche »), en français ou en anglais. ← → ↑ ↓ pour
   choisir, ↩ colle, ⌘↩ copie ; les teintes de peau sont dans le menu ⌥. Les noms viennent de macOS, rien n'est téléchargé.
 - **Mon agenda** : les rendez-vous des 7 prochains jours de l'app Calendrier ; ↩ rejoint la visio (Zoom, Meet, Teams…).
-  Celui qui commence dans l'heure s'affiche à l'ouverture du lanceur. Lecture seule, rien ne quitte le Mac.
+  Celui qui commence dans l'heure s'affiche à l'ouverture du lanceur. Tout est lu sur ce Mac ; un
+  rendez-vous n'est transmis que si vous interrogez l'IA sur lui ou sur son projet.
+- **Créer un rendez-vous en l'écrivant** : « déjeuner avec Paul jeudi 12 h 30 », « réunion budget demain 14h-15h30 »,
+  « lunch with Paul Thursday 12:30 ». La date comprise s'affiche avant de valider ; ↩ l'ajoute à votre calendrier par
+  défaut, et le message qui suit permet de l'annuler. Désactivable dans Réglages › Lanceur.
+- **Fiche avant un rendez-vous** : dix minutes avant (réglable), Touch Present propose une fiche : la dernière réunion
+  sur le sujet et ce qui y a été décidé, les tâches encore ouvertes, les documents récents. Rien n'est proposé s'il n'a
+  rien trouvé, ni pendant un diaporama ou un partage d'écran. Aussi dans le menu ⌥ d'un rendez-vous. La fiche se fait
+  sur ce Mac, sans IA ; ⌥↩ demande à l'IA de vous préparer. Désactivable dans Réglages › Réunions.
 - **Page d'un projet** : tapez son nom (ou celui du client) pour voir ses prochains rendez-vous, ses tâches ouvertes, ses
   réunions, ses documents, ses post-it et le temps passé. Sur la page, la saisie cherche dans tout le projet. Chaque ligne dit
   pourquoi elle est là : dossier du projet, mot cité (nom, client, mot-clé) ou réunion enregistrée pendant un rendez-vous du
@@ -187,6 +202,10 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   Réglages › IA, la coupe. Gemini et le modèle local répondent d'après leurs seules connaissances. Pour enchaîner, tapez une
   **question de suivi** sous la réponse, puis ↩ : la conversation repart avec elle (10 questions de suivi au plus).
   Échap revient à la recherche. La ligne n'apparaît que si l'IA est activée (Réglages › IA).
+- **L'IA connaît vos projets** : « où en est le projet Durand ? ». Quand la question cite un projet, la réponse s'appuie
+  sur ses réunions, ses tâches, ses documents, ses post-it et ses rendez-vous, avec les sources à ouvrir. Sur la page d'un
+  projet, ⌥↩ fait le point. Ces éléments partent alors au service d'IA choisi (rien ne sort avec un modèle local) ;
+  désactivable dans Réglages › IA.
 - **Réponses en images** : quand un dessin se comprend mieux qu'un texte (ou si vous le demandez : « fais-moi le
   schéma de… », « compare en tableau… »), l'IA l'écrit en Mermaid et Touch Present le dessine sur le Mac, sans page
   Web : organigrammes, séquences, états, cartes mentales, frises, barres, courbes, camemberts et tableaux. Chaque
@@ -326,13 +345,14 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   revient. Il repart quand elle le quitte, et sort de lui-même pour une notification.
 
 ### Réglages et mises à jour
-- **Fenêtre de réglages** en verre fumé : recherche, rubriques en pastilles, cartes arrondies et
+- **Fenêtre de réglages** en verre fumé : recherche d'une option par son nom, qui mène droit à elle, rubriques en pastilles, cartes arrondies et
   interrupteurs : Général, Lanceur, Presse-papiers, Mises à jour,
   Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
   Catégories, Projets, Confidentialité
 - **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, télécharge
   la nouvelle version en arrière-plan, prévient par une notification du Mac, puis l'installe à l'arrêt ou au
   redémarrage du Mac (ou tout de suite, d'un clic). Après une mise à jour, les nouveautés s'affichent.
+- **VoiceOver** : les boutons, les interrupteurs et les lignes du lanceur ont un nom lisible par le lecteur d'écran du Mac.
 - **Français et anglais** : Réglages › Général › Langue (Automatique, Français, English). Les textes du code sont
   en français ; l'anglais est dans `Resources/en.lproj/Localizable.strings` (clé = texte français).
 
@@ -368,7 +388,7 @@ cd touch-present
 | Micro | dictée et réunions | demandé à la première dictée |
 | Accessibilité | coller la dictée, ranger les fenêtres, raccourcis de texte, télécommande | Réglages Système › Confidentialité et sécurité |
 | Caméra | bulle de la caméra pendant un enregistrement vidéo (facultatif) | demandée à la première utilisation |
-| Calendrier (facultatif) | « Mon agenda » dans le lanceur | demandé à la première ouverture de l'agenda |
+| Calendrier (facultatif) | « Mon agenda », fiche avant un rendez-vous, rendez-vous créés depuis le lanceur | demandé à la première ouverture de l'agenda |
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
 | Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
@@ -440,7 +460,8 @@ celui d'une réunion n'est gardé que si l'option est cochée. Le réseau ne ser
 change de la BCE pour la calculatrice (désactivable). Le moniteur système ne demande votre IP publique
 (api.ipify.org) que si vous cliquez dessus. Les bibliothèques sont indexées sur ce Mac ; les
 services d'IA ne sont appelés que si vous les activez dans Réglages › IA, et ne reçoivent que des passages
-et votre question (un serveur local garde tout chez vous). L'offre gratuite de Google AI Studio permet à
+et votre question (un serveur local garde tout chez vous). Une question sur un projet, ou la préparation d'un rendez-vous
+par l'IA, envoie aussi des extraits de ses réunions, tâches, post-it et rendez-vous (désactivable). L'offre gratuite de Google AI Studio permet à
 Google d'utiliser ces textes pour améliorer ses produits.
 
 ## Code
@@ -458,7 +479,8 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `SystemCommands.swift`, `Processes.swift`, `LocalServers.swift` | commandes système, arrêt des processus, serveurs localhost |
 | `SystemMonitor.swift`, `MonitorPopover.swift` | moniteur système, dans le lanceur et en bulle depuis le dock |
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
-| `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct |
+| `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift`, `CaptionTranslation.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct et leur traduction |
+| `Diagram.swift`, `DataChart.swift`, `SlideFigure.swift` | schémas, graphiques et tableaux, dans les réponses et sur les diapos |
 | `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone et questions du public, enregistrement vidéo, mode Démo au partage d'écran |
 | `PresenterAssist.swift` | diapos qui suivent la voix, coach en direct |
 | `VideoStudio.swift`, `SharePage.swift` | zoom automatique, version verticale, chapitres et sous-titres, page de partage |
@@ -475,10 +497,10 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
-| `ProjectLinks.swift` | ce qui rattache documents, réunions, tâches, post-it et rendez-vous à un projet |
+| `ProjectLinks.swift`, `ProjectBrief.swift` | ce qui rattache documents, réunions, tâches, post-it et rendez-vous à un projet ; ce que l'IA en lit |
 | `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
-| `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous |
-| `SettingsWindow.swift`, `Updater.swift` | fenêtre de réglages, mises à jour et notes de version |
+| `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift`, `AgendaDraft.swift`, `MeetingPrep.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous, leur création en toutes lettres et leur fiche |
+| `SettingsWindow.swift`, `SettingsSearch.swift`, `SettingsIndex.swift`, `Updater.swift` | fenêtre de réglages, recherche d'une option (liste écrite par `Tools/settings-index.py`), mises à jour et notes de version |
 | `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `DictationLogo.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et son logo, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |

@@ -546,3 +546,13 @@ struct GlassIcon: View {
             .shadow(color: active ? color.opacity(0.45) : .black.opacity(0.35), radius: active ? 8 : 2, y: active ? 0 : 1)
     }
 }
+
+// MARK: - Accessibilité
+
+extension View {
+    /// Bouton réduit à une icône : la bulle d'aide, et le même nom lu par VoiceOver.
+    func named(_ name: LocalizedStringKey) -> some View { help(name).accessibilityLabel(Text(name)) }
+
+    @_disfavoredOverload
+    func named(_ name: String) -> some View { help(name).accessibilityLabel(Text(verbatim: name)) }
+}

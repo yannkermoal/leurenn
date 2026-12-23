@@ -10,6 +10,7 @@ final class DockController {
     private var panel: DockPanel?
     private var observers: [Any] = []
     private var ticker: Timer?
+    private var wasLive = false
 
     /// Largeur du rail et de sa marge : les post-it alignés ou aimantés au bord droit s'arrêtent avant.
     static let railWidth: CGFloat = 62
@@ -36,7 +37,11 @@ final class DockController {
                                                                 object: nil, queue: .main) { [weak self] _ in self?.place() })
         // Une fois par seconde : chronomètres de l'enregistrement, du minuteur et de la session.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, self.panel?.isVisible == true, self.model.hasLiveActivity else { return }
+            guard let self, self.panel?.isVisible == true else { return }
+            let live = self.model.hasLiveActivity
+            // Une dernière fois quand tout s'arrête : la barre du bord reprend son rythme calme.
+            guard live || self.wasLive else { return }
+            self.wasLive = live
             self.model.tick = Date()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -550,8 +555,6 @@ private struct DockMonitorButton: View {
         }
         .buttonStyle(.plain)
         .dockHint(String(localized: "Moniteur système") + " · CPU \(Self.percent(cpu)) · RAM \(Self.percent(memory))", enabled: hint)
-        .onAppear { SystemMonitor.shared.start("dock", every: 3) }
-        .onDisappear { SystemMonitor.shared.stop("dock") }
     }
 
     /// Un anneau : sa piste, puis l'arc rempli à partir du haut.
@@ -691,7 +694,7 @@ private struct DockNoticeView: View {
                         .frame(width: 24, height: 24).background(Circle().fill(Color.white.opacity(0.08)))
                 }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
-                .help("Fermer")
+                .named("Fermer")
             }
             if notice.primary != nil || notice.secondary != nil {
                 HStack(spacing: 8) {

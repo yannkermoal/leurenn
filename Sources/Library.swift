@@ -57,6 +57,9 @@ struct PassageHit: Identifiable, Equatable {
     var context = ""
     /// Ajouté parce qu'il est lié par le sens à un passage trouvé, pas par la recherche elle-même.
     var linked = false
+    /// Texte porté par le passage lui-même (fiche d'un projet, compte rendu) : il n'est pas dans l'index.
+    var own: Own?
+    struct Own: Equatable { let text: String, place: String }
 
     /// Le titre précédé de son contexte : ce que lisent l'IA et le reranker.
     var fullTitle: String { context.isEmpty ? title : context + " › " + title }
@@ -64,7 +67,7 @@ struct PassageHit: Identifiable, Equatable {
     var shortPlace: String {
         ImageText.prettyName(((path as NSString).lastPathComponent as NSString).deletingPathExtension) + (page > 0 ? ", p. \(page)" : "")
     }
-    var fileName: String { (path as NSString).lastPathComponent }
+    var fileName: String { own?.place ?? (path as NSString).lastPathComponent }
     var isPDF: Bool { path.lowercased().hasSuffix(".pdf") }
     var isImage: Bool { DocLibrary.imageExtensions.contains((path as NSString).pathExtension.lowercased()) }
     /// Markdown ou HTML : le passage peut afficher une image.
@@ -583,6 +586,7 @@ final class LibraryStore: ObservableObject {
 
     /// Texte complet d'un passage (pour le copier).
     func body(of hit: PassageHit) -> String {
+        if let own = hit.own { return own.text }
         var body = ""
         readQueue.sync { query(readDB, "SELECT body FROM passages WHERE rowid = ?", [String(hit.id)]) { body = Self.text($0, 0) } }
         return body
@@ -646,7 +650,7 @@ final class LibraryStore: ObservableObject {
     /// Texte envoyé à l'IA : le passage, encadré de la fin du précédent et du début du suivant
     /// quand ils viennent du même fichier, pour qu'une explication coupée en deux reste entière.
     func answerText(of hit: PassageHit, neighbors: Bool) -> String {
-        guard neighbors else { return body(of: hit) }
+        guard neighbors, hit.own == nil else { return body(of: hit) }
         var parts: [Int64: String] = [:]
         readQueue.sync {
             query(readDB, """
@@ -776,6 +780,9 @@ extension LibraryStore {
 enum SourceOpener {
     static func open(_ hit: PassageHit, query: String) {
         let url = URL(fileURLWithPath: hit.path)
+        // Un post-it et les tâches s'ouvrent dans l'app, pas dans un éditeur de texte.
+        if hit.own != nil, url == NotesStorage.todoFile { TodoPanelController.shared.show(); return }
+        if hit.own?.place == ProjectBrief.notePlace { PostItController.shared.reveal(url); return }
         guard hit.isPDF else { NSWorkspace.shared.open(url); return }
         DocumentViewer.shared.show(url: url, page: hit.page, terms: LibraryStore.terms(of: query))
     }
@@ -854,6 +861,9 @@ struct LibraryBrowser: View {
                                 .id(hit.id)
                                 .contentShape(Rectangle())
                                 .onTapGesture { model.selection = index; model.perform(.primary) }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAddTraits(index == model.selection ? [.isButton, .isSelected] : .isButton)
+                                .accessibilityAction { model.selection = index; model.perform(.primary) }
                                 .onHover { if $0 { model.selection = index } }
                         }
                     }

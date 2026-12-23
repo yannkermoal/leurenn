@@ -456,6 +456,13 @@ struct FlowLayout {
     var frames: [(rect: CGRect, title: InkLabel)] = []
     var tinted = false
     let horizontal: Bool
+    /// Rang de chaque élément dans le sens de lecture, pour dévoiler le schéma pas à pas.
+    var ranks: [Int] {
+        let along = rects.map { Int((horizontal ? $0.midX : $0.midY).rounded()) }
+        var starts: [Int] = []
+        for v in along.sorted() where starts.last.map({ v - $0 > 3 }) ?? true { starts.append(v) }
+        return along.map { v in (starts.lastIndex { $0 <= v }) ?? 0 }
+    }
 
     init(_ chart: FlowChart) {
         horizontal = chart.horizontal
@@ -695,8 +702,12 @@ struct FlowLayout {
             : (CGPoint(x: a.x, y: (a.y + b.y) / 2), CGPoint(x: b.x, y: (a.y + b.y) / 2))
     }
 
-    func draw(_ context: GraphicsContext, _ chart: FlowChart) {
-        for (rect, title) in frames {
+    /// `step` : seuls les rangs déjà dévoilés, et les liens entre eux.
+    func draw(_ context: GraphicsContext, _ chart: FlowChart, step: Int = .max) {
+        let ranks = step == .max ? [] : self.ranks
+        func seen(_ n: Int) -> Bool { ranks.isEmpty || ranks[n] < step }
+        let paths = self.paths.filter { seen($0.edge.from) && seen($0.edge.to) }
+        for (rect, title) in frames where ranks.isEmpty || rects.indices.contains(where: { seen($0) && rect.contains(rects[$0]) }) {
             let shape = SwiftUI.Path(roundedRect: rect, cornerRadius: 14, style: .continuous)
             context.fill(shape, with: .color(.white.opacity(0.035)))
             context.stroke(shape, with: .color(.white.opacity(0.14)), lineWidth: 1)
@@ -718,7 +729,7 @@ struct FlowLayout {
             if path.edge.head { Self.arrow(context, at: last, from: path.edge.from == path.edge.to ? CGPoint(x: last.x + 10, y: last.y) : before, horizontal) }
             if path.edge.tail { Self.arrow(context, at: path.points[0], from: path.points[1], horizontal) }
         }
-        for (i, node) in chart.nodes.enumerated() { draw(node, rects[i], labels[i], context) }
+        for (i, node) in chart.nodes.enumerated() where seen(i) { draw(node, rects[i], labels[i], context) }
         for path in paths where !path.label.isEmpty {
             let box = CGRect(x: path.at.x - path.label.size.width / 2 - 6, y: path.at.y - path.label.size.height / 2 - 3, width: path.label.size.width + 12, height: path.label.size.height + 6)
             context.fill(SwiftUI.Path(roundedRect: box, cornerRadius: 7, style: .continuous), with: .color(Color(red: 0.17, green: 0.17, blue: 0.20)))
@@ -848,10 +859,19 @@ struct SequenceLayout {
         case note(CGRect, InkLabel)
         case frame(CGRect, InkLabel)
         case split(y: CGFloat, from: CGFloat, to: CGFloat, InkLabel)
+
+        var isStep: Bool {
+            switch self {
+            case .arrow, .note: return true
+            case .frame, .split: return false
+            }
+        }
     }
     var size = CGSize.zero
     private var heads: [(rect: CGRect, label: InkLabel)] = []
     private var marks: [Mark] = []
+    /// Messages et notes, dans l'ordre : autant d'étapes.
+    var steps: Int { marks.reduce(0) { $0 + ($1.isStep ? 1 : 0) } }
 
     init(_ chart: SequenceChart) {
         let names = chart.people.map { InkLabel($0, points: 12.5, weight: .semibold, width: 130) }
@@ -927,9 +947,15 @@ struct SequenceLayout {
         }
     }
 
-    func draw(_ context: GraphicsContext) {
+    func draw(_ context: GraphicsContext, step: Int = .max) {
+        // Hauteur dévoilée : celle du dernier message affiché.
+        var limit = CGFloat.infinity
+        if step < steps {
+            let last = marks.filter(\.isStep)[max(0, step - 1)]
+            if case .arrow(let y, _, _, _, _, _) = last { limit = y } else if case .note(let r, _) = last { limit = r.minY }
+        }
         for mark in marks {
-            guard case .frame(let r, let label) = mark else { continue }
+            guard case .frame(let r, let label) = mark, r.minY < limit else { continue }
             let shape = Path(roundedRect: r, cornerRadius: 10, style: .continuous)
             context.fill(shape, with: .color(.white.opacity(0.035)))
             context.stroke(shape, with: .color(.white.opacity(0.18)), lineWidth: 1)
@@ -947,6 +973,7 @@ struct SequenceLayout {
         for mark in marks {
             switch mark {
             case .arrow(let y, let a, let b, let dashed, let open, let label):
+                guard y <= limit else { continue }
                 var line = Path()
                 line.move(to: CGPoint(x: a, y: y))
                 let own = a == b, tip = CGPoint(x: b + (own ? 1 : 0), y: own ? y + 18 : y), d: CGFloat = own || b < a ? -1 : 1
@@ -960,11 +987,13 @@ struct SequenceLayout {
                 if own { label.draw(context, at: CGPoint(x: a + 36, y: y + 9), x: 0, color: Ink.text) }
                 else { label.draw(context, at: CGPoint(x: (a + b) / 2, y: y - 5 - label.size.height / 2), color: Ink.text) }
             case .note(let r, let label):
+                guard r.minY <= limit else { continue }
                 let shape = Path(roundedRect: r, cornerRadius: 7, style: .continuous)
                 context.fill(shape, with: .color(Color(red: 0.24, green: 0.21, blue: 0.13)))
                 context.stroke(shape, with: .color(Color(nsColor: Nacre.spectrum[3]).opacity(0.4)), lineWidth: 1)
                 label.draw(context, at: CGPoint(x: r.midX, y: r.midY), color: Ink.text)
             case .split(let y, let a, let b, let label):
+                guard y < limit else { continue }
                 var line = Path()
                 line.move(to: CGPoint(x: a, y: y)); line.addLine(to: CGPoint(x: b, y: y))
                 context.stroke(line, with: .color(.white.opacity(0.18)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
@@ -1001,13 +1030,14 @@ struct TimelineChart {
 
 private struct TimelineFigure: View {
     let chart: TimelineChart
+    var step = Int.max
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(chart.entries.enumerated()), id: \.offset) { i, entry in
                 if let section = entry.section, i == 0 || chart.entries[i - 1].section != section {
                     Text(section).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
-                        .padding(.leading, 142).padding(.top, i == 0 ? 0 : 10).padding(.bottom, 6)
+                        .padding(.leading, 142).padding(.top, i == 0 ? 0 : 10).padding(.bottom, 6).opacity(i < step ? 1 : 0)
                 }
                 HStack(alignment: .top, spacing: 0) {
                     Text(entry.when).font(.system(size: 12.5, weight: .semibold, design: .rounded)).foregroundStyle(Ink.text)
@@ -1027,6 +1057,7 @@ private struct TimelineFigure: View {
                     Spacer(minLength: 0)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .opacity(i < step ? 1 : 0)
             }
         }
     }
@@ -1038,18 +1069,19 @@ private struct TimelineFigure: View {
 struct VisualFigure: View {
     let visual: Visual
     var width: CGFloat = VisualCard.width
+    var step = Int.max
 
     var body: some View {
         switch visual {
         case .flow(let chart):
             let layout = FlowLayout(chart)
-            fitted(layout.size) { context in layout.draw(context, chart) }
+            fitted(layout.size) { context in layout.draw(context, chart, step: step) }
         case .sequence(let chart):
             let layout = SequenceLayout(chart)
-            fitted(layout.size) { context in layout.draw(context) }
+            fitted(layout.size) { context in layout.draw(context, step: step) }
         case .chart(let chart): DataChartFigure(chart: chart).frame(width: width)
         case .pie(let chart): PieFigure(chart: chart).frame(width: width, alignment: .leading)
-        case .timeline(let chart): TimelineFigure(chart: chart).frame(width: width, alignment: .leading)
+        case .timeline(let chart): TimelineFigure(chart: chart, step: step).frame(width: width, alignment: .leading)
         }
     }
 
@@ -1081,6 +1113,7 @@ struct VisualCard: View {
                 Text(visual.title.isEmpty ? visual.kind : visual.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
                 Spacer(minLength: 8)
                 tool("pin", String(localized: "Épingler à l'écran")) { VisualExport.pin(visual) }
+                tool("note.text.badge.plus", String(localized: "Mettre dans un post-it, prêt à présenter")) { VisualExport.note(visual, code) }
                 tool("photo.on.rectangle", String(localized: "Copier l'image")) { VisualExport.copyImage(visual) }
                 tool("curlybraces", String(localized: "Copier le code Mermaid")) {
                     LauncherAction.copy(code, title: String(localized: "Code Mermaid copié"))
@@ -1128,6 +1161,18 @@ enum VisualExport {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2))])
         Toast.show(icon: "photo.on.rectangle", title: String(localized: "Image copiée"), message: visual.title.isEmpty ? visual.kind : visual.title, autoHide: 2.5)
+    }
+
+    /// Une diapo toute faite : le titre du schéma et son code, dans un nouveau post-it.
+    static func slide(_ visual: Visual, _ code: String) -> String {
+        "## \(visual.title.isEmpty ? visual.kind : visual.title)\n\n```mermaid\n\(code.trimmingCharacters(in: .newlines))\n```\n"
+    }
+
+    @MainActor static func note(_ visual: Visual, _ code: String) {
+        let text = slide(visual, code)
+        PostItController.shared.addNote(text: text)
+        Toast.show(icon: "note.text.badge.plus", title: String(localized: "Schéma dans un post-it"), message: String(localized: "Son bouton ▶︎ le présente en plein écran."),
+                   primary: (String(localized: "Présenter"), { LauncherController.shared.hide(); SlideShow.shared.present(text) }), autoHide: 8)
     }
 
     /// Pose le schéma au milieu de l'écran : il reste devant pendant qu'on présente, et s'annote.

@@ -129,7 +129,7 @@ struct QuicklinkSettings: View {
                 Button { store.links.removeAll { $0.id == link.id } } label: {
                     Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).named("Supprimer")
             }
             .labelsHidden()
         }

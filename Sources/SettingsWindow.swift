@@ -121,6 +121,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
 final class SettingsModel: ObservableObject {
     @Published var pane: SettingsPane? = .general
+    /// Section à montrer dans la rubrique (choisie dans la recherche), puis entourée un instant.
+    @Published var anchor: String?
+
+    func open(_ found: SettingsSearch.Result) {
+        pane = found.pane
+        anchor = found.section
+    }
     @Published var query = ""
     @Published private(set) var version = 0
     /// Apps et sites des 30 derniers jours (catégories, exclusions), calculés à l'ouverture de la rubrique.
@@ -213,11 +220,13 @@ struct SettingsRootView: View {
 private struct SettingsSidebar: View {
     @ObservedObject var model: SettingsModel
 
+    private var found: [SettingsSearch.Result] { SettingsSearch.results(model.query) }
+
     private var groups: [(title: String, panes: [SettingsPane])] {
         let q = Fuzzy.fold(model.query.trimmingCharacters(in: .whitespaces))
         guard !q.isEmpty else { return SettingsPane.groups }
         return SettingsPane.groups.compactMap { group in
-            let panes = group.panes.filter { Fuzzy.fold($0.title + " " + $0.subtitle).contains(q) }
+            let panes = group.panes.filter { SettingsSearch.matches(q, $0.title + " " + $0.subtitle) }
             return panes.isEmpty ? nil : (group.title, panes)
         }
     }
@@ -227,13 +236,44 @@ private struct SettingsSidebar: View {
             Text("Réglages").font(Nacre.display(24)).padding(.leading, 10)
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                TextField("Rechercher", text: $model.query).textFieldStyle(.plain).font(.system(size: 13))
+                TextField("Rechercher un réglage", text: $model.query).textFieldStyle(.plain).font(.system(size: 13))
+                    .onSubmit {
+                        if let first = found.first { model.open(first) } else if let pane = groups.first?.panes.first { model.pane = pane }
+                    }
+                if !model.query.isEmpty {
+                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.secondary) }
+                        .buttonStyle(.plain).named("Effacer la recherche")
+                }
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
             .background(Capsule().fill(Color.white.opacity(0.07)))
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
+                    if !found.isEmpty {
+                        Text(String(localized: "Réglages trouvés").uppercased())
+                            .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 12).padding(.top, 14).padding(.bottom, 4)
+                        ForEach(found) { option in
+                            Button { model.open(option) } label: {
+                                HStack(spacing: 10) {
+                                    PaneIcon(pane: option.pane, size: 26)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(option.label).font(.system(size: 12.5)).lineLimit(2).multilineTextAlignment(.leading)
+                                        Text(option.pane.title).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 6).padding(.vertical, 5)
+                                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .nacreHover(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else if !model.query.trimmingCharacters(in: .whitespaces).isEmpty, groups.isEmpty {
+                        Text("Aucun réglage ne correspond.").font(.system(size: 12)).foregroundStyle(.secondary).padding(12)
+                    }
                     ForEach(groups, id: \.title) { group in
                         Text(group.title.uppercased())
                             .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
@@ -297,9 +337,12 @@ private struct PaneIcon: View {
 
 // MARK: - Cartes et contrôles du style Nacre noire
 
+/// Dans ce fichier, `Section` désigne cette carte et non la section de formulaire du système.
+private typealias Section = SettingsSection
+
 /// Remplace la section de formulaire système : un titre discret, une carte arrondie dont chaque
 /// élément est une ligne séparée par un filet, et une note en dessous.
-private struct Section<Content: View, Header: View, Footer: View>: View {
+struct SettingsSection<Content: View, Header: View, Footer: View>: View {
     let content: Content
     let header: Header
     let footer: Footer
@@ -404,8 +447,9 @@ private struct NacreSwitchStyle: ToggleStyle {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(configuration.isOn ? String(localized: "activé") : String(localized: "désactivé"))
         }
+        // VoiceOver lit un interrupteur ordinaire : son nom, son état, et comment le changer.
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 
@@ -425,15 +469,18 @@ private struct NacreLabeledStyle: LabeledContentStyle {
 private struct SettingsDetail: View {
     @ObservedObject var model: SettingsModel
     let pane: SettingsPane
+    @ViewState private var flash: String?
     private var s: Settings { .shared }
 
     var body: some View {
         let _ = model.version
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 hero
                 content
             }
+            .environment(\.settingsFlash, flash)
             .frame(maxWidth: 680, alignment: .leading)
             .padding(.horizontal, 30)
             .padding(.top, 46)
@@ -444,7 +491,26 @@ private struct SettingsDetail: View {
         .toggleStyle(NacreSwitchStyle())
         .labeledContentStyle(NacreLabeledStyle())
         .buttonStyle(NacreButtonStyle())
-        .onAppear { if [.categories, .tracking].contains(pane) { model.loadRecent() } }
+        .onAppear {
+            if [.categories, .tracking].contains(pane) { model.loadRecent() }
+            reveal(model.anchor, proxy)
+        }
+        .onChange(of: model.anchor) { reveal($0, proxy) }
+        }
+    }
+
+    /// Amène la section trouvée à l'écran et l'entoure un instant.
+    private func reveal(_ anchor: String?, _ proxy: ScrollViewProxy) {
+        guard let anchor else { return }
+        // La page vient peut-être de changer : elle est d'abord mise en place.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(anchor, anchor: .center) }
+            withAnimation(.easeOut(duration: 0.25)) { flash = anchor }
+            if model.anchor == anchor { model.anchor = nil }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            if flash == anchor { withAnimation(.easeOut(duration: 0.6)) { flash = nil } }
+        }
     }
 
     /// En-tête de la rubrique : grande pastille, titre arrondi, voile de la couleur de la rubrique.
@@ -492,8 +558,15 @@ private struct SettingsDetail: View {
 
     // MARK: Touch Present
 
+    /// Préférence activée d'origine, rangée sous sa clé.
+    private func flag(_ key: String) -> Binding<Bool> {
+        Binding(get: { UserDefaults.standard.object(forKey: key) as? Bool ?? true },
+                set: { UserDefaults.standard.set($0, forKey: key); NotificationCenter.default.post(name: .settingsChanged, object: nil) })
+    }
+
     @ViewBuilder private var general: some View {
         Section("Langue") { LanguageSetting() }
+            .settingsAnchor("Langue")
         Section("Démarrage") {
             Toggle("Ouvrir Touch Present au démarrage du Mac", isOn: Binding(
                 get: { SMAppService.mainApp.status == .enabled },
@@ -504,6 +577,7 @@ private struct SettingsDetail: View {
             Text("Conseillé : l'historique de Ma journée n'est complet que si l'app tourne toujours.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+            .settingsAnchor("Démarrage")
         Section {
             IrisSetting()
             Toggle(String(localized: "Dock Îlots au bord droit de l'écran") + Shortcut.dock.hint, isOn: bind(\.dockEnabled))
@@ -519,6 +593,7 @@ private struct SettingsDetail: View {
             Text("Style Nacre noire : verre fumé et pièces arrondies. Le filet irisé entoure ce qui est choisi ou en cours ; l'irisation règle son éclat.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+            .settingsAnchor("Apparence")
         Section("Raccourcis") {
             ShortcutLine(keys: LauncherController.shared.shortcutTitle, text: "Lanceur")
             ShortcutLine(keys: DictationShortcut.current.title, text: "Dicter (maintenir)")
@@ -536,11 +611,13 @@ private struct SettingsDetail: View {
             Button("Tous les raccourcis…") { (NSApp.delegate as? AppDelegate)?.showShortcuts() }
                 .buttonStyle(.link)
         }
+            .settingsAnchor("Raccourcis")
         Section("À propos") {
             LabeledContent("Version", value: Updater.currentVersion)
             Button("Code source et licence MIT sur GitHub") { NSWorkspace.shared.open(Updater.repoURL) }
                 .buttonStyle(.link)
         }
+            .settingsAnchor("À propos")
     }
 
     @ViewBuilder private var updates: some View {
@@ -557,6 +634,7 @@ private struct SettingsDetail: View {
                 Text(updater.statusText).font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
+            .settingsAnchor("Version installée")
         if let release = updater.available {
             Section("Touch Present \(release.version) est disponible") {
                 ReleaseNotesView(markdown: AppLanguage.notes(release.notes))
@@ -565,12 +643,14 @@ private struct SettingsDetail: View {
                     .buttonStyle(NacreButtonStyle(prominent: true))
                     .disabled(updater.isInstalling)
             }
+                .settingsAnchor("Installer et relancer")
         }
         Section {
             Button("Voir les nouveautés de cette version") { updater.showCurrentNotes() }
             Text("La mise à jour est téléchargée depuis les versions publiées sur GitHub, puis installée à la place de l'app. macOS peut redemander certaines autorisations après une mise à jour.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+            .settingsAnchor("Voir les nouveautés de cette version")
     }
 
     // MARK: Lanceur
@@ -584,14 +664,17 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Tapez le nom d'une app, d'une commande de Touch Present, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête.")
         }
+            .settingsAnchor("Ouvrir le lanceur")
         Section {
             Toggle("Chercher aussi dans les fichiers (Spotlight)", isOn: bind(\.launcherFiles))
             Toggle("Convertir les devises (taux de la BCE)", isOn: bind(\.launcherCurrency))
+            Toggle("Créer un rendez-vous en l'écrivant", isOn: flag("agendaCreates"))
         } header: {
             Text("Recherche")
         } footer: {
             Text("Calculs : « 12*4,5 », « 150 + 10 % », « 3 h 20 en minutes », « 100 °F en °C », « 150 € en $ », « 22 mars + 45 jours », « jours jusqu'au 25 décembre ». ↩ copie le résultat, ⇧↩ le colle. Les taux de change sont téléchargés une fois par jour depuis la Banque centrale européenne.")
         }
+            .settingsAnchor("Recherche")
         WeatherSettings()
         Section {
             ForEach(s.appHotkeys.keys.sorted { AppNames.name($0) < AppNames.name($1) }, id: \.self) { id in
@@ -611,7 +694,7 @@ private struct SettingsDetail: View {
                         all[id] = nil
                         s.appHotkeys = all
                     } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).named("Retirer")
                 }
             }
             HStack {
@@ -627,6 +710,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Un raccourci ouvre l'app, ou la masque si elle est déjà devant. Par exemple ⌃⌥⌘S pour Safari.")
         }
+            .settingsAnchor("Raccourcis par app")
         Section {
             QuicklinkSettings()
         } header: {
@@ -634,6 +718,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Tapez le mot-clé puis votre recherche : « yt lofi » cherche « lofi » sur YouTube. Sans {texte}, le lien s'ouvre tel quel (page Web, dossier, lien d'une app). « Partout » le propose sous toute recherche, après Google.")
         }
+            .settingsAnchor("Liens rapides")
         Section {
             LauncherCustomSettings()
         } header: {
@@ -641,6 +726,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Dans le lanceur, choisissez une ligne, appuyez sur ⌥ puis « Donner un alias… » ou « Donner un raccourci… ».")
         }
+            .settingsAnchor("Alias et raccourcis des commandes")
     }
 
     @ViewBuilder private var clipboard: some View {
@@ -666,6 +752,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("L'historique reste sur ce Mac. Les mots de passe copiés depuis un gestionnaire de mots de passe ne sont jamais enregistrés. Les éléments épinglés (⌘P) sont gardés pour toujours.")
         }
+            .settingsAnchor("Garder l'historique du presse-papiers")
         Section {
             Toggle("Remplacer les mots-clés pendant la frappe", isOn: bind(\.snippetsEnabled))
             SnippetSettings()
@@ -674,6 +761,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Tapez le mot-clé n'importe où (par exemple « ;mail ») : il est remplacé par le texte. Aussi dans le lanceur. Variables : {date}, {heure}, {presse-papiers}. Demande « Surveillance de l'entrée » et « Accessibilité » ; les champs de mot de passe ne sont jamais lus.")
         }
+            .settingsAnchor("Raccourcis de texte")
         Section {
             Toggle("Garder le texte des fenêtres que je lis", isOn: Binding(
                 get: { s.screenMemoryEnabled },
@@ -690,7 +778,7 @@ private struct SettingsDetail: View {
                         } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).named("Retirer")
                     }
                 }
                 RunningAppMenu(title: "Lire aussi cette app…", exclude: s.screenMemoryApps) {
@@ -721,6 +809,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Toutes les 45 secondes, le texte de la fenêtre au premier plan est lu sur ce Mac, seulement dans les apps de cette liste. Aucune image n'est gardée, rien ne quitte le Mac, et les fenêtres de mots de passe ou de navigation privée sont ignorées. Retrouvez-le dans le lanceur : « Mémoire de l'écran ».")
         }
+            .settingsAnchor("Mémoire de l'écran")
         Section {
             ForEach(s.clipboardExcluded, id: \.self) { id in
                 HStack(spacing: 8) {
@@ -730,13 +819,14 @@ private struct SettingsDetail: View {
                     Button { s.clipboardExcluded.removeAll { $0 == id } } label: {
                         Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).named("Retirer")
                 }
             }
             RunningAppMenu(title: "Ajouter une app…", exclude: s.clipboardExcluded) { s.clipboardExcluded.append($0) }
         } header: {
             Text("Jamais enregistré depuis")
         }
+            .settingsAnchor("Jamais enregistré depuis")
         Section {
             Button("Effacer l'historique (sauf les éléments épinglés)…", role: .destructive) {
                 let alert = NSAlert()
@@ -748,6 +838,7 @@ private struct SettingsDetail: View {
                 if alert.runModal() == .alertFirstButtonReturn { history.clear() }
             }
         }
+            .settingsAnchor("Effacer l'historique (sauf les éléments épinglés)…")
     }
 
     private func chooseApp() {
@@ -784,6 +875,7 @@ private struct SettingsDetail: View {
             .pickerStyle(.segmented)
             Toggle("Montrer ⌘ + clic, ⇧ + clic…", isOn: bind(\.showModifierClicks))
         }
+            .settingsAnchor("Affichage")
         Section {
             ForEach(s.excludedApps, id: \.self) { id in
                 HStack(spacing: 8) {
@@ -793,7 +885,7 @@ private struct SettingsDetail: View {
                     Button { s.excludedApps.removeAll { $0 == id } } label: {
                         Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain).help("Retirer")
+                    .buttonStyle(.plain).named("Retirer")
                 }
             }
             RunningAppMenu(title: "Ajouter une app…", exclude: s.excludedApps) { s.excludedApps.append($0) }
@@ -802,6 +894,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Gestionnaires de mots de passe, banque… Les touches tapées dans ces apps ne s'affichent jamais.")
         }
+            .settingsAnchor("Jamais affichées dans")
     }
 
     @ViewBuilder private var cursor: some View {
@@ -819,11 +912,12 @@ private struct SettingsDetail: View {
                                 .overlay(Circle().stroke(Color.primary.opacity(s.cursorColorIndex == i ? 0.9 : 0), lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
-                        .help(Palette.colors[i].name)
+                        .named(Palette.colors[i].name)
                     }
                 }
             }
         }
+            .settingsAnchor("Surligner le curseur")
     }
 
     @ViewBuilder private var drawing: some View {
@@ -832,6 +926,7 @@ private struct SettingsDetail: View {
             Toggle("Garder les dessins en quittant le mode dessin", isOn: bind(\.keepDrawings))
             Toggle("Faire suivre les dessins quand la page défile", isOn: bind(\.followScroll))
         }
+            .settingsAnchor("Effacer les dessins après 3 s")
     }
 
     @ViewBuilder private var effects: some View {
@@ -853,6 +948,7 @@ private struct SettingsDetail: View {
                 ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { Text("Compte à rebours de \($0) min").tag($0) }
             }
         }
+            .settingsAnchor("Projecteur")
         Section {
             HStack {
                 Text("Vos notes défilent près de la caméra ; la fenêtre n'apparaît pas dans le partage d'écran ni dans les captures.")
@@ -899,6 +995,26 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le réglage « Préparer d'avance », leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). Écoute (bouton oreille ou ⌘L) : le son de l'ordinateur (une vidéo, les participants d'une visio) est transcrit dans la langue de la dictée, sur ce Mac quand la langue le permet, sans rien enregistrer ; chaque question entendue affiche la réponse préparée la plus proche, et ↩ en demande une nouvelle. Votre micro n'est pas écouté. L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
+            .settingsAnchor("Prompteur")
+        Section {
+            Toggle("Dévoiler les schémas pas à pas", isOn: Binding(
+                get: { SlideShow.reveals },
+                set: { SlideShow.reveals = $0
+                       NotificationCenter.default.post(name: .settingsChanged, object: nil) }))
+        } header: {
+            Text("Diaporama")
+        } footer: {
+            Text("Un bloc ```mermaid ou un tableau Markdown dans un post-it devient un dessin sur la diapo. Pas à pas : chaque clic dévoile la suite du schéma, avant la diapo suivante. E change ce réglage pendant le diaporama.")
+        }
+            .settingsAnchor("Diaporama")
+        Section {
+            CaptionTranslationSetting()
+        } header: {
+            Text("Sous-titres en direct")
+        } footer: {
+            Text("Vous parlez dans votre langue, le public lit dans la sienne, moins d'une seconde après. La traduction d'Apple se fait sur ce Mac : rien n'est envoyé. La langue parlée est celle de la dictée.")
+        }
+            .settingsAnchor("Sous-titres en direct")
         Section {
             Toggle("Lancer le mode Démo quand je partage mon écran", isOn: bind(\.demoOnScreenShare))
             ForEach(DemoMode.Option.allCases, id: \.rawValue) { option in
@@ -911,6 +1027,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Un raccourci prépare l'écran avant de le partager ; un second appui remet tout comme avant. Lancé par un partage d'écran (Zoom, Meet, Teams, Webex…), il s'arrête tout seul à la fin du partage. Ne pas déranger se règle dans le Centre de contrôle : macOS ne permet pas aux apps de l'activer.")
         }
+            .settingsAnchor("Mode Démo")
     }
 
     // MARK: Notes et voix
@@ -931,6 +1048,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Post-it, tâches, journal, comptes rendus et facturation sont de simples fichiers Markdown : choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…) pour les retrouver partout.")
         }
+            .settingsAnchor("Dossier")
     }
 
     @ViewBuilder private var dictation: some View {
@@ -946,19 +1064,23 @@ private struct SettingsDetail: View {
             Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule. ⇥ pendant la dictée : corriger, mettre en e-mail ou en liste, traduire, créer un post-it ou chercher dans le lanceur.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+            .settingsAnchor("Raccourci")
         Section("Logo pendant la dictée") {
             DictationLogoPicker(selection: bind(\.dictationLogo))
         }
+            .settingsAnchor("Logo pendant la dictée")
         Section("Modèle de transcription") {
             ForEach(TranscriptionModel.recommended) { m in
                 ModelRow(model: m, selected: selected == m) { s.dictationModel = m.rawValue }
             }
         }
+            .settingsAnchor("Modèle de transcription")
         Section("Autres modèles") {
             ForEach(otherModels) { m in
                 ModelRow(model: m, selected: selected == m) { s.dictationModel = m.rawValue }
             }
         }
+            .settingsAnchor("Autres modèles")
         Section("Langue et collage") {
             Picker("Langue", selection: bind(\.dictationLanguage)) {
                 Text("Français").tag("fr-FR")
@@ -979,11 +1101,20 @@ private struct SettingsDetail: View {
                 }
             }
         }
+            .settingsAnchor("Langue et collage")
     }
 
     @ViewBuilder private var meetings: some View {
         Section {
             Toggle("Proposer d'enregistrer les appels (Zoom, Meet, Teams…)", isOn: bind(\.detectMeetings))
+            Toggle("Proposer une fiche avant mes rendez-vous", isOn: flag("meetingPrep"))
+            if MeetingPrep.enabled {
+                Picker("Fiche affichée", selection: Binding(get: { MeetingPrep.lead },
+                                                          set: { UserDefaults.standard.set($0, forKey: "meetingPrepLead")
+                                                              NotificationCenter.default.post(name: .settingsChanged, object: nil) })) {
+                    ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) min avant").tag($0) }
+                }
+            }
             Toggle("Résumé par Apple Intelligence", isOn: bind(\.meetingSummary))
             Toggle("Sinon, résumer avec Claude ou Gemini (la transcription leur est envoyée)", isOn: bind(\.meetingOnlineSummary))
             Toggle("Créer un post-it avec les actions à faire", isOn: bind(\.meetingTasksPostIt))
@@ -996,6 +1127,7 @@ private struct SettingsDetail: View {
             Text(verbatim: (Shortcut.meeting.keys.isEmpty ? "" : String(localized: "\(Shortcut.meeting.keys) lance ou arrête l'enregistrement.") + " ")
                  + String(localized: "Votre micro est noté « Moi », le son de l'ordinateur « Participants » (autorisation « Enregistrement de l'écran »). La transcription utilise le modèle de la dictée."))
         }
+            .settingsAnchor("Proposer d'enregistrer les appels (Zoom, Meet, Teams…)")
     }
 
     // MARK: Temps et concentration
@@ -1006,6 +1138,7 @@ private struct SettingsDetail: View {
             Toggle("Historique détaillé (titres des fenêtres et adresses)", isOn: bind(\.recordTitles))
             Toggle("Synthèse du jour en Markdown (\(NotesStorage.cloudName))", isOn: bind(\.dailySummary))
         }
+            .settingsAnchor("Suivre le temps passé dans les apps et les sites")
         Section {
             Toggle("Suivre seulement pendant mes horaires", isOn: bind(\.workHoursOnly))
             LabeledContent("Jours") { WeekdayPicker(days: bind(\.workDays)) }
@@ -1019,6 +1152,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("En dehors de ces horaires, rien n'est noté : vos soirées et week-ends restent à vous.")
         }
+            .settingsAnchor("Horaires de travail")
         Section("Objectifs du jour") {
             Stepper(value: bind(\.workGoalHours), in: 0...14, step: 0.5) {
                 LabeledContent("Temps actif", value: hours(s.workGoalHours))
@@ -1027,6 +1161,7 @@ private struct SettingsDetail: View {
                 LabeledContent("Temps de concentration", value: hours(s.focusGoalHours))
             }
         }
+            .settingsAnchor("Objectifs du jour")
         Section {
             Picker("Pause après", selection: bind(\.idleMinutes)) {
                 ForEach([1, 2, 3, 5, 10, 15], id: \.self) { Text("\($0) min sans activité").tag($0) }
@@ -1039,6 +1174,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Sans clavier ni souris pendant ce temps, le suivi s'arrête. Pendant une visio ou une vidéo, on attend plus longtemps.")
         }
+            .settingsAnchor("Inactivité")
         Section {
             Picker("Un bloc dure au moins", selection: bind(\.minBlockMinutes)) {
                 ForEach([10, 15, 20, 25, 30, 45], id: \.self) { Text("\($0) min").tag($0) }
@@ -1051,6 +1187,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Un bloc de concentration est une période de travail sans interruption plus longue que celle tolérée. Ils font le score de la journée.")
         }
+            .settingsAnchor("Blocs de concentration")
         Section {
             ForEach(s.trackingExclusions, id: \.self) { id in
                 HStack(spacing: 8) {
@@ -1065,7 +1202,7 @@ private struct SettingsDetail: View {
                     Button { s.trackingExclusions.removeAll { $0 == id } } label: {
                         Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).named("Retirer")
                 }
             }
             Menu("Ajouter une app ou un site récent…") {
@@ -1079,6 +1216,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Ces apps et sites ne sont ni comptés ni enregistrés.")
         }
+            .settingsAnchor("Jamais suivis")
     }
 
     @ViewBuilder private var focus: some View {
@@ -1087,6 +1225,7 @@ private struct SettingsDetail: View {
                 ForEach([15, 25, 45, 50, 60, 90], id: \.self) { Text("\($0) min").tag($0) }
             }
         }
+            .settingsAnchor("Durée d'une session")
         Section("Pauses") {
             Picker("Rappel de pause", selection: bind(\.breakReminderMinutes)) {
                 Text("Jamais").tag(0)
@@ -1096,6 +1235,7 @@ private struct SettingsDetail: View {
                 ForEach([3, 5, 10, 15, 20], id: \.self) { Text("\($0) min").tag($0) }
             }
         }
+            .settingsAnchor("Pauses")
         Section {
             Toggle("Intercepter les distractions pendant une session", isOn: bind(\.blockDistractions))
             Picker("Attente avant de continuer", selection: bind(\.distractionDelay)) {
@@ -1109,6 +1249,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Ouvrir une app ou un site de la catégorie « distraction » affiche « Revenir au travail », avec une attente avant de pouvoir continuer 5 min.")
         }
+            .settingsAnchor("Anti-distraction")
     }
 
     @ViewBuilder private var categories: some View {
@@ -1136,6 +1277,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Le travail compte pour la concentration et le score ; les distractions sont bloquées pendant une session.")
         }
+            .settingsAnchor("Type de chaque catégorie")
         Section {
             if model.recent.isEmpty {
                 Text("Aucune activité enregistrée pour le moment.").foregroundStyle(.secondary)
@@ -1161,6 +1303,7 @@ private struct SettingsDetail: View {
         } header: {
             Text("Apps et sites des 30 derniers jours")
         }
+            .settingsAnchor("Apps et sites des 30 derniers jours")
     }
 
     @ViewBuilder private var projects: some View {
@@ -1177,6 +1320,7 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Un projet regroupe des règles (site « github.com/client », app ou mot du titre de la fenêtre), un client et un taux horaire. Le temps est compté tout seul et s'exporte en Markdown et CSV.")
         }
+            .settingsAnchor("Projets actifs")
     }
 
     @ViewBuilder private var privacy: some View {
@@ -1189,10 +1333,12 @@ private struct SettingsDetail: View {
         } footer: {
             Text("Les titres des fenêtres demandent « Enregistrement de l'écran » ; l'adresse des sites, « Automatisation » du navigateur. Les apps ignorées et la navigation privée ne sont jamais détaillées. Rien n'est envoyé sur Internet.")
         }
+            .settingsAnchor("Historique détaillé (titres des fenêtres et adresses)")
         Section("Données") {
             Button("Exporter l'historique des 90 derniers jours (CSV)…") { HistoryExport.run() }
             Button("Effacer tout l'historique du temps…", role: .destructive) { confirmErase() }
         }
+            .settingsAnchor("Données")
     }
 
     // MARK: Outils
@@ -1355,6 +1501,9 @@ private struct ModelRow: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { choose() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { choose() }
     }
 }
 
@@ -1489,6 +1638,7 @@ struct ShortcutsEditor: View {
             Text("Cliquez sur un raccourci, puis tapez la nouvelle combinaison : avec ⌘, ⌃ ou ⌥, ou une touche de fonction seule. ⌫ le désactive, Échap annule.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
+            .settingsAnchor("Lanceur")
         ForEach(Shortcut.Group.allCases) { group in
             Section(verbatim: group.title) {
                 ForEach(group.shortcuts) { shortcut in row(shortcut) }
@@ -1506,6 +1656,7 @@ struct ShortcutsEditor: View {
                     .buttonStyle(.link)
             }
         }
+            .settingsAnchor("Rétablir tous les raccourcis par défaut")
     }
 
     private func note(_ shortcut: Shortcut) -> String? {
@@ -1530,7 +1681,7 @@ struct ShortcutsEditor: View {
                         Image(systemName: "arrow.uturn.backward")
                     }
                     .buttonStyle(.borderless)
-                    .help("Revenir à \(shortcut.defaultCombo.display)")
+                    .named("Revenir à \(shortcut.defaultCombo.display)")
                 }
                 KeyRecorder(value: Binding(get: { store.combo(shortcut)?.string ?? "" },
                                            set: { change(shortcut, to: $0) }),
@@ -1675,6 +1826,7 @@ private struct LibrariesSettings: View {
             } footer: {
                 Text("L'indexation tourne en arrière-plan. Vous pouvez chercher dès les premiers fichiers ; les fichiers eux-mêmes ne sont ni copiés ni modifiés.")
             }
+                .settingsAnchor("Nouvelle bibliothèque")
         }
 
         Section {
@@ -1698,6 +1850,7 @@ private struct LibrariesSettings: View {
         } footer: {
             Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers. Un fichier ajouté, modifié ou supprimé est pris en compte tout seul, en quelques secondes.")
         }
+            .settingsAnchor("Vos bibliothèques")
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -1943,6 +2096,7 @@ private struct AISettings: View {
     @AppStorage("answerImages") private var answerImages = true
     @AppStorage("answerWeb") private var answerWeb = true
     @AppStorage("answerVisuals") private var answerVisuals = true
+    @AppStorage("answerProjects") private var answerProjects = true
     @AppStorage("answerLinks") private var answerLinks = true
     @AppStorage("answerProvider") private var answerProvider = "claude"
     @AppStorage("visionProvider") private var visionProvider = "auto"
@@ -1988,6 +2142,8 @@ private struct AISettings: View {
                 }
                 Toggle("Dessiner des schémas et des graphiques", isOn: $answerVisuals)
                     .help(String(localized: "Quand un dessin se comprend mieux qu'un texte, l'IA écrit un schéma Mermaid et Touch Present le dessine sur ce Mac. Demandez-le aussi vous-même : « fais-moi le schéma de… »."))
+                Toggle("Répondre sur mes projets (réunions, tâches, documents, agenda)", isOn: $answerProjects)
+                    .help(String(localized: "Quand votre question cite un projet, des extraits de ses réunions, tâches, post-it, documents et rendez-vous partent à l'IA choisie. Avec un modèle local, rien ne sort de chez vous."))
                 LabeledContent("Modèle") {
                     if answerProvider == "claude" {
                         Picker("", selection: Binding(get: { ClaudeConfig.offered(claudeModel) }, set: { claudeModel = $0 })) {
@@ -2013,6 +2169,7 @@ private struct AISettings: View {
                  ? String(localized: "Dans le lanceur, ⇥ envoie votre question et les \(ClaudeConfig.passageCount) meilleurs passages (jamais vos fichiers entiers) à l'API d'Anthropic : Claude rédige une réponse courte et cite ses sources. Facturé sur votre compte de la Console Claude.")
                  : String(localized: "Dans le lanceur, ⇥ fait rédiger la réponse par un modèle local (par exemple qwen3:8b), à partir des \(ClaudeConfig.passageCount) meilleurs passages numérotés. Gratuit et privé ; plus lent et moins précis que Claude sur un Mac portable. Adresse : Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), llama.cpp ou vLLM, sur ce Mac ou une machine de votre réseau."))
         }
+            .settingsAnchor("Réponses")
         .onAppear {
             if local.status == nil { local.refresh() }
             if embedServer.status == nil { embedServer.refresh() }
@@ -2046,6 +2203,7 @@ private struct AISettings: View {
                  ? "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par Gemini (\(ClaudeConfig.geminiModel)). L'offre gratuite d'AI Studio suffit ; Google peut alors utiliser captures et notes pour améliorer ses produits : évitez d'y mettre des données confidentielles."
                  : "Le bouton Capture du lanceur et la préparation des questions du prompteur passent par l'API d'Anthropic : Claude explique ce qu'il voit, ou anticipe les questions du public à partir de vos notes. Facturé sur votre compte de la Console Claude. Toujours une API en ligne, jamais le modèle local.")
         }
+            .settingsAnchor("Capture d'écran et prompteur")
 
         Section {
             Toggle("Chercher aussi par le sens", isOn: $embeddingsEnabled)
@@ -2116,6 +2274,7 @@ private struct AISettings: View {
                  ? String(localized: "Retrouve un passage même quand vos mots diffèrent des siens. Chaque passage est envoyé une fois à Voyage AI (MongoDB) pour calculer son vecteur, puis seule votre question part, à chaque recherche. Les vecteurs restent sur ce Mac ; facturé sur votre compte Atlas.")
                  : String(localized: "Retrouve un passage même quand vos mots diffèrent des siens, sans rien envoyer hors de chez vous. Pour des documents en français, préférez un modèle multilingue comme bge-m3 : avec Ollama sur ce Mac (ollama pull bge-m3, adresse vide), ou sur une autre machine avec un serveur TEI (son adresse, par exemple http://192.168.1.20:8080/v1). Cette adresse peut différer de celle des réponses."))
         }
+            .settingsAnchor("Recherche par le sens")
 
         Section {
             LabeledContent("Reranker") {
@@ -2151,6 +2310,7 @@ private struct AISettings: View {
                  ? String(localized: "Voyage relit la question avec les \(RerankConfig.candidates) premiers passages et garde les plus pertinents pour la réponse. Seuls ces extraits et la question partent, à chaque recherche ; facturé sur votre compte Atlas.")
                  : String(localized: "Un reranker relit la question avec chacun des \(RerankConfig.candidates) premiers passages et les reclasse : la réponse s'appuie sur les plus pertinents, même sans recherche par le sens. Pour du français, bge-reranker-v2-m3 avec un serveur TEI sur une machine du réseau. Si le reranker ne répond pas, le classement habituel reste."))
         }
+            .settingsAnchor("Reclasser les meilleurs passages")
 
         Section {
         } footer: {
@@ -2186,6 +2346,7 @@ private struct AISettings: View {
                  ? String(localized: "\(DeepConfig.calls(mode)) appels à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle.")
                  : String(localized: "\(DeepConfig.calls(mode)) appel à l'IA par question, sur \(DeepConfig.passageCount) passages : plus lent et plus cher que le mode Simple (environ 30 s à 1 min). Les commandes « Réponses : mode… » du lanceur changent de mode à tout moment. Dans la recherche, depuis:2025 ou avant:2024-06 ne garde que les fichiers modifiés dans l'intervalle."))
         }
+            .settingsAnchor("Mode de réponse")
     }
 
     private func step(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, on: Binding<Bool>, fixed: Bool = false) -> some View {

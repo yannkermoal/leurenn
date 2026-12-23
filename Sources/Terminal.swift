@@ -470,7 +470,7 @@ private struct TerminalEntryView: View {
                 Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(entry.output, forType: .string) } label: {
                     Image(systemName: "doc.on.doc").font(.system(size: 10.5, weight: .semibold))
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Copier la sortie")
+                .buttonStyle(.plain).foregroundStyle(.secondary).named("Copier la sortie")
                 code == 0 ? badge("OK", Color.green) : badge(String(localized: "Code \(Int(code))"), Color.red)
             }
         }

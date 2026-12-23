@@ -779,7 +779,7 @@ struct DictationHistoryView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 170)
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).named("Fermer").foregroundStyle(.secondary)
             }
             .background(WindowDragArea())
 
@@ -839,9 +839,9 @@ struct DictationHistoryView: View {
                 } label: {
                     Image(systemName: model.copied == entry.id ? "checkmark" : "doc.on.doc")
                 }
-                .buttonStyle(.plain).help("Copier")
+                .buttonStyle(.plain).named("Copier")
                 Button { controller.delete(entry) } label: { Image(systemName: "trash") }
-                    .buttonStyle(.plain).help("Supprimer")
+                    .buttonStyle(.plain).named("Supprimer")
             }
             .font(.system(size: 10.5)).foregroundStyle(.secondary)
         }

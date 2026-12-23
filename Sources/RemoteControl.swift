@@ -448,7 +448,7 @@ struct RemoteControlView: View {
                                     Image(systemName: q.answered ? "arrow.uturn.backward.circle" : "checkmark.circle")
                                 }
                                 .buttonStyle(.plain)
-                                .help(q.answered ? String(localized: "Remettre dans la liste") : String(localized: "Répondu"))
+                                .named(q.answered ? String(localized: "Remettre dans la liste") : String(localized: "Répondu"))
                             }
                             .opacity(q.answered ? 0.45 : 1)
                         }

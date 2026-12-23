@@ -290,6 +290,8 @@ struct EmojiBrowser: View {
             .onTapGesture { model.selection = index; model.perform(.primary) }
             .onHover { if $0 { model.selection = index } }
             .accessibilityLabel(entry.name)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { model.selection = index; model.perform(.primary) }
     }
 }
 

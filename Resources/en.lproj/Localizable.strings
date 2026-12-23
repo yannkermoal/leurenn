@@ -14,6 +14,7 @@
 "## Sessions de concentration" = "## Focus sessions";
 "%.0f Mo" = "%.0f MB";
 "%.1f Go" = "%.1f GB";
+"%@ (transcription)" = "%@ (transcript)";
 "%@ : impossible" = "%@: failed";
 "%@ cherche l'erreur" = "%@ is looking for the error";
 "%@ cherche la réponse…" = "%@ is looking for the answer…";
@@ -71,6 +72,7 @@
 "%lld diapos dans un nouveau post-it." = "%lld slides in a new sticky note.";
 "%lld dictées · %@" = "%lld dictations · %@";
 "%lld disques éjectés." = "%lld disks ejected.";
+"%lld documents récents" = "%lld recent documents";
 "%lld extrait retrouvé mot pour mot sur %lld" = "%lld of %lld quotes found word for word";
 "%lld extraits retrouvés mot pour mot sur %lld" = "%lld of %lld quotes found word for word";
 "%lld fichier" = "%lld file";
@@ -82,6 +84,7 @@
 "%lld jours" = "%lld days";
 "%lld lectures gardées sur ce Mac." = "%lld text snapshots kept on this Mac.";
 "%lld min" = "%lld min";
+"%lld min avant" = "%lld min before";
 "%lld min de concentration. Une courte pause avant la suite ?" = "%lld min of focus. A short break before you carry on?";
 "%lld min prévues" = "%lld min planned";
 "%lld min sans activité" = "%lld min of inactivity";
@@ -103,6 +106,7 @@
 "%lld recherches sur le Web." = "%lld web searches.";
 "%lld rendez-vous" = "%lld events";
 "%lld s" = "%lld s";
+"%lld tâches ouvertes" = "%lld open tasks";
 "%lld tâches à faire" = "%lld tasks to do";
 "%lld à faire" = "%lld to do";
 "%lld élément" = "%lld item";
@@ -129,10 +133,12 @@
 "1 autre de moins d'une minute." = "1 other under a minute.";
 "1 compte rendu" = "1 summary";
 "1 disque éjecté." = "1 disk ejected.";
+"1 document récent" = "1 recent document";
 "1 jour" = "1 day";
 "1 mois" = "1 month";
 "1 recherche sur le Web." = "1 web search.";
 "1 rendez-vous" = "1 event";
+"1 tâche ouverte" = "1 open task";
 "1 tâche à faire" = "1 task to do";
 "1,1 Go" = "1.1 GB";
 "1,1 Go · précis, plus lent" = "1.1 GB · accurate, slower";
@@ -181,6 +187,7 @@
 "Affiché · cliquer pour masquer" = "Shown · click to hide";
 "Affirmations vérifiées" = "Claims verified";
 "Agenda" = "Schedule";
+"Agenda, temps passé et documents" = "Calendar, time spent and documents";
 "Ajouter" = "Add";
 "Ajouter aux favoris" = "Add to favorites";
 "Ajouter aux favoris, ou en retirer" = "Add to or remove from favorites";
@@ -194,6 +201,7 @@
 "Ajouter une app…" = "Add an app…";
 "Ajouter une minute" = "Add one minute";
 "Ajouter une règle, puis ↩" = "Add a rule, then ↩";
+"Ajouter à l'agenda" = "Add to calendar";
 "Ajoutez d'abord une bibliothèque dans Réglages › Bibliothèques." = "Add a library in Settings › Libraries first.";
 "Ajoutez d'abord une clé Google AI Studio." = "Add a Google AI Studio key first.";
 "Ajoutez d'abord une clé Voyage AI." = "Add a Voyage AI key first.";
@@ -274,6 +282,7 @@
 "Au premier plan : cliquez pour le laisser passer derrière les apps" = "Always on top: click to let it go behind apps";
 "Aucun" = "None";
 "Aucun : ajoutez une clé Claude ou Gemini" = "None: add a Claude or Gemini key";
+"Aucun calendrier où écrire : ajoutez-en un dans l'app Calendrier." = "No calendar to write to: add one in the Calendar app.";
 "Aucun clic noté pour cette vidéo : le zoom suit les clics faits pendant l'enregistrement." = "No clicks were recorded for this video: the zoom follows the clicks made while recording.";
 "Aucun disque à éjecter." = "No disks to eject.";
 "Aucun emoji ne correspond." = "No matching emoji.";
@@ -286,6 +295,7 @@
 "Aucun raccourci ne correspond." = "No matching shortcuts.";
 "Aucun rendez-vous dans les 7 prochains jours." = "No events in the next 7 days.";
 "Aucun rendez-vous ne correspond." = "No matching events.";
+"Aucun réglage ne correspond." = "No matching settings.";
 "Aucun résultat." = "No results.";
 "Aucun texte trouvé" = "No text found";
 "Aucune activité ce jour-là" = "No activity that day";
@@ -388,6 +398,7 @@
 "Ce que les documents ne disent pas" = "What the documents don’t say";
 "Ce que les mots du projet n'ont pas trouvé" = "Whatever the project's words didn't find";
 "Ce que vous avez vu : « devis Durand », « tableau réunion »…" = "Something you saw: “Smith quote”, “meeting board”…";
+"Ce qui a été décidé, ce qui reste ouvert, les questions à poser" = "What was decided, what is still open, questions to ask";
 "Ce qui compte comme travail ou comme distraction." = "What counts as work or as a distraction.";
 "Ce qui compte pour ce projet" = "What counts for this project";
 "Ce qui est compté dans Ma journée, et quand." = "What My Day counts, and when.";
@@ -402,6 +413,7 @@
 "Cette app a activé la saisie sécurisée (champ de mot de passe ou option « Saisie sécurisée »). Fermez ce champ ou désactivez l'option pour retrouver les raccourcis." = "This app turned on secure input (a password field or a “Secure Keyboard Entry” option). Close that field or turn off the option to get your shortcuts back.";
 "Cette clé n'a pas accès à ce modèle. Choisissez-en un autre dans les réglages." = "This key doesn’t have access to this model. Choose another one in Settings.";
 "Cette clé paraît incomplète." = "This key looks incomplete.";
+"Cette langue se télécharge une fois : Langue et région › Langues de traduction." = "This language needs a one-time download: Language & Region › Translation Languages.";
 "Cette vidéo n'a pas de son." = "This video has no sound.";
 "Changements" = "Switches";
 "Changer de dossier" = "Change folder";
@@ -413,12 +425,14 @@
 "Chapitres et sous-titres" = "Chapters and subtitles";
 "Chapitres et sous-titres prêts" = "Chapters and subtitles ready";
 "Chaque app peut demander d'enregistrer ses documents." = "Each app may ask to save its documents.";
+"Chaque clic dévoile la suite du schéma." = "Each click reveals the next part of the diagram.";
 "Chargement des taux de change de la BCE" = "Loading ECB exchange rates";
 "Chargement…" = "Loading…";
 "Chemin copié" = "Path copied";
 "Chercher aussi dans les fichiers (Spotlight)" = "Also search files (Spotlight)";
 "Chercher aussi par le sens" = "Also search by meaning";
 "Chercher avec ce que vous tapez ensuite" = "Searches for what you type next";
+"Chercher dans la fiche…" = "Search this briefing…";
 "Chercher dans le projet…" = "Search in the project…";
 "Chercher dans mes bibliothèques" = "Search my libraries";
 "Chercher dans toutes les bibliothèques" = "Search all libraries";
@@ -497,6 +511,7 @@
 "Commandes précédentes, ou choix dans le menu d'un programme" = "Previous commands, or choices in a program's menu";
 "Compatible avec tous les Mac, plus simple" = "Works on every Mac, simpler";
 "Compléter le projet" = "Complete the project";
+"Compte rendu" = "Meeting notes";
 "Compte rendu prêt" = "Meeting notes ready";
 "Compte à rebours %lld min" = "%lld-min countdown";
 "Compte à rebours de %lld min" = "%lld-min countdown";
@@ -546,6 +561,7 @@
 "Corriger l'erreur à l'écran avec un agent de code" = "Fix the on-screen error with a coding agent";
 "Corriger puis coller" = "Correct, then paste";
 "Couleur" = "Color";
+"Couleur %lld" = "Color %lld";
 "Couleurs" = "Colors";
 "Couper" = "Cut";
 "Couper / rétablir le son" = "Mute / unmute";
@@ -554,11 +570,13 @@
 "Couvert" = "Cloudy";
 "Crayon" = "Pen";
 "Créer un post-it avec les actions à faire" = "Create a sticky note with the action items";
+"Créer un rendez-vous en l'écrivant" = "Create an event by typing it";
 "Créez votre premier projet" = "Create your first project";
 "Curseur" = "Cursor";
 "Curseur et clics" = "Cursor and clicks";
 "Cœur d'anneau" = "Ring Core";
 "Cœur, fusée, flèche, euro…" = "Heart, rocket, arrow, euro…";
+"D'après ses réunions, tâches, documents et rendez-vous" = "Based on its meetings, tasks, documents and events";
 "Dans %@ · Terminal" = "In %@ · Terminal";
 "Dans %@, dans le Terminal." = "In %@, in Terminal.";
 "Dans %lld jours · semaine %lld" = "In %lld days · week %lld";
@@ -589,6 +607,7 @@
 "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour s'installent toutes seules. Une version déjà installée sera remplacée ; vos post-it, notes et réglages sont conservés." = "When Touch Present runs from the Applications folder, macOS keeps its permissions and updates install on their own. Any version already installed will be replaced; your sticky notes, notes and settings are kept.";
 "Dernier enregistrement de l'écran" = "Latest screen recording";
 "Dernière diapo" = "Last slide";
+"Dernière réunion : %@" = "Last meeting: %@";
 "Design et vidéo" = "Design and video";
 "Dessin" = "Drawing";
 "Dessin (bouton)" = "Draw";
@@ -626,6 +645,7 @@
 "Document lié : %@" = "Linked document: %@";
 "Documents" = "Documents";
 "Documents liés" = "Linked documents";
+"Documents récents" = "Recent documents";
 "Documents, réunions et tâches" = "Documents, meetings and tasks";
 "Donner un alias…" = "Set an alias…";
 "Donner un raccourci…" = "Set a shortcut…";
@@ -665,11 +685,13 @@
 "Détacher de sa pile" = "Detach from its stack";
 "Détails gardés sur ce Mac · synthèse dans %@ › Journal" = "Details kept on this Mac · summary in %@ › Journal";
 "Détection automatique" = "Automatic detection";
+"Dévoiler les schémas pas à pas" = "Reveal diagrams step by step";
 "Effacer" = "Clear";
 "Effacer l'historique (sauf les éléments épinglés)…" = "Clear history (except pinned items)…";
 "Effacer l'historique du presse-papiers ?" = "Clear clipboard history?";
 "Effacer l'historique du temps ?" = "Clear time history?";
 "Effacer la mémoire de l'écran ?" = "Clear screen memory?";
+"Effacer la recherche" = "Clear search";
 "Effacer la sortie" = "Clear the output";
 "Effacer les dessins" = "Clear drawings";
 "Effacer les dessins après 3 s" = "Clear drawings after 3 s";
@@ -738,6 +760,7 @@
 "Facturable" = "Billable";
 "Facturable : %@" = "Billable: %@";
 "Facultative : seulement si votre serveur en demande une" = "Optional: only if your server requires one";
+"Faire le point sur le projet" = "Get a project update";
 "Faire suivre les dessins quand la page défile" = "Move drawings with the page as it scrolls";
 "Faites une pause" = "Take a break";
 "Favoris" = "Favorites";
@@ -759,6 +782,10 @@
 "Fermer (Échap)" = "Close (Esc)";
 "Fermer la session…" = "Log out…";
 "Fermer le prompteur" = "Close the teleprompter";
+"Fiche" = "Briefing";
+"Fiche affichée" = "Show briefing";
+"Fiche du projet « %@ »" = "Overview of the project “%@”";
+"Fiche du rendez-vous" = "Event briefing";
 "Fichier" = "File";
 "Fichiers" = "Files";
 "Fichiers Markdown sauvegardés dans %@." = "Markdown files saved in %@.";
@@ -783,6 +810,7 @@
 "Français" = "French";
 "Frise" = "Timeline";
 "Garder au premier plan, au-dessus des apps" = "Keep on top, above apps";
+"Garder aussi les mots prononcés" = "Also show the original words";
 "Garder l'audio (m4a)" = "Keep the audio (m4a)";
 "Garder l'historique du presse-papiers" = "Keep clipboard history";
 "Garder le texte des fenêtres que je lis" = "Keep the text of windows I read";
@@ -888,6 +916,7 @@
 "La capture est copiée et reste épinglée à l'écran ; glissez-la pour la déplacer." = "The screenshot is copied and stays pinned on screen; drag it to move it.";
 "La capture n'a pas pu être préparée." = "The screenshot couldn’t be prepared.";
 "La clé Apple Weather est illisible : importez de nouveau le fichier .p8." = "The Apple Weather key can't be read: import the .p8 file again.";
+"La dernière fois" = "Last time";
 "La diapo suivante s'affiche quand vous dites la fin de celle-ci (ses notes, sinon son texte)." = "The next slide appears when you say the end of this one (its notes, otherwise its text).";
 "La dictée Apple n'est pas disponible pour %@." = "Apple dictation isn’t available for %@.";
 "La dictée et les réunions l'utilisent maintenant." = "Dictation and meetings now use it.";
@@ -902,6 +931,7 @@
 "La réponse n'a pas pu arriver (%@)." = "The answer didn’t come through (%@).";
 "La réponse ne ressemble pas à un diaporama." = "The response doesn’t look like a slideshow.";
 "La saisie sécurisée est restée active après le déverrouillage. Verrouillez l'écran (⌃⌘Q) puis déverrouillez-le." = "Secure input stayed on after unlocking. Lock the screen (⌃⌘Q), then unlock it.";
+"La traduction des sous-titres demande macOS 26 ou plus récent." = "Caption translation requires macOS 26 or later.";
 "La transcription a échoué (%@)." = "Transcription failed (%@).";
 "La vidéo est déjà verticale." = "The video is already vertical.";
 "Lancer" = "Run";
@@ -940,6 +970,8 @@
 "Le téléphone doit être sur le même réseau Wi-Fi." = "The phone must be on the same Wi-Fi network.";
 "Le verre lui-même se déforme avec la voix." = "The glass itself changes shape with your voice.";
 "Lecture de la météo…" = "Loading the weather…";
+"Lecture de vos réunions, tâches et documents…" = "Reading your meetings, tasks and documents…";
+"Lecture du projet « %@ »…" = "Reading the project “%@”…";
 "Lecture du projet…" = "Reading the project…";
 "Lecture du son impossible." = "Couldn’t read the audio.";
 "Lecture du son interrompue." = "Reading the audio was interrupted.";
@@ -953,6 +985,7 @@
 "Les distractions seront interceptées" = "Distractions will be blocked";
 "Les images des deux premiers passages (un schéma, la capture d'une note) partent avec la question : l'IA les décrit au lieu de s'en tenir au texte lu dedans." = "The images of the first two passages (a diagram, a screenshot in a note) are sent with the question: the AI describes them instead of relying only on the text read in them.";
 "Les outils pour guider le regard du public." = "Tools to guide your audience’s attention.";
+"Les schémas s'affichent d'un coup." = "Diagrams appear all at once.";
 "Les titres des fenêtres demandent « Enregistrement de l'écran » ; l'adresse des sites, « Automatisation » du navigateur. Les apps ignorées et la navigation privée ne sont jamais détaillées. Rien n'est envoyé sur Internet." = "Window titles require “Screen Recording”; website URLs require the browser’s “Automation”. Ignored apps and private browsing are never detailed. Nothing is sent over the Internet.";
 "Les touches ne s'affichent jamais dans les champs de mot de passe ni dans les apps ignorées." = "Keystrokes are never shown in password fields or in ignored apps.";
 "Les touches tapées, affichées à l'écran pendant une présentation." = "Your keystrokes, shown on screen during a presentation.";
@@ -970,6 +1003,7 @@
 "Liste de tâches" = "To-do list";
 "Logo pendant la dictée" = "Logo while dictating";
 "Loupe" = "Magnifier";
+"Lu sur ce Mac, transmis seulement si vous interrogez l'IA" = "Read on this Mac, sent only if you ask the AI";
 "Ma journée" = "My Day";
 "Ma journée : temps et score" = "My Day: time and score";
 "Ma session" = "My session";
@@ -988,12 +1022,14 @@
 "Masquer les icônes du bureau" = "Hide desktop icons";
 "Masquer les post-it" = "Hide sticky notes";
 "Masquer les touches" = "Hide keystrokes";
+"Me préparer à ce rendez-vous" = "Prepare me for this meeting";
 "Menu des actions de la sélection (ou ⌘K)" = "Actions menu for the selection (or ⌘K)";
 "Merci, votre question est envoyée." = "Thanks, your question has been sent.";
 "Messagerie" = "Messaging";
 "Mesure de la recherche" = "Search benchmark";
 "Mesure terminée" = "Benchmark complete";
 "Mesurer la recherche des bibliothèques" = "Measure library search quality";
+"Mettre dans un post-it, prêt à présenter" = "Put in a sticky note, ready to present";
 "Mettre en pause" = "Pause";
 "Mettre en valeur le curseur" = "Highlight cursor";
 "Mettre en valeur le curseur et les clics" = "Highlight the cursor and clicks";
@@ -1063,6 +1099,7 @@
 "Météo injoignable : %@" = "Weather unavailable: %@";
 "Météo · %@" = "Weather · %@";
 "Navigation web" = "Web browsing";
+"Ne pas traduire" = "Don't translate";
 "Ne plus suivre ma voix" = "Stop following my voice";
 "Ne plus surligner le curseur" = "Stop highlighting the cursor";
 "Neige" = "Snow";
@@ -1081,6 +1118,7 @@
 "Nouveau post-it (⌃⌥N)" = "New sticky note (⌃⌥N)";
 "Nouveau projet" = "New project";
 "Nouveau projet…" = "New project…";
+"Nouveau rendez-vous" = "New event";
 "Nouveautés" = "What’s new";
 "Nouveautés de Touch Present %@" = "What’s new in Touch Present %@";
 "Nouvelle bibliothèque" = "New library";
@@ -1121,13 +1159,16 @@
 "Ouvrir le lanceur" = "Open the launcher";
 "Ouvrir le lanceur maintenant" = "Open the launcher now";
 "Ouvrir le rapport" = "Open report";
+"Ouvrir les réglages" = "Open Settings";
 "Ouvrir les réglages de confidentialité" = "Open Privacy Settings";
+"Ouvrir les réglages du Mac" = "Open System Settings";
 "Ouvrir un terminal ici" = "Open a terminal here";
 "Ouvrir une app ou un site de la catégorie « distraction » affiche « Revenir au travail », avec une attente avant de pouvoir continuer 5 min." = "Opening an app or website in the “distraction” category shows “Back to work”, with a wait before you can continue for 5 min.";
 "Ouvrir « %@ »" = "Open “%@”";
 "Ouvrir à la page" = "Open at page";
 "Ouvrir à la page %lld" = "Open at page %lld";
 "Ouvrir, lancer ou copier le calcul" = "Open, run, or copy the calculation";
+"Où en est ce projet ? Ce qui a avancé, ce qui bloque et les prochaines étapes." = "Where does this project stand? What has moved forward, what is blocked and the next steps.";
 "Où sont enregistrés vos post-it et votre liste de tâches." = "Where your sticky notes and task list are saved.";
 "PID %lld · %@ %% CPU · %@" = "PID %lld · %@%% CPU · %@";
 "Page créée par Touch Present · tous les fichiers sont dans ce dossier." = "Page created by Touch Present · all files are in this folder.";
@@ -1213,8 +1254,11 @@
 "Prompteur · ⌃⌥E" = "Teleprompter · ⌃⌥E";
 "Proposer ce lien sous toute recherche, après Google" = "Offer this link below every search, after Google";
 "Proposer d'enregistrer les appels (Zoom, Meet, Teams…)" = "Offer to record calls (Zoom, Meet, Teams…)";
+"Proposer une fiche avant mes rendez-vous" = "Suggest a briefing before my events";
 "Précédent" = "Previous";
 "Préparation des %lld passages…" = "Preparing %lld passages…";
+"Prépare-moi au rendez-vous « %@ » (%@) : ce qui a été décidé la dernière fois, ce qui reste ouvert, les questions à poser." = "Prepare me for the meeting “%@” (%@): what was decided last time, what is still open, questions to ask.";
+"Préparer ce rendez-vous" = "Prepare for this event";
 "Préparer d'avance les réponses aux questions du public" = "Prepare answers to audience questions in advance";
 "Préparer les questions probables du public avec %@" = "Prepare the audience’s likely questions with %@";
 "Présentation" = "Presentation";
@@ -1228,6 +1272,7 @@
 "Prêt à reprendre ? Lancez une session pour rester concentré." = "Ready to get back to it? Start a session to stay focused.";
 "QR à l'écran" = "QR code on screen";
 "Quand un dessin se comprend mieux qu'un texte, l'IA écrit un schéma Mermaid et Touch Present le dessine sur ce Mac. Demandez-le aussi vous-même : « fais-moi le schéma de… »." = "When a drawing is clearer than text, the AI writes a Mermaid diagram and Touch Present draws it on this Mac. You can also ask for one: “draw me a diagram of…”.";
+"Quand votre question cite un projet, des extraits de ses réunions, tâches, post-it, documents et rendez-vous partent à l'IA choisie. Avec un modèle local, rien ne sort de chez vous." = "When your question mentions a project, excerpts from its meetings, tasks, sticky notes, documents and events are sent to the AI you chose. With a local model, nothing leaves your network.";
 "Quart en bas à droite" = "Bottom right quarter";
 "Quart en bas à gauche" = "Bottom left quarter";
 "Quart en haut à droite" = "Top right quarter";
@@ -1254,6 +1299,7 @@
 "Quitter toutes les apps…" = "Quit all apps…";
 "Raccourci" = "Shortcut";
 "Raccourci %@" = "Shortcut %@";
+"Raccourci : %@" = "Shortcut: %@";
 "Raccourci d'une app" = "An app shortcut";
 "Raccourci du lanceur déjà pris" = "Launcher shortcut already in use";
 "Raccourci déjà pris" = "Shortcut already taken";
@@ -1293,6 +1339,7 @@
 "Rechercher les mises à jour automatiquement" = "Check for updates automatically";
 "Rechercher maintenant" = "Check now";
 "Rechercher un rendez-vous…" = "Search events…";
+"Rechercher un réglage" = "Search settings";
 "Rechercher une action ou une touche" = "Search for an action or a key";
 "Rechercher « %@ » avec %@" = "Search “%@” with %@";
 "Rechercher « %@ » sur Google" = "Search Google for “%@”";
@@ -1316,6 +1363,9 @@
 "Remplir les formes (V)" = "Fill shapes (V)";
 "Remplissage" = "Fillers";
 "Rendez-vous" = "Event";
+"Rendez-vous introuvable" = "Event not found";
+"Rendez-vous non créé" = "Event not created";
+"Rendez-vous retiré" = "Event removed";
 "Reposer la question en mode %@" = "Ask again in %@ mode";
 "Reprendre" = "Resume";
 "Reprendre le suivi" = "Resume tracking";
@@ -1330,6 +1380,7 @@
 "Retirer la bibliothèque" = "Remove library";
 "Retirer le raccourci" = "Remove shortcut";
 "Retirer les tâches terminées" = "Remove completed tasks";
+"Retirer « %@ »" = "Remove “%@”";
 "Retirez ce raccourci dans Réglages › Lanceur." = "Remove this shortcut in Settings › Launcher.";
 "Retiré de « %@ »" = "Removed from “%@”";
 "Retiré des favoris" = "Removed from favorites";
@@ -1346,11 +1397,13 @@
 "Revenir au travail" = "Back to work";
 "Revenir aux notes (⇥ ou Échap)" = "Back to notes (⇥ or Esc)";
 "Revenir à %@" = "Back to %@";
+"Rien de lié à ce rendez-vous pour l'instant" = "Nothing linked to this event yet";
 "Rien ne correspond." = "Nothing matches.";
 "Rien pour le moment. Copiez du texte, un lien ou une image." = "Nothing yet. Copy some text, a link or an image.";
 "Rien trouvé." = "Nothing found.";
 "Rien à partager pour l'instant : enregistrez une vidéo ou présentez un diaporama." = "Nothing to share yet: record a video or present a slideshow.";
 "Rose" = "Pink";
+"Rouvrir la tâche" = "Reopen task";
 "Récents" = "Recent";
 "Rédiger une réponse avec ses sources" = "Write an answer with its sources";
 "Réduire / déplier tous les post-it" = "Collapse / expand all sticky notes";
@@ -1363,7 +1416,9 @@
 "Réglages Système" = "System Settings";
 "Réglages de Touch Present" = "Touch Present Settings";
 "Réglages du lanceur" = "Launcher settings";
+"Réglages trouvés" = "Matching settings";
 "Réindexer maintenant" = "Reindex now";
+"Répondre sur mes projets (réunions, tâches, documents, agenda)" = "Answer about my projects (meetings, tasks, documents, calendar)";
 "Répondu" = "Answered";
 "Réponse avec sources, par Claude ou un modèle local (si activé)" = "Answer with sources, by Claude or a local model (if enabled)";
 "Réponse copiée" = "Answer copied";
@@ -1413,6 +1468,8 @@
 "Sans titre" = "Untitled";
 "Scannez avec l'appareil photo du téléphone" = "Scan with the phone’s camera";
 "Schéma" = "Diagram";
+"Schéma dans un post-it" = "Diagram in a sticky note";
+"Schémas pas à pas" = "Step-by-step diagrams";
 "Score %lld · %@ actives" = "Score %lld · %@ active";
 "Score de concentration" = "Focus score";
 "Score moyen" = "Average score";
@@ -1455,6 +1512,7 @@
 "Sites et apps récents" = "Recent sites and apps";
 "Soleil" = "Sun";
 "Son" = "Sound";
+"Son bouton ▶︎ le présente en plein écran." = "Its ▶︎ button presents it full screen.";
 "Sons au début et à la fin" = "Sounds at start and end";
 "Source" = "Source";
 "Sources" = "Sources";
@@ -1464,6 +1522,7 @@
 "Sous-titres" = "Captions";
 "Sous-titres en direct" = "Live captions";
 "Sous-titres en direct : le micro est ouvert. Cliquez pour arrêter" = "Live captions: the microphone is on. Click to stop";
+"Sous-titres non traduits" = "Captions not translated";
 "Stockage" = "Storage";
 "Style Nacre noire : verre fumé et pièces arrondies. Le filet irisé entoure ce qui est choisi ou en cours ; l'irisation règle son éclat." = "Black Nacre style: smoked glass and rounded shapes. The iridescent line surrounds whatever is selected or running; Iridescence sets how bright it is.";
 "Style Nacre noire : verre fumé, pièces arrondies et liseré irisé. L'irisation règle l'éclat des contours ; l'élément actif reste toujours plus lumineux." = "Black Nacre style: smoked glass, rounded shapes and an iridescent edge. Iridescence sets how bright the outlines are; the active element always stays brighter.";
@@ -1495,6 +1554,7 @@
 "Système" = "System";
 "Système %@ %%" = "System %@%%";
 "Série %lld" = "Series %lld";
+"Tableau" = "Table";
 "Tableau blanc" = "Whiteboard";
 "Tableau blanc (W) / noir (K)" = "Whiteboard (W) / blackboard (K)";
 "Tableau copié" = "Table copied";
@@ -1505,6 +1565,7 @@
 "Tapez le mot-clé n'importe où (par exemple « ;mail ») : il est remplacé par le texte. Aussi dans le lanceur. Variables : {date}, {heure}, {presse-papiers}. Demande « Surveillance de l'entrée » et « Accessibilité » ; les champs de mot de passe ne sont jamais lus." = "Type the keyword anywhere (for example “;mail”): it’s replaced by the text. Also works in the launcher. Variables: {date}, {heure}, {presse-papiers}. Requires “Input Monitoring” and “Accessibility”; password fields are never read.";
 "Tapez le mot-clé puis votre recherche : « yt lofi » cherche « lofi » sur YouTube. Sans {texte}, le lien s'ouvre tel quel (page Web, dossier, lien d'une app). « Partout » le propose sous toute recherche, après Google." = "Type the keyword, then your search: “yt lofi” searches YouTube for “lofi”. Without {text}, the link opens as is (web page, folder, app link). “Everywhere” offers it below every search, after Google.";
 "Tapez le nom d'une app, d'une commande de Touch Present, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête." = "Type the name of an app, a Touch Present command, a Mac setting or a file. ↑↓ to choose, ↩ to open, ⌘↩ to show in Finder, ⌘1 to ⌘9 to pick directly. What you open often rises to the top.";
+"Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien n'est envoyé, sauf si vous interrogez l'IA sur ce projet." = "Type the project name in the launcher to see everything linked to it. Nothing is sent unless you ask the AI about this project.";
 "Tapez le nom du projet dans le lanceur : tout ce qui lui est rattaché s'affiche. Rien ne quitte ce Mac." = "Type the project name in the launcher to see everything linked to it. Nothing leaves this Mac.";
 "Tapez le raccourci…" = "Type the shortcut…";
 "Tapez un mot vu à l'écran." = "Type a word you saw on screen.";
@@ -1572,6 +1633,7 @@
 "Toutes les journées enregistrées sur ce Mac vont dans la corbeille. Les résumés Markdown déjà écrits ne sont pas touchés." = "All days recorded on this Mac are moved to the Trash. Markdown summaries already written are not affected.";
 "Toutes les touches" = "All keys";
 "Traduire en anglais" = "Translate into English";
+"Traduire les sous-titres en" = "Translate captions into";
 "Trait fin" = "Thin";
 "Transcription de la réunion…" = "Transcribing the meeting…";
 "Transcription de votre voix…" = "Transcribing your voice…";
@@ -1608,6 +1670,7 @@
 "Télécommande iPhone (QR code)" = "iPhone remote (QR code)";
 "Télécommande sur iPhone" = "Remote on iPhone";
 "Téléphone connecté" = "Phone connected";
+"Un bloc ```mermaid ou un tableau Markdown dans un post-it devient un dessin sur la diapo. Pas à pas : chaque clic dévoile la suite du schéma, avant la diapo suivante. E change ce réglage pendant le diaporama." = "A ```mermaid block or a Markdown table in a sticky note becomes a drawing on the slide. Step by step: each click reveals the next part of the diagram before moving to the next slide. Press E during the slideshow to change this setting.";
 "Un bloc de concentration est une période de travail sans interruption plus longue que celle tolérée. Ils font le score de la journée." = "A focus block is a stretch of work with no interruption longer than the allowed one. Focus blocks make up the day’s score.";
 "Un bloc dure au moins" = "A block lasts at least";
 "Un dossier à envoyer ou mettre en ligne : %@" = "A folder to send or put online: %@";
@@ -1666,6 +1729,8 @@
 "Violet" = "Purple";
 "Visages" = "Faces";
 "Visio" = "Meeting";
+"Voir" = "View";
+"Voir la fiche" = "View briefing";
 "Voir les nouveautés de cette version" = "See what’s new in this version";
 "Voir les nouveautés et l'installer." = "See what’s new and install it.";
 "Vos bibliothèques" = "Your libraries";
@@ -1680,6 +1745,7 @@
 "Votre écran est revenu comme avant." = "Your screen is back to how it was.";
 "Vous avez la %@." = "You have version %@.";
 "Vous avez la dernière version, la %@." = "You have the latest version, %@.";
+"Vous parlez dans votre langue, le public lit dans la sienne, moins d'une seconde après. La traduction d'Apple se fait sur ce Mac : rien n'est envoyé. La langue parlée est celle de la dictée." = "You speak your language and the audience reads theirs, less than a second later. Apple's translation runs on this Mac: nothing is sent. The spoken language is the dictation language.";
 "Vous êtes en session de concentration" = "You’re in a focus session";
 "Voyage AI (MongoDB)" = "Voyage AI (MongoDB)";
 "Voyage AI : %@" = "Voyage AI: %@";
@@ -1782,6 +1848,7 @@
 "| Réglage | 1re | Top 3 | Top 8 | MRR | Temps par question |" = "| Setting | 1st | Top 3 | Top 8 | MRR | Time per question |";
 "« %@ »" = "“%@”";
 "« %@ » (PID %lld)" = "“%@” (PID %lld)";
+"« %@ » ajouté" = "“%@” added";
 "« %@ » est déjà l'alias de « %@ »." = "“%@” is already the alias for “%@”.";
 "« %@ » fait partie de vos distractions. Encore %@ avant la fin de la session." = "“%@” is one of your distractions. %@ left in this session.";
 "« %@ » prend %@ : à raccourcir ou à découper." = "“%@” takes %@: shorten it or split it up.";

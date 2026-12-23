@@ -413,9 +413,9 @@ enum LauncherFavorites {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, project, attach, alias, hotkey }
+    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, project, attach, prep, alias, hotkey }
     /// Modes où ⎋ et ⌫ (champ vide) ramènent au niveau d'avant.
-    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .project, .attach]
+    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .project, .attach, .prep]
 
     @Published var query = "" {
         didSet {
@@ -458,7 +458,7 @@ final class LauncherModel: ObservableObject {
     /// Mode « Serveurs localhost » : même principe, relu toutes les 3 s.
     private var servers: [LocalServers.Server] = []
     private var processTimer: Timer?
-    @Published var selection = 0 { didSet { if mode == .library { refreshLinked() } } }
+    @Published var selection = 0 { didSet { if mode == .library { refreshLinked() }; if selection != oldValue { announce() } } }
     /// Menu des actions annexes (⌥ seule, ou ⌘K) et action en surbrillance.
     @Published var actionsShown = false
     @Published var actionIndex = 0
@@ -480,6 +480,11 @@ final class LauncherModel: ObservableObject {
     @Published private(set) var page: ProjectPage?
     private var projectRows: [String: ProjectItem] = [:]
     private var reading: UUID?
+    /// Mode « Préparer » : le rendez-vous et ce qui s'y rapporte (sans contenu tant que ce n'est pas lu).
+    @Published private(set) var prep: MeetingPrep?
+    @Published private(set) var prepLoaded = false
+    /// Question sur un projet qui attend que ses éléments soient lus.
+    private var briefing: UUID?
     /// Bibliothèque choisie par son mot-clé (nil : toutes).
     @Published private(set) var libraryFilter: UUID?
     @Published private(set) var hits: [PassageHit] = [] { didSet { refreshLinked() } }
@@ -623,6 +628,77 @@ final class LauncherModel: ObservableObject {
         Agenda.shared.refresh { [weak self] in if self?.mode == .agenda { self?.update() } }
     }
 
+    /// Le curseur reste dans le champ : VoiceOver ne verrait pas la ligne choisie changer avec ↑↓, elle lui est donc dite.
+    private func announce() {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        let text: String
+        switch mode {
+        case .library where hits.indices.contains(selection): text = [hits[selection].fullTitle, hits[selection].fileName].joined(separator: ", ")
+        case .clipboard where clips.indices.contains(selection): text = clips[selection].title
+        case .emoji: text = selectedEmoji?.name ?? ""
+        default: text = flat.indices.contains(selection) ? [flat[selection].title, flat[selection].subtitle].filter { !$0.isEmpty }.joined(separator: ", ") : ""
+        }
+        guard !text.isEmpty else { return }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    // MARK: Préparer un rendez-vous
+
+    func enterPrep(_ event: Agenda.Event) { push(); openPrep(event) }
+
+    private func openPrep(_ event: Agenda.Event?) {
+        guard let event else { mode = .search; return }
+        if prep.map({ MeetingPrepWatcher.key($0.event) != MeetingPrepWatcher.key(event) }) ?? true { prep = MeetingPrep(event: event); prepLoaded = false }
+        mode = .prep
+        query = ""
+        selection = 0
+        update()
+        let input = ProjectPage.Input(), token = UUID()
+        reading = token
+        DispatchQueue.global(qos: .userInitiated).async {
+            let read = MeetingPrep.read(event, input)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.reading == token else { return }
+                self.prep = read
+                self.prepLoaded = true
+                if self.mode == .prep { self.update() }
+            }
+        }
+    }
+
+    private func prepSections(_ q: String) -> [LauncherSection] {
+        guard let prep else { return [] }
+        projectRows = [:]
+        var result: [LauncherSection] = []
+        func add(_ title: String, _ items: [LauncherItem]) {
+            let shown = items.filter { q.isEmpty || Fuzzy.fold($0.title + " " + $0.subtitle).contains(q) }
+            if !shown.isEmpty { result.append(LauncherSection(title: title, items: shown)) }
+        }
+        add(Agenda.day(prep.event.start), [Agenda.item(prep.event)])
+        guard prepLoaded else { return result }
+        if let last = prep.last {
+            let points = prep.points.enumerated().map { i, text in
+                LauncherItem(id: "preppoint:\(i)", title: text, kind: "Compte rendu", icon: .symbol("checkmark.seal", .purple), path: last.path) {
+                    if let path = last.path { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+                }
+            }
+            add(String(localized: "La dernière fois"), [projectRow(last, reason: nil)] + points)
+        }
+        add(String(localized: "Tâches ouvertes"), prep.tasks.prefix(8).map { projectRow($0, reason: nil) })
+        add(String(localized: "Documents récents"), prep.documents.map { projectRow($0, reason: nil) })
+        add(String(localized: "Post-it"), prep.notes.map { projectRow($0, reason: nil) })
+        if ClaudeConfig.enabled, ProjectBrief.enabled, prep.brief != nil {
+            let typed = query.trimmingCharacters(in: .whitespaces)
+            result.append(LauncherSection(title: String(localized: "IA"), items: [LauncherItem(
+                id: "prepask", title: typed.isEmpty ? String(localized: "Me préparer à ce rendez-vous") : String(localized: "Demander « \(typed) » à \(ClaudeConfig.providerTitle)"),
+                subtitle: String(localized: "Ce qui a été décidé, ce qui reste ouvert, les questions à poser"),
+                kind: "IA", icon: .symbol("sparkles", .orange), accessory: "⌥↩", keepsOpen: true) { [weak self] in self?.askHere() }]))
+        }
+        if let project = prep.project, q.isEmpty { result.append(LauncherSection(title: String(localized: "Projet"), items: [projectItem(project)])) }
+        return result
+    }
+
     // MARK: Projets
 
     /// Ligne d'un projet dans la recherche : son nom, son client et ses mots-clés l'ouvrent.
@@ -675,6 +751,15 @@ final class LauncherModel: ObservableObject {
             guard !shown.isEmpty else { continue }
             result.append(LauncherSection(title: shown.count < all.count ? String(localized: "\(title) · \(shown.count) sur \(all.count)") : title,
                                           items: shown.map { projectRow($0, reason: page.reasons[$0.key]?.label) }))
+        }
+        if page.loaded, ClaudeConfig.enabled, ProjectBrief.enabled {
+            let typed = query.trimmingCharacters(in: .whitespaces)
+            let ask = LauncherSection(title: String(localized: "IA"), items: [LauncherItem(
+                id: "projectask", title: typed.isEmpty ? String(localized: "Faire le point sur le projet") : String(localized: "Demander « \(typed) » à \(ClaudeConfig.providerTitle)"),
+                subtitle: String(localized: "D'après ses réunions, tâches, documents et rendez-vous"),
+                kind: "IA", icon: .symbol("sparkles", .orange), accessory: "⌥↩", keepsOpen: true) { [weak self] in self?.askHere() }])
+            // Une question passe devant ; un mot cherche d'abord dans le projet.
+            if !typed.isEmpty, HeardQuestions.isQuestion(typed) { result.insert(ask, at: 0) } else { result.append(ask) }
         }
         if q.isEmpty, page.loaded {
             result.append(LauncherSection(title: String(localized: "Temps passé"), items: [LauncherItem(
@@ -767,7 +852,7 @@ final class LauncherModel: ObservableObject {
 
     /// L'élément du projet derrière la ligne choisie.
     var selectedProjectItem: ProjectItem? {
-        guard mode == .project || mode == .attach, flat.indices.contains(selection) else { return nil }
+        guard mode == .project || mode == .attach || mode == .prep, flat.indices.contains(selection) else { return nil }
         return projectRows[flat[selection].id]
     }
 
@@ -802,10 +887,11 @@ final class LauncherModel: ObservableObject {
     /// Coche la tâche dans la liste de tâches.
     func finishTask(_ item: ProjectItem) {
         TodoStore.shared.refresh()
-        guard let page, let i = TodoStore.shared.items.firstIndex(where: { !$0.done && ProjectLinks.item(task: $0.text, done: false).key == item.key }) else { return }
+        guard let i = TodoStore.shared.items.firstIndex(where: { !$0.done && ProjectLinks.item(task: $0.text, done: false).key == item.key }) else { return }
         TodoStore.shared.items[i].done = true
         reading = nil
-        self.page?.items = page.items.filter { $0.key != item.key }
+        page?.items.removeAll { $0.key == item.key }
+        prep?.tasks.removeAll { $0.key == item.key }
         update()
         Toast.show(icon: "checkmark.circle.fill", title: String(localized: "Tâche faite"), message: item.title, autoHide: 2)
     }
@@ -1016,6 +1102,7 @@ final class LauncherModel: ObservableObject {
         case .agenda: openAgenda()
         case .project: openProject(level?.project)
         case .attach: openAttach()
+        case .prep: openPrep(prep?.event)
         case .search, .vision, .alias, .hotkey, nil: mode = .search
         }
         target = nil
@@ -1100,6 +1187,8 @@ final class LauncherModel: ObservableObject {
             SettingsWindowController.shared.show(.ai)
             return
         }
+        // « Où en est le projet Durand ? » : la réponse vient de ce que l'app sait de ce projet.
+        if let project = ProjectBrief.project(in: question) { ask(question, about: project); return }
         enterLibrary(nil, query: question)
         startAnswer()
         // Seuls les passages qui ont un rapport avec la question partent : sans eux, c'est une demande classique.
@@ -1107,6 +1196,44 @@ final class LauncherModel: ObservableObject {
         let filter = DateFilter.parse(question)
         let passages = PassageLinks.extended(Array(related.prefix(ClaudeConfig.passageCount)), in: searchedLibraries, filter: filter)
         answer.ask(filter.text, passages: passages, open: true)
+    }
+
+    /// Depuis la page d'un projet ou la fiche d'un rendez-vous : la question tapée, sinon un point général.
+    func askHere() {
+        let typed = query.trimmingCharacters(in: .whitespaces)
+        guard ClaudeConfig.enabled, ProjectBrief.enabled else { return }
+        guard ClaudeConfig.ready else {
+            close()
+            SettingsWindowController.shared.show(.ai)
+            return
+        }
+        if mode == .project, let project = page?.project {
+            ask(typed.isEmpty ? String(localized: "Où en est ce projet ? Ce qui a avancé, ce qui bloque et les prochaines étapes.") : typed, about: project)
+        } else if mode == .prep, let prep, let brief = prep.brief {
+            let question = typed.isEmpty
+                ? String(localized: "Prépare-moi au rendez-vous « \(prep.event.title) » (\(Agenda.hours(prep.event))) : ce qui a été décidé la dernière fois, ce qui reste ouvert, les questions à poser.")
+                : typed
+            enterLibrary(nil, query: question)
+            startAnswer()
+            answer.ask(question, passages: brief.passages(for: typed), open: true, project: brief)
+        }
+    }
+
+    /// La question part avec les éléments du projet, une fois lus. Elle est abandonnée si la réponse a été fermée entre-temps.
+    private func ask(_ question: String, about project: Project) {
+        enterLibrary(nil, query: question)
+        startAnswer()
+        answer.prepare(question, about: project.name)
+        let input = ProjectPage.Input(), token = UUID()
+        briefing = token
+        DispatchQueue.global(qos: .userInitiated).async {
+            let brief = ProjectBrief.read(ProjectPage.read(project, input))
+            let passages = brief.passages(for: question)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.briefing == token, self.answering else { return }
+                self.answer.ask(question, passages: passages, open: true, project: brief)
+            }
+        }
     }
 
     /// « météo Lyon » : la carte s'ouvre comme une réponse, sans passer par l'IA.
@@ -1161,7 +1288,9 @@ final class LauncherModel: ObservableObject {
         let question = query.trimmingCharacters(in: .whitespaces)
         guard answering, !question.isEmpty, answer.canFollowUp else { return }
         var found: [PassageHit] = []
-        if mode == .library {
+        if let brief = answer.project {
+            found = brief.passages(for: question, sent: Set(answer.passages.map(\.id)), limit: 12_000)
+        } else if mode == .library {
             let store = LibraryStore.shared
             found = Array(store.relevant(store.search(question, in: libraryFilter), for: question).prefix(4))
         }
@@ -1178,7 +1307,8 @@ final class LauncherModel: ObservableObject {
         guard fromSearch else { return }
         let text = query
         leave()
-        query = text
+        // Sur la page d'un projet ou une fiche, ce qui était tapé avant la question est déjà revenu.
+        if mode == .search { query = text }
     }
 
     /// Bibliothèques où l'on cherche : celle du mot-clé, sinon toutes celles qui sont activées.
@@ -1275,6 +1405,7 @@ final class LauncherModel: ObservableObject {
 
     func stopAnswer() {
         guard answering else { return }
+        briefing = nil
         answer.cancel()
         let text = asked ?? ""
         asked = nil
@@ -1316,6 +1447,11 @@ final class LauncherModel: ObservableObject {
         }
         if mode == .agenda {
             sections = agendaSections(q)
+            selection = min(selection, max(0, flat.count - 1))
+            return
+        }
+        if mode == .prep {
+            sections = prepSections(q)
             selection = min(selection, max(0, flat.count - 1))
             return
         }
@@ -1456,6 +1592,9 @@ final class LauncherModel: ObservableObject {
                     SourceOpener.open(hit, query: text)
                 }
             }
+            // « déjeuner avec Paul jeudi 12 h 30 » : la ligne montre le jour et l'heure compris, ↩ crée le rendez-vous.
+            let question = HeardQuestions.isQuestion(text)
+            let draft = AgendaDraft.enabled && !question ? AgendaDraft.parse(text) : nil
             // Un mot seul (« cal », « open ») reste derrière les apps trouvées : on tape peut-être « Calendrier ».
             let commandFirst = !questionFirst && ShellCommands.looksLikeCommand(text) && (text.contains(" ") || ranked.isEmpty)
             // « yt lofi » : le lien rapide, avec le texte à chercher.
@@ -1464,6 +1603,7 @@ final class LauncherModel: ObservableObject {
             let results = ranked.isEmpty ? [] : [LauncherSection(title: String(localized: "Résultats"), items: ranked)]
             // Avec une ville, la météo passe devant ; « météo » seul laisse la première place à l'app Météo.
             let weather = WeatherStore.enabled ? WeatherQuery(typed: text) : nil
+            if let draft, weather == nil { result.append(draftSection(draft)) }
             if let weather, !weather.city.isEmpty { result.append(weatherSection(weather)) }
             if named { result += results }
             if let weather, weather.city.isEmpty { result.append(weatherSection(weather)) }
@@ -1496,9 +1636,10 @@ final class LauncherModel: ObservableObject {
             let denied = Agenda.access == .denied
             return [LauncherSection(title: String(localized: "Mon agenda"), items: [LauncherItem(
                 id: "agenda:access", title: denied ? String(localized: "Ouvrir les réglages de confidentialité") : String(localized: "Autoriser l'accès au calendrier"),
-                subtitle: denied ? String(localized: "Touch Present n'a pas accès à vos calendriers") : String(localized: "Lecture seule, rien ne quitte ce Mac"),
+                subtitle: denied ? String(localized: "Touch Present n'a pas accès à vos calendriers") : String(localized: "Lu sur ce Mac, transmis seulement si vous interrogez l'IA"),
                 kind: "Réglage", icon: .symbol("calendar.badge.exclamationmark", .red), keepsOpen: true) { [weak self] in self?.askAgenda() }])]
         }
+        let typed = q.isEmpty || !AgendaDraft.enabled ? nil : AgendaDraft.parse(query)
         let shown = Agenda.shared.events.filter { q.isEmpty || Fuzzy.fold($0.title + " " + $0.calendar + " " + $0.place).contains(q) }
         var result: [LauncherSection] = []
         for event in shown {
@@ -1506,12 +1647,21 @@ final class LauncherModel: ObservableObject {
             if let last = result.last, last.title == title { result[result.count - 1] = LauncherSection(title: title, items: last.items + [item]) }
             else { result.append(LauncherSection(title: title, items: [item])) }
         }
+        if let typed { result.insert(draftSection(typed), at: 0) }
         return result
+    }
+
+    private func draftSection(_ draft: AgendaDraft) -> LauncherSection {
+        LauncherSection(title: String(localized: "Nouveau rendez-vous"), items: [LauncherItem(
+            id: "agenda:create", title: draft.title, subtitle: draft.when(), kind: "Ajouter à l'agenda", icon: .symbol("calendar.badge.plus", .red)) {
+                Agenda.shared.create(draft)
+            }])
     }
 
     /// Le rendez-vous de la ligne choisie, dans l'agenda ou sur l'écran vide.
     var selectedEvent: Agenda.Event? {
         guard flat.indices.contains(selection), flat[selection].id.hasPrefix("event:") else { return nil }
+        if mode == .prep { return prep?.event }
         let id = flat[selection].id
         return selectedProjectItem?.event ?? Agenda.shared.events.first { Agenda.item($0).id == id }
     }
@@ -1634,7 +1784,7 @@ final class LauncherModel: ObservableObject {
             if let item = selectedProjectItem { correct(item, linked: true) }
             return
         }
-        if let event = selectedEvent, [.agenda, .search, .project].contains(mode), action != .primary {
+        if let event = selectedEvent, [.agenda, .search, .project, .prep].contains(mode), action != .primary {
             if action == .alternate, let call = event.call {
                 LauncherAction.copy(call.absoluteString, title: String(localized: "Lien de la visio copié"))
             } else {
@@ -1857,6 +2007,15 @@ final class LauncherModel: ObservableObject {
             }
         case .agenda:
             eventActions(add)
+        case .prep:
+            guard flat.indices.contains(selection) else { break }
+            let row = flat[selection]
+            if row.id.hasPrefix("event:") { eventActions(add) }
+            else { add("open", String(localized: "Ouvrir « \(row.title) »"), "arrow.up.forward.app", "↩") { [weak self] in self?.perform(.primary) } }
+            if let item = selectedProjectItem, item.kind == .task {
+                add("done", String(localized: "Marquer comme faite"), "checkmark.circle") { [weak self] in self?.finishTask(item) }
+            }
+            if row.path != nil { add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) } }
         case .attach:
             guard let item = selectedProjectItem else { break }
             add("attach", String(localized: "Rattacher au projet"), "link", "↩") { [weak self] in self?.perform(.primary) }
@@ -1932,6 +2091,7 @@ final class LauncherModel: ObservableObject {
             }
         }
         add("calendar", String(localized: "Ouvrir dans Calendrier"), "calendar", event.call == nil ? "↩" : "⌘↩") { [weak self] in self?.perform(.secondary) }
+        if mode != .prep { add("prep", String(localized: "Préparer ce rendez-vous"), "list.bullet.clipboard", nil) { [weak self] in self?.enterPrep(event) } }
     }
 
     /// ⌥ seule (ou ⌘K) : ouvre le menu des actions, ou le referme.
@@ -2119,6 +2279,12 @@ final class LauncherController: NSObject, NSWindowDelegate {
         model.present(shot: image)
     }
 
+    /// La fiche d'un rendez-vous (notification « Voir la fiche »).
+    func show(prep event: Agenda.Event) {
+        show()
+        model.enterPrep(event)
+    }
+
     func show(mode: LauncherModel.Mode = .search) {
         if panel == nil { build() }
         guard let panel else { return }
@@ -2251,6 +2417,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         if [36, 76].contains(Int(event.keyCode)), flags == .option {
             if model.answering { model.followUp(); return true }
             if model.mode == .library { model.askClaude(); return true }
+            if model.mode == .project || model.mode == .prep { model.askHere(); return true }
         }
         // ⇥ : sur un lien rapide, écrire son mot-clé ; dans la recherche, exécuter la saisie dans le terminal ; dans une
         // bibliothèque, comme ⌥↩ ; dans les listes, le menu des actions. Dans le terminal, il reste au shell.
@@ -2260,7 +2427,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
             case .search:
                 if model.completesLink { model.perform(.primary) } else if !text.isEmpty { model.runInTerminal(text) }
             case .library: if model.answering { model.followUp() } else { model.askClaude() }
-            case .clipboard, .servers, .processes, .emoji, .agenda, .project, .attach: model.toggleActions()
+            case .clipboard, .servers, .processes, .emoji, .agenda, .project, .attach, .prep: model.toggleActions()
             default: break
             }
             return true
@@ -2391,6 +2558,8 @@ struct LauncherView: View {
                     } else if model.mode == .project || model.mode == .attach, model.flat.isEmpty {
                         Text(model.page?.loaded != true ? "Lecture du projet…" : !model.query.isEmpty ? "Rien ne correspond." : "Tout est déjà dans le projet.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if model.mode == .prep, model.flat.isEmpty {
+                        Text("Rien ne correspond.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if model.mode == .monitor {
                         SystemMonitorView(monitor: SystemMonitor.shared)
                     } else {
@@ -2428,7 +2597,7 @@ struct LauncherView: View {
                         .background(Circle().fill(.white.opacity(0.1)))
                 }
                 .buttonStyle(.plain)
-                .help("Revenir (⌫ ou Échap)")
+                .named("Revenir (⌫ ou Échap)")
             } else {
                 Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -2438,6 +2607,7 @@ struct LauncherView: View {
                                      : model.mode == .agenda ? String(localized: "Rechercher un rendez-vous…")
                                      : model.mode == .project ? String(localized: "Chercher dans le projet…")
                                      : model.mode == .attach ? String(localized: "Élément à rattacher…")
+                                     : model.mode == .prep ? String(localized: "Chercher dans la fiche…")
                                      : model.mode == .alias ? String(localized: "Alias, par exemple « saf »")
                                      : model.mode == .hotkey ? String(localized: "Tapez le raccourci…")
                                      : model.mode == .clipboard ? String(localized: "Rechercher dans le presse-papiers…")
@@ -2452,9 +2622,8 @@ struct LauncherView: View {
                 // Question posée à l'IA sans passage à l'appui : ce n'est pas une recherche dans les bibliothèques.
                 let plain = model.answering && model.answer.open && model.answer.passages.isEmpty, weather = model.answering && model.answer.direct
                 HStack(spacing: 6) {
-                    Image(systemName: weather ? "cloud.sun.fill" : plain ? "sparkles" : "books.vertical.fill").font(.system(size: 11, weight: .semibold))
-                    Text(plain ? model.answer.providerTitle
-                         : model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques"))
+                    Image(systemName: weather ? "cloud.sun.fill" : model.answering && model.answer.about != nil ? "folder.fill" : plain ? "sparkles" : "books.vertical.fill").font(.system(size: 11, weight: .semibold))
+                    Text(model.answering ? model.answer.about ?? (plain ? model.answer.providerTitle : libraryTitle) : libraryTitle)
                         .lineLimit(1)
                 }
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
@@ -2499,11 +2668,16 @@ struct LauncherView: View {
         .nacreGlass(Capsule())
     }
 
+    private var libraryTitle: String {
+        model.libraryFilter.flatMap { LibraryStore.shared.library($0)?.name } ?? String(localized: "Bibliothèques")
+    }
+
     private var badge: (String, Color)? {
         switch model.mode {
         case .emoji: return (String(localized: "Emoji"), .yellow)
         case .agenda: return (String(localized: "Agenda"), .red)
         case .project, .attach: return model.page.map { ($0.project.name, $0.project.color) }
+        case .prep: return (String(localized: "Fiche"), .red)
         case .alias: return (String(localized: "Alias"), .indigo)
         case .hotkey: return (String(localized: "Raccourci"), .indigo)
         default: return nil
@@ -2536,6 +2710,9 @@ struct LauncherView: View {
                                 model.selection = index
                                 model.perform(.primary)
                             }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(index == model.selection ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityAction { model.selection = index; model.perform(.primary) }
                             .onHover { if $0 { model.selection = index } }
                         }
                     }
@@ -2603,6 +2780,9 @@ struct LauncherView: View {
             let n = page.linked.count
             return (n > 1 ? String(localized: "\(n) éléments rattachés") : String(localized: "\(n) élément rattaché"))
                 + (page.partial ? String(localized: " · dossier trop grand, liste partielle") : "")
+        case .prep:
+            guard model.prepLoaded else { return String(localized: "Lecture de vos réunions, tâches et documents…") }
+            return model.prep?.isUseful == true ? model.prep?.project?.name ?? String(localized: "Fiche du rendez-vous") : String(localized: "Rien de lié à ce rendez-vous pour l'instant")
         case .search, .alias, .hotkey:
             return "Touch Present"
         }
@@ -2625,7 +2805,7 @@ struct LauncherView: View {
                 + [(String(localized: "Revenir"), "⎋")]
         case .attach:
             return (model.flat.isEmpty ? [] : [(String(localized: "Rattacher"), "↩")]) + [(String(localized: "Revenir"), "⎋")]
-        case .project:
+        case .project, .prep:
             guard model.flat.indices.contains(model.selection) else { return [(String(localized: "Revenir"), "⎋")] }
             return [(model.selectedEvent?.call != nil ? String(localized: "Rejoindre") : String(localized: "Ouvrir"), "↩")]
                 + (model.flat[model.selection].path == nil ? [] : [(String(localized: "Afficher dans le Finder"), "⌘↩")])
@@ -2684,7 +2864,7 @@ struct LauncherView: View {
             return [(event.call == nil ? String(localized: "Ouvrir dans Calendrier") : String(localized: "Rejoindre"), "↩"),
                     (String(localized: "Actions"), "⌥"), (String(localized: "Réglages"), "⌘,")]
         }
-        var list = [(item.id == "ai:ask" ? String(localized: "Demander") : item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
+        var list = [(item.id == "ai:ask" ? String(localized: "Demander") : item.id == "agenda:create" ? String(localized: "Ajouter") : item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
         if item.id != "terminal:run", typed, !model.completesLink { list.append((String(localized: "Terminal"), "⇥")) }
         else if item.path != nil { list.append((String(localized: "Afficher dans le Finder"), "⌘↩")) }
         if item.id != "ai:ask", typed, ClaudeConfig.enabled { list.append((ClaudeConfig.providerTitle, "⌥↩")) }
@@ -2795,6 +2975,9 @@ private struct ClipboardBrowser: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) { model.selection = index; model.perform(.primary) }
                                 .onTapGesture { model.selection = index }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAddTraits(index == model.selection ? [.isButton, .isSelected] : .isButton)
+                                .accessibilityAction { model.selection = index; model.perform(.primary) }
                         }
                     }
                     .nacreChoice(model.selection)

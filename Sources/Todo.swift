@@ -141,11 +141,11 @@ struct TodoView: View {
                 if store.items.contains(where: \.done) {
                     Button { store.clearDone() } label: { Image(systemName: "checkmark.circle.badge.xmark") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("Retirer les tâches terminées")
+                        .named("Retirer les tâches terminées")
                 }
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Fermer (la liste reste sauvegardée)")
+                    .named("Fermer (la liste reste sauvegardée)")
             }
             .font(.system(size: 12, weight: .semibold))
             .background(WindowDragArea())
@@ -206,7 +206,7 @@ private struct TodoRow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(item.done ? todoAccent : Color.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).named(item.done ? "Rouvrir la tâche" : "Marquer comme faite")
             TextField("", text: $item.text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
@@ -217,7 +217,7 @@ private struct TodoRow: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.tertiary)
-            .help("Supprimer")
+            .named("Supprimer")
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 5)

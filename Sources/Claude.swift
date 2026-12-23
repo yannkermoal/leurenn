@@ -237,6 +237,10 @@ final class ClaudeAnswer: ObservableObject {
     var copyText: String { ClaudeRender.copyText(plainText) }
     /// Carte ouverte depuis le lanceur, sans IA (« météo Lyon »).
     @Published private(set) var direct = false
+    /// Le projet dont parle la conversation : ses questions de suivi y puisent encore.
+    private(set) var project: ProjectBrief? { didSet { about = project?.project.name } }
+    /// Nom du projet, connu avant même que ses éléments soient lus.
+    @Published private(set) var about: String?
 
     func showWeather(_ question: String, _ query: WeatherQuery) {
         begin(question, passages: [])
@@ -249,11 +253,20 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     /// `open` : question posée depuis la recherche, à laquelle l'IA peut répondre sans passage.
-    func ask(_ question: String, passages: [PassageHit], open: Bool = false) {
+    /// `project` : la question porte sur ce projet, la consigne qui part avec elle le dit.
+    func ask(_ question: String, passages: [PassageHit], open: Bool = false, project: ProjectBrief? = nil) {
         begin(question, passages: passages)
         ownPassages = passages
+        self.project = project
         self.open = open
         send(question, passages: passages, history: [])
+    }
+
+    /// Le projet est encore en lecture : la question partira ensuite, avec `ask`.
+    func prepare(_ question: String, about name: String) {
+        begin(question, passages: [])
+        open = true
+        about = name
     }
 
     /// Question de suivi : les questions et réponses d'avant repartent avec elle. `fresh` : passages trouvés pour elle,
@@ -261,7 +274,7 @@ final class ClaudeAnswer: ObservableObject {
     func followUp(_ question: String, passages fresh: [PassageHit]) {
         guard canFollowUp else { return }
         let history = turns + [Turn(id: turns.count, question: self.question, text: plainText, passages: ownPassages, pictures: ownPictures)]
-        let (open, image, seen, sent) = (self.open, self.image, passages, sentPictures)
+        let (open, image, seen, sent, project) = (self.open, self.image, passages, sentPictures, self.project)
         let known = Set(seen.map(\.id))
         let added = fresh.filter { !known.contains($0.id) }
         begin(question, passages: seen + added)
@@ -272,11 +285,13 @@ final class ClaudeAnswer: ObservableObject {
             return
         }
         self.open = open
+        self.project = project
         sentPictures = sent
         send(question, passages: added, history: history)
     }
 
-    private func send(_ question: String, passages: [PassageHit], history: [Turn]) {
+    private func send(_ asked: String, passages: [PassageHit], history: [Turn]) {
+        let question = (project.map { ProjectBrief.rule($0.project) } ?? "") + asked
         let open = self.open
         var key = ""
         if gemini {
@@ -523,6 +538,7 @@ final class ClaudeAnswer: ObservableObject {
         afterSearch = false
         open = false
         direct = false
+        project = nil
         self.question = question
         self.passages = passages
         local = ClaudeConfig.provider == .local
@@ -557,6 +573,15 @@ final class ClaudeAnswer: ObservableObject {
     sans inventer ce que tu ne vois pas.
     """
 
+    /// Comment écrire un dessin que l'app sait lire (réponses et diapos).
+    static let mermaidRule = """
+        un dessin est un seul bloc ```mermaid, de type flowchart, sequenceDiagram, stateDiagram-v2, mindmap, timeline, pie ou xychart-beta, \
+        sans style ni couleur, avec 15 éléments au plus et des étiquettes courtes en français, entre guillemets dès \
+        qu'elles contiennent une ponctuation. Pour xychart-beta : title "…", x-axis ["…", "…"], y-axis "unité", puis \
+        bar "nom de la série" [1, 2] ou line "nom de la série" [1, 2]. Ne mets dans un graphique que des chiffres que tu \
+        connais ou que le texte donné contient.
+        """
+
     /// Ce que l'app sait dessiner. Les chiffres de la météo ne passent jamais par l'IA : elle nomme la ville, l'app fait le reste.
     static func visualRule(weather: Bool) -> String {
         var rule = ""
@@ -564,11 +589,7 @@ final class ClaudeAnswer: ObservableObject {
             rule += """
              L'app dessine tes schémas et graphiques. Quand un dessin se comprend mieux qu'un texte (architecture, étapes, \
             échanges entre systèmes, états, chronologie, répartition, évolution chiffrée), ou quand on te le demande, ajoute \
-            un seul bloc ```mermaid, de type flowchart, sequenceDiagram, stateDiagram-v2, mindmap, timeline, pie ou xychart-beta, \
-            sans style ni couleur, avec 15 éléments au plus et des étiquettes courtes en français, entre guillemets dès \
-            qu'elles contiennent une ponctuation. Pour xychart-beta : title "…", x-axis ["…", "…"], y-axis "unité", puis \
-            bar "nom de la série" [1, 2] ou line "nom de la série" [1, 2]. Ne mets dans un graphique que des chiffres que tu \
-            connais ou que les passages donnent. Pour comparer plusieurs choses selon plusieurs critères, fais un tableau Markdown. \
+            un dessin : \(mermaidRule) Pour comparer plusieurs choses selon plusieurs critères, fais un tableau Markdown. \
             N'annonce pas le dessin et ne redis pas en texte tout ce qu'il montre.
             """
         }
@@ -1085,6 +1106,7 @@ struct ClaudeAnswerView: View {
                         ProgressView().controlSize(.small)
                         Text(answer.image != nil ? String(localized: "\(answer.providerTitle) regarde la capture…")
                              : answer.searching != nil ? searchingText
+                             : answer.about != nil && answer.project == nil ? String(localized: "Lecture du projet « \(answer.about ?? "") »…")
                              : answer.open && answer.passages.isEmpty ? String(localized: "\(answer.providerTitle) rédige la réponse…")
                              : answer.sentPictures.count == 1 ? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages et regarde l'image…")
                              : answer.sentPictures.count > 1 ? String(localized: "\(answer.providerTitle) lit les \(answer.passages.count) passages et regarde les \(answer.sentPictures.count) images…")

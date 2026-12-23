@@ -33,8 +33,13 @@ final class LiveCaptions: ObservableObject {
     /// Cadre du texte dans la fenêtre (origine en haut à gauche), pour savoir si la souris est dessus.
     fileprivate var textFrame = CGRect.zero
 
-    /// Secondes sans un mot avant que le texte s'efface de l'écran.
-    static let eraseDelay: TimeInterval = 4
+    /// Secondes sans un mot avant que le texte s'efface de l'écran ; la traduction arrive un peu après la voix.
+    static var eraseDelay: TimeInterval { CaptionTranslation.isOn ? 5.5 : 4 }
+
+    /// Traduction en cours, quand une langue est choisie.
+    private(set) var translation: CaptionTranslation?
+    /// Change à chaque traduction reçue.
+    @Published private var translated = 0
 
     /// Sous-titres visibles affichés.
     var showsCaptions: Bool { clients.contains("captions") }
@@ -105,6 +110,7 @@ final class LiveCaptions: ObservableObject {
             self.isOn = true
             self.done = []
             self.current = ""
+            self.translationChanged()
             self.beginRequest()
             // Apple limite une reconnaissance à environ une minute : une nouvelle prend le relais.
             let timer = Timer(timeInterval: 50, repeats: true) { [weak self] _ in self?.beginRequest() }
@@ -125,6 +131,7 @@ final class LiveCaptions: ObservableObject {
     private func shutdown() {
         guard isOn else { return }
         isOn = false
+        translation = nil
         restartTimer?.invalidate()
         restartTimer = nil
         silenceTimer?.invalidate()
@@ -182,12 +189,38 @@ final class LiveCaptions: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { done = Array((done + [trimmed]).suffix(2)) }
         current = ""
+        translation?.update(done: done, current: current)
+    }
+
+    /// Une autre langue est choisie, ou les sous-titres démarrent. Si elle n'est pas sur le Mac, les mots prononcés restent affichés.
+    func translationChanged() {
+        translation = nil
+        guard isOn, CaptionTranslation.isOn else { return }
+        let target = CaptionTranslation.target
+        Task { @MainActor in
+            let ready = await CaptionTranslation.readiness(of: target)
+            guard self.isOn, CaptionTranslation.isOn, CaptionTranslation.target == target else { return }
+            guard ready == .ready else {
+                Toast.show(icon: "captions.bubble", title: String(localized: "Sous-titres non traduits"),
+                           message: String(localized: "Cette langue se télécharge une fois : Langue et région › Langues de traduction."),
+                           primary: (String(localized: "Ouvrir les réglages du Mac"), { CaptionTranslation.openDownloads() }), autoHide: 8)
+                return
+            }
+            self.translate(with: nil)
+        }
+    }
+
+    /// `engine` : remplace la traduction d'Apple dans les essais.
+    func translate(with engine: ((String) async -> String?)?) {
+        translation = CaptionTranslation(translate: engine) { [weak self] in self?.translated += 1 }
+        translation?.update(done: done, current: current)
     }
 
     /// Affiche la phrase en cours. Sans mot nouveau pendant quelques secondes, le texte s'efface.
     func show(_ text: String) {
         guard text != current else { return }
         current = text
+        translation?.update(done: done, current: current)
         eraseTimer?.invalidate()
         let timer = Timer(timeInterval: Self.eraseDelay, repeats: false) { [weak self] _ in self?.erase() }
         RunLoop.main.add(timer, forMode: .common)
@@ -199,6 +232,7 @@ final class LiveCaptions: ObservableObject {
         if !current.isEmpty { beginRequest() }
         current = ""
         done = []
+        translation?.update(done: [], current: "")
         followMouse(NSEvent.mouseLocation)
     }
 
@@ -262,7 +296,14 @@ final class LiveCaptions: ObservableObject {
         text.insetBy(dx: -12, dy: -12).contains(CGPoint(x: point.x - window.minX, y: window.maxY - point.y))
     }
 
-    var visibleText: String { Self.visibleText(done: done, current: current) }
+    /// Ce que le public lit : la traduction si elle est en route, sinon les mots prononcés.
+    var visibleText: String {
+        guard let shown = translation?.shown(done: done, current: current) else { return Self.visibleText(done: done, current: current) }
+        return Self.visibleText(done: shown.done, current: shown.current)
+    }
+
+    /// Les mots prononcés, sous la traduction.
+    var originalText: String { translation != nil && CaptionTranslation.showsOriginal ? Self.visibleText(done: [], current: current.isEmpty ? done.last ?? "" : current, limit: 90) : "" }
 }
 
 extension Notification.Name {
@@ -277,11 +318,17 @@ struct CaptionView: View {
         VStack {
             Spacer(minLength: 0)
             if !text.isEmpty {
-                Text(text)
-                    .font(.system(size: 28, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                VStack(spacing: 4) {
+                    Text(text)
+                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    if !captions.originalText.isEmpty {
+                        Text(captions.originalText).font(.system(size: 16, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                    }
+                }
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
                     .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)

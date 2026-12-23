@@ -67,17 +67,41 @@ enum SharePage {
         return html.joined(separator: "\n")
     }
 
+    /// Le contenu d'une diapo : listes, code, tableaux, et les schémas en images dans la page.
+    static func blocksHTML(_ blocks: [SlideBlock]) -> String {
+        var html = "", items: [String] = []
+        func close() { if !items.isEmpty { html += "<ul>" + items.joined() + "</ul>"; items = [] } }
+        for block in blocks {
+            switch block {
+            case .gap: continue
+            case .text(let text, _, _): items.append("<li>\(inline(text))</li>"); continue
+            case .heading(let text): close(); html += "<h3>\(inline(text))</h3>"
+            case .code(let lines): close(); html += "<pre>\(escape(lines.joined(separator: "\n")))</pre>"
+            case .table(let table):
+                close()
+                func row(_ cells: [AttributedString], _ tag: String) -> String {
+                    "<tr>" + zip(cells, table.sides).map { cell, side in
+                        "<\(tag) style=\"text-align:\(side == .left ? "left" : side == .right ? "right" : "center")\">\(escape(String(cell.characters)))</\(tag)>"
+                    }.joined() + "</tr>"
+                }
+                html += "<table>" + row(table.head, "th") + table.rows.map { row($0, "td") }.joined() + "</table>"
+            case .visual(let visual, let code):
+                close()
+                let image = Thread.isMainThread ? MainActor.assumeIsolated { VisualExport.image(visual) } : nil
+                if let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                    html += "<img class=\"visual\" width=\"\(image.width / 2)\" alt=\"\(escape(visual.title.isEmpty ? visual.kind : visual.title))\" src=\"data:image/png;base64,\(png.base64EncodedString())\">"
+                } else { html += "<pre>\(escape(code))</pre>" }
+            }
+        }
+        close()
+        return html
+    }
+
     static func slidesHTML(_ slides: [Slide]) -> String {
         slides.enumerated().map { i, slide in
             var parts = ["<section class=\"slide\"><div class=\"num\">\(i + 1) / \(slides.count)</div>"]
             if let title = slide.title { parts.append(slide.isTitleOnly ? "<h2 class=\"cover\">\(inline(title))</h2>" : "<h2>\(inline(title))</h2>") }
-            let lines = slide.lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("```") }
-            if !lines.isEmpty {
-                parts.append("<ul>" + lines.map { line -> String in
-                    let text = line.replacingOccurrences(of: "^([-*+]|\\d+[.)]|- \\[[ xX]\\])\\s+", with: "", options: .regularExpression)
-                    return "<li>\(inline(text))</li>"
-                }.joined() + "</ul>")
-            }
+            parts.append(blocksHTML(slide.blocks))
             if !slide.notes.isEmpty {
                 parts.append("<details><summary>\(String(localized: "Notes de l'orateur"))</summary><p>\(slide.notes.map(inline).joined(separator: "<br>"))</p></details>")
             }
@@ -105,6 +129,8 @@ enum SharePage {
             border-radius:20px;padding:26px 30px;margin:14px 0;position:relative}.slide h2{margin:0 0 10px;font-size:24px}
             .slide h2.cover{font-size:32px;text-align:center;padding:30px 0}.num{position:absolute;right:20px;top:16px;color:#77778c;font-size:13px}
             details{margin-top:12px;color:#b8b8cc}summary{cursor:pointer;color:#a98cff}code{background:#ffffff14;padding:1px 6px;border-radius:6px}
+            pre{background:#ffffff0d;padding:14px 16px;border-radius:12px;overflow:auto}img.visual{display:block;max-width:100%;height:auto;margin:16px auto 4px;border-radius:14px}
+            table{border-collapse:collapse;width:100%;margin:14px 0}th,td{padding:9px 12px;border-bottom:1px solid #ffffff14}th{background:#ffffff0f}
             ul.chapters{list-style:none;padding:0}ul.chapters a{color:#7cf9ff;text-decoration:none;font-variant-numeric:tabular-nums;margin-right:8px}
             footer{color:#66667a;font-size:13px;margin-top:50px}</style></head><body><main>
             <h1>\(escape(m.title))</h1><div class="sub">\(String(localized: "Session préparée avec Touch Present"))</div>

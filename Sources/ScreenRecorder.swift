@@ -245,7 +245,7 @@ private struct RecordingPill: View {
                         .frame(width: 26, height: 26).background(Circle().fill(Color.white.opacity(0.14)))
                 }
                 .buttonStyle(.plain)
-                .help("Arrêter l'enregistrement")
+                .named("Arrêter l'enregistrement")
             }
             .padding(.leading, 14).padding(.trailing, 7)
             .frame(width: 150, height: 40)

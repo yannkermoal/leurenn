@@ -3,7 +3,7 @@ import EventKit
 import SwiftUI
 
 /// Les rendez-vous des 7 prochains jours, lus dans l'app Calendrier (iCloud, Google, Exchange… s'ils y sont
-/// ajoutés). Lecture seule ; rien ne quitte le Mac.
+/// ajoutés). L'app n'y écrit que les rendez-vous créés depuis le lanceur ; rien ne quitte le Mac.
 final class Agenda {
     static let shared = Agenda()
     static let days = 7
@@ -73,6 +73,39 @@ final class Agenda {
                       call: Self.call(in: [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }))
             }
             .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+    }
+
+    /// Écrit un rendez-vous dans le calendrier par défaut.
+    func add(_ draft: AgendaDraft) throws -> Event {
+        if let override = Self.override {
+            let event = Event(id: UUID().uuidString, title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay, calendar: "Essai",
+                              color: .systemBlue, place: draft.place, call: nil)
+            Self.override = (override.access, override.events + [event])
+            return event
+        }
+        let event = EKEvent(eventStore: store)
+        event.title = draft.title
+        event.startDate = draft.start
+        event.endDate = draft.end
+        event.isAllDay = draft.allDay
+        if !draft.place.isEmpty { event.location = draft.place }
+        guard let calendar = store.defaultCalendarForNewEvents else {
+            throw NSError(domain: "TouchPresent", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Aucun calendrier où écrire : ajoutez-en un dans l'app Calendrier.")])
+        }
+        event.calendar = calendar
+        try store.save(event, span: .thisEvent, commit: true)
+        return Event(id: event.eventIdentifier ?? "", title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay,
+                     calendar: calendar.title, color: calendar.color, place: draft.place, call: nil)
+    }
+
+    /// Retire un rendez-vous que l'app vient de créer (« Annuler »).
+    func remove(_ created: Event) -> Bool {
+        if let override = Self.override {
+            Self.override = (override.access, override.events.filter { $0.id != created.id })
+            return override.events.contains { $0.id == created.id }
+        }
+        guard !created.id.isEmpty, let event = store.event(withIdentifier: created.id) else { return false }
+        return (try? store.remove(event, span: .thisEvent, commit: true)) != nil
     }
 
     // MARK: Visio
