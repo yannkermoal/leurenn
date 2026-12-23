@@ -97,7 +97,7 @@ final class SystemMonitor: ObservableObject {
         guard !fetchingPublicIP, let url = URL(string: "https://api.ipify.org") else { return }
         fetchingPublicIP = true
         var request = URLRequest(url: url, timeoutInterval: 8)
-        request.setValue("TouchPresent", forHTTPHeaderField: "User-Agent")
+        request.setValue("Leurenn", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
             let text = data.map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
             DispatchQueue.main.async {

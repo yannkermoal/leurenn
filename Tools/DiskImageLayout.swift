@@ -47,8 +47,8 @@ func drawBackground() {
         let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor(calibratedWhite: white, alpha: 1)])
         string.draw(at: NSPoint(x: (size.width - string.size().width) / 2, y: size.height - top - string.size().height))
     }
-    line("Glissez Touch Present sur Applications", .systemFont(ofSize: 19, weight: .semibold), 0.96, top: 30)
-    line("Drag Touch Present onto Applications", .systemFont(ofSize: 13), 0.62, top: 334)
+    line("Glissez Leurenn sur Applications", .systemFont(ofSize: 19, weight: .semibold), 0.96, top: 30)
+    line("Drag Leurenn onto Applications", .systemFont(ofSize: 13), 0.62, top: 334)
 }
 
 func bitmap(scale: Int) -> NSBitmapImageRep {

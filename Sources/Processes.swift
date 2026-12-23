@@ -15,7 +15,7 @@ enum ProcessList {
         let isApp: Bool
     }
 
-    /// Jamais proposés : les arrêter fermerait la session ou Touch Present lui-même.
+    /// Jamais proposés : les arrêter fermerait la session ou Leurenn lui-même.
     private static let protected: Set<String> = ["loginwindow", "launchd"]
 
     /// Lit la liste (à appeler hors du fil principal).

@@ -32,10 +32,7 @@ final class PostIt: ObservableObject, Identifiable {
 
     /// Première ligne du texte, sans la mise en forme Markdown.
     var headline: String {
-        let line = text.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty } ?? ""
-        let cleaned = line.drop { "#-*>[] ".contains($0) }.replacingOccurrences(of: "**", with: "")
+        let cleaned = PostItFile.headline(of: text)
         return cleaned.isEmpty ? String(localized: "Post-it vide") : cleaned
     }
 
@@ -48,18 +45,19 @@ final class PostIt: ObservableObject, Identifiable {
 
     static func load(_ url: URL) -> PostIt? {
         guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        let (meta, body) = NotesStorage.parse(content)
+        let meta = PostItFile(content: content)
         let colorIndex = colors.firstIndex { $0.key == meta["couleur"] } ?? 0
         var frame = NSRect(x: 200, y: 400, width: 260, height: 230)
         if let numbers = meta["position"]?.split(separator: ",").compactMap({ Double($0.trimmingCharacters(in: .whitespaces)) }),
            numbers.count == 4 {
             frame = NSRect(x: numbers[0], y: numbers[1], width: max(180, numbers[2]), height: max(140, numbers[3]))
         }
-        let note = PostIt(url: url, text: body, colorIndex: colorIndex, frame: frame)
+        let note = PostIt(url: url, text: meta.text, colorIndex: colorIndex, frame: frame)
         note.collapsed = meta["réduit"] == "oui"
         note.pinned = meta["premier plan"] == "oui"
         note.hidden = meta["masqué"] == "oui"
         note.saveWork?.cancel()
+        note.saveWork = nil
         return note
     }
 
@@ -68,6 +66,20 @@ final class PostIt: ObservableObject, Identifiable {
         let work = DispatchWorkItem { [weak self] in self?.save() }
         saveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    var copy: NoteCopy { NoteCopy(text: text, color: Self.colors[colorIndex].key) }
+
+    /// Une modification attend d'être écrite.
+    var isWaiting: Bool { saveWork != nil }
+
+    /// Prend le texte et la couleur du fichier, changé par une autre app ou un autre appareil, sans le réécrire.
+    func adopt(_ other: PostIt) {
+        guard text != other.text || colorIndex != other.colorIndex else { return }
+        text = other.text
+        colorIndex = other.colorIndex
+        saveWork?.cancel()
+        saveWork = nil
     }
 
     /// Enregistre tout de suite une modification en attente (avant de quitter ou de relire le dossier).
@@ -80,19 +92,10 @@ final class PostIt: ObservableObject, Identifiable {
         saveWork?.cancel()
         saveWork = nil
         let f = frame
-        let markdown = """
-        ---
-        couleur: \(Self.colors[colorIndex].key)
-        position: \(Int(f.minX)), \(Int(f.minY)), \(Int(f.width)), \(Int(f.height))
-        réduit: \(collapsed ? "oui" : "non")
-        premier plan: \(pinned ? "oui" : "non")
-        masqué: \(hidden ? "oui" : "non")
-        ---
-
-        \(text)
-
-        """
-        NotesStorage.write(markdown, to: url)
+        let file = PostItFile(color: Self.colors[colorIndex].key,
+                              position: "\(Int(f.minX)), \(Int(f.minY)), \(Int(f.width)), \(Int(f.height))",
+                              collapsed: collapsed, pinned: pinned, hidden: hidden, text: text)
+        NotesStorage.write(file.content, to: url)
     }
 }
 
@@ -123,9 +126,74 @@ final class PostItController: NSObject, NSWindowDelegate {
             try? FileManager.default.trashItem(at: note.url, resultingItemURL: nil)
         }
         notes = loaded.filter { !$0.isEmpty }
-        // Avec le dock, les post-it y sont rangés : seuls ceux épinglés au premier plan restent ouverts.
-        if Settings.shared.postItsVisible {
-            notes.filter { !$0.hidden && (!Settings.shared.dockEnabled || $0.pinned) }.forEach(show)
+        notes.filter(opens).forEach(show)
+        watcher.watch([NotesStorage.folder.path])
+        notifyChange()
+    }
+
+    /// Avec le dock, les post-it y sont rangés : seuls ceux épinglés au premier plan restent ouverts.
+    private func opens(_ note: PostIt) -> Bool {
+        Settings.shared.postItsVisible && !note.hidden && (!Settings.shared.dockEnabled || note.pinned)
+    }
+
+    // MARK: Autres appareils
+
+    /// Le dossier synchronisé change (autre Mac, iPhone, éditeur de texte) : post-it et tâches suivent.
+    private lazy var watcher = FolderWatcher { [weak self] _ in
+        self?.refresh()
+        TodoStore.shared.refresh()
+    }
+    /// Fichiers disparus au dernier passage : certaines apps effacent un fichier avant de le réécrire.
+    private var missing: Set<URL> = []
+
+    /// Reprend le dossier sans fermer les post-it ouverts ni toucher à ceux en cours de frappe.
+    func refresh() {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: NotesStorage.postItFolder, includingPropertiesForKeys: nil) else { return }
+        let names = Set(files.filter { $0.pathExtension.lowercased() == "md" }.map(\.lastPathComponent))
+        let gone = notes.filter { !names.contains($0.url.lastPathComponent) && !$0.isWaiting }
+        for note in gone where missing.contains(note.url) { forget(note) }
+        missing = Set(gone.map(\.url)).subtracting(gone.filter { missing.contains($0.url) }.map(\.url))
+        if !missing.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.refresh() } }
+        let known = Dictionary(notes.map { ($0.url.lastPathComponent, $0) }, uniquingKeysWith: { a, _ in a })
+        for name in names.sorted() {
+            guard let disk = PostIt.load(NotesStorage.postItFolder.appendingPathComponent(name)) else { continue }
+            if let note = known[name] {
+                if !note.isWaiting { note.adopt(disk) }
+            } else if !disk.isEmpty {
+                welcome(disk)
+            }
+        }
+        notifyChange()
+    }
+
+    /// Un post-it venu d'ailleurs. Pendant une présentation, il attend dans la liste : l'écran appartient au public.
+    private func welcome(_ note: PostIt) {
+        notes.append(note)
+        if opens(note), !SlideShow.shared.isOn, !DemoMode.shared.isOn { show(note) }
+    }
+
+    /// Changement fait sur l'iPhone. nil : supprimé, à retrouver dans la Corbeille.
+    func receive(_ copy: NoteCopy?, named name: String) {
+        let url = NotesStorage.postItFolder.appendingPathComponent(name)
+        let note = notes.first { $0.url.lastPathComponent == name }
+        guard let copy else {
+            if let note { delete(note) }
+            return
+        }
+        let color = PostIt.colors.firstIndex { $0.key == copy.color } ?? 0
+        if let note {
+            note.text = copy.text
+            note.colorIndex = color
+            note.save()
+        } else {
+            // Déjà sur le disque mais pas encore relu : on le relit, l'iPhone recommencera.
+            guard !FileManager.default.fileExists(atPath: url.path) else { return refresh() }
+            let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+            let step = CGFloat(notes.count % 8) * 28
+            let note = PostIt(url: url, text: copy.text, colorIndex: color,
+                              frame: NSRect(x: screen.maxX - 380 - step, y: screen.maxY - 300 - step, width: 280, height: 240))
+            note.save()
+            welcome(note)
         }
         notifyChange()
     }
@@ -353,12 +421,16 @@ final class PostItController: NSObject, NSWindowDelegate {
 
     /// Le fichier part dans la Corbeille (récupérable).
     func delete(_ note: PostIt) {
+        forget(note)
+        try? FileManager.default.trashItem(at: note.url, resultingItemURL: nil)
+        notifyChange()
+    }
+
+    private func forget(_ note: PostIt) {
         closeGap(leftBy: note.url)
         windows[note.url]?.orderOut(nil)
         windows[note.url] = nil
         notes.removeAll { $0 === note }
-        try? FileManager.default.trashItem(at: note.url, resultingItemURL: nil)
-        notifyChange()
     }
 
     private func show(_ note: PostIt) {
@@ -718,7 +790,10 @@ struct PostItView: View {
             .frame(maxWidth: .infinity, maxHeight: note.collapsed ? .infinity : nil)
             .background(PostItDragArea(onDoubleClick: onCollapse))
 
-            if !note.collapsed { editor }
+            if !note.collapsed {
+                editor
+                PostItTasks(note: note)
+            }
         }
         // Style Nacre noire : verre fumé teinté de la couleur du post-it. Le voile coloré garde
         // la couleur reconnaissable même quand la fenêtre n'est pas active.
@@ -780,6 +855,33 @@ struct PostItView: View {
             .font(.system(size: 14, design: .rounded))
             .padding(.horizontal, 8)
             .padding(.bottom, 10)
+    }
+}
+
+/// Les cases à cocher d'un post-it qui manquent à la liste de tâches, à y mettre d'un clic.
+private struct PostItTasks: View {
+    @ObservedObject var note: PostIt
+    @ObservedObject private var store = TodoStore.shared
+
+    var body: some View {
+        let missing = store.missing(from: note.text)
+        if !missing.isEmpty {
+            Button { store.announce(store.add(lines: missing, tag: ProjectLinks.project(citedBy: note.headline)?.tag)) } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "checklist")
+                    Text(missing.count == 1 ? String(localized: "Ajouter 1 case à mes tâches") : String(localized: "Ajouter \(missing.count) cases à mes tâches"))
+                    Spacer(minLength: 0)
+                    Image(systemName: "plus")
+                }
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.8))
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(Capsule().fill(Color.white.opacity(0.1)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12).padding(.bottom, 12)
+        }
     }
 }
 

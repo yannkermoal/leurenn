@@ -1,6 +1,6 @@
 import AppKit
 
-/// Touch Present vit dans la barre des menus, sans fenêtre au premier plan : ses panneaux (lanceur, dock) ne rendent
+/// Leurenn vit dans la barre des menus, sans fenêtre au premier plan : ses panneaux (lanceur, dock) ne rendent
 /// pas l'app active. Depuis macOS 14, activer l'app n'est qu'une demande que le système peut refuser : une fenêtre
 /// ordinaire restait alors derrière les autres, ou devant mais sans le clavier. On ne compte donc plus dessus :
 /// les fenêtres passent devant par leur ordre, et prennent le clavier sans que l'app ait besoin d'être active.
@@ -37,7 +37,7 @@ enum AppFront {
         }
     }
 
-    /// `makeKeyAndOrderFront` range la fenêtre derrière celle de l'app active quand Touch Present ne l'est pas :
+    /// `makeKeyAndOrderFront` range la fenêtre derrière celle de l'app active quand Leurenn ne l'est pas :
     /// on passe par `orderFrontRegardless`, puis on demande le clavier à part.
     private static func front(_ window: NSWindow) {
         window.orderFrontRegardless()
@@ -46,7 +46,7 @@ enum AppFront {
 }
 
 /// Fenêtre ordinaire de l'app (réglages, raccourcis, document) : elle prend le clavier même si macOS n'a pas
-/// rendu Touch Present active, ce qu'une `NSWindow` ne peut pas faire.
+/// rendu Leurenn active, ce qu'une `NSWindow` ne peut pas faire.
 final class FrontPanel: NSPanel {
     init(contentRect: NSRect, styleMask: NSWindow.StyleMask) {
         super.init(contentRect: contentRect, styleMask: styleMask.union(.nonactivatingPanel), backing: .buffered, defer: false)

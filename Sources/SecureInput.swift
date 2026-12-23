@@ -3,7 +3,7 @@ import Carbon
 
 /// Quand une app active la « saisie sécurisée » de macOS (champ de mot de passe, option de Terminal,
 /// ou fenêtre de connexion restée active après un déverrouillage), macOS bloque tous les raccourcis
-/// globaux. Touch Present le détecte et dit qui en est la cause, au lieu de sembler ne plus répondre.
+/// globaux. Leurenn le détecte et dit qui en est la cause, au lieu de sembler ne plus répondre.
 final class SecureInputWatcher {
     static let shared = SecureInputWatcher()
 

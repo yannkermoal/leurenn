@@ -75,6 +75,8 @@ final class Settings {
             "meetingSummary": true,
             "meetingOnlineSummary": false,
             "meetingTasksPostIt": true,
+            "meetingTasksList": false,
+            "taskReminders": true,
             "snippetsEnabled": true,
             "keepMeetingAudio": true,
             "detectMeetings": true,
@@ -210,6 +212,9 @@ final class Settings {
     var meetingOnlineSummary: Bool { get { bool("meetingOnlineSummary") } set { set(newValue, "meetingOnlineSummary") } }
     var snippetsEnabled: Bool { get { bool("snippetsEnabled") } set { set(newValue, "snippetsEnabled") } }
     var meetingTasksPostIt: Bool { get { bool("meetingTasksPostIt") } set { set(newValue, "meetingTasksPostIt") } }
+    var meetingTasksList: Bool { get { bool("meetingTasksList") } set { set(newValue, "meetingTasksList") } }
+    /// Notification à l'heure d'une tâche.
+    var taskReminders: Bool { get { bool("taskReminders") } set { set(newValue, "taskReminders") } }
     var keepMeetingAudio: Bool { get { bool("keepMeetingAudio") } set { set(newValue, "keepMeetingAudio") } }
     /// Proposer d'enregistrer quand une app de réunion est ouverte.
     var detectMeetings: Bool { get { bool("detectMeetings") } set { set(newValue, "detectMeetings") } }

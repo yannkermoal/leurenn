@@ -6,7 +6,7 @@ import SwiftUI
 /// Bibliothèques : des dossiers que l'utilisateur ajoute lui-même (cours, documentation, notes),
 /// indexés sur ce Mac pour les retrouver depuis le lanceur (« ? » ou le mot-clé de la bibliothèque).
 /// Les fichiers restent où ils sont : seul un index (texte découpé en passages) est gardé,
-/// dans le dossier de données de Touch Present. Rien n'est importé sans action de l'utilisateur.
+/// dans le dossier de données de Leurenn. Rien n'est importé sans action de l'utilisateur.
 struct DocLibrary: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
@@ -116,8 +116,7 @@ final class LibraryStore: ObservableObject {
     }
 
     static var folder: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Touch Present/Bibliothèques", isDirectory: true)
+        AppName.support.appendingPathComponent("Bibliothèques", isDirectory: true)
     }
     private var listURL: URL { Self.folder.appendingPathComponent("bibliotheques.json") }
 
@@ -660,23 +659,7 @@ final class LibraryStore: ObservableObject {
                 parts[sqlite3_column_int64(row, 0)] = Self.text(row, 1)
             }
         }
-        return Self.joinNeighbors(before: parts[hit.id - 1], body: parts[hit.id] ?? "", after: parts[hit.id + 1])
-    }
-
-    /// Garde environ 400 caractères de chaque voisin, coupés à une ligne ou à un mot.
-    static func joinNeighbors(before: String?, body: String, after: String?, keep: Int = 400) -> String {
-        var out = body
-        if let before, !before.isEmpty {
-            var tail = String(before.suffix(keep))
-            if before.count > keep, let cut = tail.firstIndex(where: { $0 == "\n" || $0 == " " }) { tail = "…" + tail[tail.index(after: cut)...] }
-            out = tail + "\n\n" + out
-        }
-        if let after, !after.isEmpty {
-            var head = String(after.prefix(keep))
-            if after.count > keep, let cut = head.lastIndex(where: { $0 == "\n" || $0 == " " }) { head = head[..<cut] + "…" }
-            out += "\n\n" + head
-        }
-        return out
+        return PassageText.join(before: parts[hit.id - 1], body: parts[hit.id] ?? "", after: parts[hit.id + 1])
     }
 
     func library(_ id: UUID) -> DocLibrary? { libraries.first { $0.id == id } }
@@ -755,6 +738,32 @@ extension LibraryStore {
         var out: [String] = []
         readQueue.sync {
             query(readDB, "SELECT path FROM files WHERE library = ?", [library.uuidString]) { out.append(Self.text($0, 0)) }
+        }
+        return out
+    }
+
+    /// Ce que l'index contient, pour la copie de l'iPhone : chaque fichier, l'empreinte de sa version et ses passages.
+    func contents(_ library: UUID) -> [(path: String, stamp: String, passages: Int)] {
+        var out: [(path: String, stamp: String, passages: Int)] = []
+        readQueue.sync {
+            query(readDB, "SELECT path, mtime, passages FROM files WHERE library = ?", [library.uuidString]) { row in
+                out.append((Self.text(row, 0), Self.text(row, 1) + "/" + Self.text(row, 2), Int(sqlite3_column_int64(row, 2))))
+            }
+        }
+        return out
+    }
+
+    /// Les passages de ces fichiers, dans l'ordre du document.
+    func passages(in library: UUID, of paths: [String]) -> [(path: String, passage: Passage)] {
+        guard !paths.isEmpty else { return [] }
+        let marks = Array(repeating: "?", count: paths.count).joined(separator: ",")
+        var out: [(path: String, passage: Passage)] = []
+        readQueue.sync {
+            query(readDB, "SELECT path, title, body, page, context FROM passages WHERE library = ? AND path IN (\(marks)) ORDER BY rowid",
+                  [library.uuidString] + paths) { row in
+                out.append((Self.text(row, 0), Passage(title: Self.text(row, 1), body: Self.text(row, 2),
+                                                       page: Int(sqlite3_column_int64(row, 3)), context: Self.text(row, 4))))
+            }
         }
         return out
     }

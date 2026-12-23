@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Touch Present</string>
+	<string>Leurenn</string>
 	<key>CFBundleExecutable</key>
 	<string>TouchPresent</string>
 	<key>CFBundleIconFile</key>
@@ -18,7 +18,7 @@
 		<string>fr</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Touch Present</string>
+	<string>Leurenn</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -30,20 +30,20 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Touch Present lit l’adresse de l’onglet actif de votre navigateur pour savoir sur quel site (et quel projet) vous travaillez. Rien ne quitte votre Mac.</string>
+	<string>Leurenn lit l’adresse de l’onglet actif de votre navigateur pour savoir sur quel site (et quel projet) vous travaillez. Rien ne quitte votre Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Touch Present affiche vos prochains rendez-vous dans le lanceur et y ajoute ceux que vous créez vous-même. Ils ne quittent votre Mac que si vous interrogez l’IA sur un projet ou un rendez-vous.</string>
+	<string>Leurenn affiche vos prochains rendez-vous dans le lanceur et y ajoute ceux que vous créez vous-même. Ils ne quittent votre Mac que si vous interrogez l’IA sur un projet ou un rendez-vous.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Touch Present affiche vos prochains rendez-vous dans le lanceur et y ajoute ceux que vous créez vous-même. Ils ne quittent votre Mac que si vous interrogez l’IA sur un projet ou un rendez-vous.</string>
+	<string>Leurenn affiche vos prochains rendez-vous dans le lanceur et y ajoute ceux que vous créez vous-même. Ils ne quittent votre Mac que si vous interrogez l’IA sur un projet ou un rendez-vous.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Touch Present affiche votre caméra dans une bulle pendant l'enregistrement vidéo de l'écran, seulement si vous le demandez.</string>
+	<string>Leurenn affiche votre caméra dans une bulle pendant l'enregistrement vidéo de l'écran, seulement si vous le demandez.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Licence MIT</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Touch Present utilise le micro pour la dictée et l’enregistrement de vos réunions. Tout est transcrit sur ce Mac.</string>
+	<string>Leurenn utilise le micro pour la dictée et l’enregistrement de vos réunions. Tout est transcrit sur ce Mac.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Touch Present transcrit votre voix sur ce Mac pour la dictée et les réunions, et le son de l’ordinateur pour le prompteur.</string>
+	<string>Leurenn transcrit votre voix sur ce Mac pour la dictée et les réunions, et le son de l’ordinateur pour le prompteur.</string>
 </dict>
 </plist>

@@ -178,7 +178,7 @@ extension Agenda {
 
     private func refused() {
         Toast.show(icon: "calendar.badge.exclamationmark", title: String(localized: "Rendez-vous non créé"),
-                   message: String(localized: "Touch Present n'a pas accès à vos calendriers"),
+                   message: String(localized: "Leurenn n'a pas accès à vos calendriers"),
                    primary: (String(localized: "Ouvrir les réglages"), { Agenda.openPrivacySettings() }), autoHide: 10)
     }
 

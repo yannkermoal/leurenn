@@ -1,87 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Une diapo : un titre, des lignes Markdown, et les notes de l'orateur (lignes « Note : … », jamais affichées).
-struct Slide: Equatable {
-    var title: String?
-    var lines: [String]
-    var notes: [String]
-
-    var isTitleOnly: Bool { lines.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
-}
-
-enum SlideParser {
-    /// Découpe un texte Markdown en diapos : à chaque ligne « --- » s'il y en a, sinon à chaque titre « # » ou « ## ».
-    static func parse(_ markdown: String) -> [Slide] {
-        let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-        // Un « --- » dans un bloc de code (l'en-tête d'un schéma) ne coupe pas les diapos.
-        var inCode = false
-        let bySeparator = lines.contains {
-            if $0.trimmingCharacters(in: .whitespaces).hasPrefix("```") { inCode.toggle() }
-            return !inCode && isSeparator($0)
-        }
-        inCode = false
-        var chunks: [[String]] = [[]]
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") { inCode.toggle() }
-            if !inCode {
-                if bySeparator, isSeparator(line) { chunks.append([]); continue }
-                if !bySeparator, headingLevel(trimmed).map({ $0 <= 2 }) == true, chunks[chunks.count - 1].contains(where: hasText) {
-                    chunks.append([])
-                }
-            }
-            chunks[chunks.count - 1].append(line)
-        }
-        return chunks.compactMap { slide(from: $0) }
-    }
-
-    private static func slide(from chunk: [String]) -> Slide? {
-        var title: String?
-        var body: [String] = []
-        var notes: [String] = []
-        var inCode = false
-        for line in chunk {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") { inCode.toggle() }
-            if !inCode, title == nil, body.allSatisfy({ !hasText($0) }), let level = headingLevel(trimmed), level <= 2 {
-                title = String(trimmed.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            if !inCode, let note = speakerNote(trimmed) { notes.append(note); continue }
-            body.append(line)
-        }
-        // Lignes vides en tête et en fin retirées.
-        while let first = body.first, !hasText(first) { body.removeFirst() }
-        while let last = body.last, !hasText(last) { body.removeLast() }
-        guard title != nil || !body.isEmpty else { return nil }
-        return Slide(title: title, lines: body, notes: notes)
-    }
-
-    static func isSeparator(_ line: String) -> Bool {
-        let t = line.trimmingCharacters(in: .whitespaces)
-        return t.count >= 3 && t.allSatisfy { $0 == "-" }
-    }
-
-    static func headingLevel(_ trimmed: String) -> Int? {
-        let hashes = trimmed.prefix { $0 == "#" }.count
-        guard hashes > 0, hashes <= 6, trimmed.dropFirst(hashes).first == " " else { return nil }
-        return hashes
-    }
-
-    /// « Note : texte », « Notes: texte » ou « % texte » : pour l'orateur seulement.
-    static func speakerNote(_ trimmed: String) -> String? {
-        if trimmed.hasPrefix("% ") { return String(trimmed.dropFirst(2)) }
-        let lower = trimmed.lowercased()
-        for prefix in ["notes :", "notes:", "note :", "note:"] where lower.hasPrefix(prefix) {
-            return trimmed.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
-        }
-        return nil
-    }
-
-    private static func hasText(_ line: String) -> Bool { !line.trimmingCharacters(in: .whitespaces).isEmpty }
-}
-
 /// Diaporama plein écran à partir d'un post-it (ou de tout texte Markdown).
 /// → Espace ↓ clic : suivante · ← ↑ clic droit : précédente · Début / Fin · D : dessiner · R : répétition · S : sous-titres ·
 /// V : suivre ma voix · C : coach en direct · Q : QR des questions du public · E : schémas pas à pas · Échap : quitter.
@@ -267,7 +186,7 @@ struct SlideShowView: View {
         GeometryReader { geo in
             let unit = min(geo.size.height / 30, geo.size.width / 48)
             ZStack {
-                background
+                SlideBackground()
                 if let slide = show.current {
                     SlideView(slide: slide, unit: unit, step: show.step)
                         .id(show.index)
@@ -308,16 +227,6 @@ struct SlideShowView: View {
         .ignoresSafeArea()
     }
 
-    private var background: some View {
-        ZStack {
-            Color(red: 0.035, green: 0.035, blue: 0.06)
-            RadialGradient(colors: [Color(nsColor: Nacre.spectrum[1]).opacity(0.16), .clear],
-                           center: .topLeading, startRadius: 0, endRadius: 900)
-            RadialGradient(colors: [Color(nsColor: Nacre.spectrum[0]).opacity(0.08), .clear],
-                           center: .bottomTrailing, startRadius: 0, endRadius: 800)
-        }
-    }
-
     private func progress(width: CGFloat) -> some View {
         let fraction = show.slides.count > 1 ? CGFloat(show.index) / CGFloat(show.slides.count - 1) : 1
         return ZStack(alignment: .leading) {
@@ -327,124 +236,6 @@ struct SlideShowView: View {
         }
         .frame(height: 3)
         .animation(.easeInOut(duration: 0.3), value: show.index)
-    }
-}
-
-private struct SlideView: View {
-    let slide: Slide
-    let unit: CGFloat
-    let step: Int
-    private let blocks: [SlideBlock]
-
-    init(slide: Slide, unit: CGFloat, step: Int) {
-        self.slide = slide
-        self.unit = unit
-        self.step = step
-        blocks = slide.blocks
-    }
-
-    var body: some View {
-        if slide.isTitleOnly {
-            VStack(spacing: unit * 0.8) {
-                Text(inline(slide.title ?? ""))
-                    .font(.system(size: unit * 3.2, weight: .bold, design: .rounded))
-                    .multilineTextAlignment(.center)
-                Capsule().fill(LinearGradient(colors: Nacre.spectrumColors, startPoint: .leading, endPoint: .trailing))
-                    .frame(width: unit * 5, height: unit * 0.18)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            VStack(alignment: .leading, spacing: unit * 0.55) {
-                if let title = slide.title {
-                    Text(inline(title))
-                        .font(.system(size: unit * 2.1, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.bottom, unit * 0.6)
-                }
-                if let beside {
-                    HStack(alignment: .top, spacing: unit * 1.6) {
-                        VStack(alignment: .leading, spacing: unit * 0.55) { list(beside.text) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        blockView(beside.figure).frame(maxWidth: .infinity)
-                    }
-                } else {
-                    list(blocks)
-                    if !blocks.contains(where: \.isFigure) { Spacer(minLength: 0) }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .minimumScaleFactor(0.5)
-        }
-    }
-
-    private func list(_ blocks: [SlideBlock]) -> some View {
-        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in blockView(block) }
-    }
-
-    /// Un seul schéma, plus haut que large, avec du texte : ils se mettent côte à côte.
-    private var beside: (text: [SlideBlock], figure: SlideBlock)? {
-        guard blocks.filter(\.isFigure).count == 1, let place = blocks.firstIndex(where: \.isFigure),
-              case .visual(let visual, _) = blocks[place], visual.standsUp else { return nil }
-        var text = blocks
-        text.remove(at: place)
-        guard text.contains(where: { if case .gap = $0 { return false } else { return true } }) else { return nil }
-        return (text, blocks[place])
-    }
-
-    /// Plusieurs schémas se dévoilent l'un après l'autre.
-    private func reveal(of code: String) -> Int {
-        var left = step
-        for case .visual(let visual, let other) in blocks {
-            if other == code { return max(1, left) }
-            left -= visual.steps - 1
-        }
-        return .max
-    }
-
-    @ViewBuilder
-    func blockView(_ block: SlideBlock) -> some View {
-        switch block {
-        case .visual(let visual, let code):
-            SlideFigure(content: .visual(visual, code: code), unit: unit, step: reveal(of: code))
-        case .table(let table):
-            SlideFigure(content: .table(table), unit: unit)
-        case .gap:
-            Color.clear.frame(height: unit * 0.4)
-        case .heading(let text):
-            Text(inline(text))
-                .font(.system(size: unit * 1.35, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color(nsColor: Nacre.spectrum[0]).opacity(0.9))
-                .padding(.top, unit * 0.3)
-        case .code(let lines):
-            Text(lines.joined(separator: "\n"))
-                .font(.system(size: unit * 0.95, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.88))
-                .padding(unit * 0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: unit * 0.5, style: .continuous).fill(Color.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: unit * 0.5, style: .continuous).stroke(Color.white.opacity(0.08)))
-        case .text(let text, let indent, let marker):
-            HStack(alignment: .firstTextBaseline, spacing: unit * 0.55) {
-                if let marker {
-                    Text(marker)
-                        .font(.system(size: unit * (marker.count > 1 ? 1.1 : 1.2), weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(nsColor: Nacre.spectrum[1]))
-                        .frame(minWidth: unit * 0.9, alignment: .leading)
-                }
-                Text(inline(text))
-                    .font(.system(size: unit * (indent > 0 ? 1.1 : 1.3), weight: .regular))
-                    .foregroundStyle(Color.white.opacity(indent > 0 ? 0.72 : 0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.leading, CGFloat(indent) * unit * 1.6)
-        }
-    }
-
-    /// Gras, italique, code et liens Markdown dans une ligne.
-    func inline(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
     }
 }
 

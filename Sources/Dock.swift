@@ -312,6 +312,11 @@ struct DockView: View {
             DockToolButton(symbol: "magnifyingglass", color: .pink, help: String(localized: "Lanceur (\(LauncherController.shared.shortcutTitle))"),
                            active: false) { LauncherController.shared.toggle() }
                 .dockMagnified(5, toolsMagnifier, space: "dockTools")
+            if ChatConfig.enabled {
+                DockToolButton(symbol: "bubble.left.and.text.bubble.right", color: .orange, help: String(localized: "Discuter avec l'IA") + Shortcut.chat.hint,
+                               active: false) { ChatWindowController.shared.toggle() }
+                    .dockMagnified(6, toolsMagnifier, space: "dockTools")
+            }
         }
         .padding(.vertical, 8)
         .frame(width: DockController.railWidth)

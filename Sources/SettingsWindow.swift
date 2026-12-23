@@ -41,9 +41,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return String(localized: "Démarrage, raccourcis et dossier de vos notes.")
         case .shortcuts: return String(localized: "Changez les raccourcis de l'app, ou désactivez ceux dont vous ne vous servez pas.")
-        case .updates: return String(localized: "Touch Present se tient à jour tout seul et vous montre les nouveautés.")
+        case .updates: return String(localized: "Leurenn se tient à jour tout seul et vous montre les nouveautés.")
         case .launcher: return String(localized: "Ouvrez les apps, lancez les commandes et calculez, au clavier, comme avec Raycast.")
-        case .ai: return String(localized: "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif et désactivé par défaut.")
+        case .ai: return String(localized: "Modèles locaux ou en ligne : réponses rédigées avec leurs sources et recherche par le sens. Tout est facultatif : sans clé ni modèle réglé, rien ne part.")
         case .libraries: return String(localized: "Vos dossiers de cours, de documentation ou de notes, consultables depuis le lanceur. L'index reste sur ce Mac.")
         case .clipboard: return String(localized: "Retrouvez tout ce que vous avez copié : texte, liens, images et fichiers.")
         case .keys: return String(localized: "Les touches tapées, affichées à l'écran pendant une présentation.")
@@ -110,7 +110,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(title: String, panes: [SettingsPane])] = [
-        ("Touch Present", [.general, .shortcuts, .launcher, .libraries, .ai, .clipboard, .updates]),
+        ("Leurenn", [.general, .shortcuts, .launcher, .libraries, .ai, .clipboard, .updates]),
         (String(localized: "Présentation"), [.keys, .cursor, .drawing, .effects]),
         (String(localized: "Notes et voix"), [.notes, .dictation, .meetings]),
         (String(localized: "Temps et concentration"), [.tracking, .focus, .categories, .projects, .privacy]),
@@ -161,7 +161,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let w = FrontPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
                                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
-            w.title = String(localized: "Réglages de Touch Present")
+            w.title = String(localized: "Réglages de Leurenn")
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
@@ -556,7 +556,7 @@ private struct SettingsDetail: View {
         }
     }
 
-    // MARK: Touch Present
+    // MARK: Leurenn
 
     /// Préférence activée d'origine, rangée sous sa clé.
     private func flag(_ key: String) -> Binding<Bool> {
@@ -568,7 +568,7 @@ private struct SettingsDetail: View {
         Section("Langue") { LanguageSetting() }
             .settingsAnchor("Langue")
         Section("Démarrage") {
-            Toggle("Ouvrir Touch Present au démarrage du Mac", isOn: Binding(
+            Toggle("Ouvrir Leurenn au démarrage du Mac", isOn: Binding(
                 get: { SMAppService.mainApp.status == .enabled },
                 set: { on in
                     if on { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() }
@@ -578,6 +578,14 @@ private struct SettingsDetail: View {
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
             .settingsAnchor("Démarrage")
+        Section {
+            LinkSettings()
+        } header: {
+            Text("iPhone")
+        } footer: {
+            Text("Par Tailscale, l'iPhone retrouve ce Mac hors de votre Wi-Fi, si Tailscale est allumé sur les deux. Éteint, ce Mac ne répond que sur le réseau local. La liaison reste chiffrée dans les deux cas.")
+        }
+            .settingsAnchor("iPhone")
         Section {
             IrisSetting()
             Toggle(String(localized: "Dock Îlots au bord droit de l'écran") + Shortcut.dock.hint, isOn: bind(\.dockEnabled))
@@ -636,7 +644,7 @@ private struct SettingsDetail: View {
         }
             .settingsAnchor("Version installée")
         if let release = updater.available {
-            Section("Touch Present \(release.version) est disponible") {
+            Section("Leurenn \(release.version) est disponible") {
                 ReleaseNotesView(markdown: AppLanguage.notes(release.notes))
                     .frame(maxHeight: 260)
                 Button("Installer et relancer") { updater.install(release) }
@@ -662,7 +670,7 @@ private struct SettingsDetail: View {
             }
             Button("Ouvrir le lanceur maintenant") { LauncherController.shared.show() }
         } footer: {
-            Text("Tapez le nom d'une app, d'une commande de Touch Present, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête.")
+            Text("Tapez le nom d'une app, d'une commande de Leurenn, d'un réglage du Mac ou d'un fichier. ↑↓ pour choisir, ↩ pour ouvrir, ⌘↩ pour afficher dans le Finder, ⌘1 à ⌘9 pour aller vite. Ce que vous ouvrez souvent remonte en tête.")
         }
             .settingsAnchor("Ouvrir le lanceur")
         Section {
@@ -1049,6 +1057,14 @@ private struct SettingsDetail: View {
             Text("Post-it, tâches, journal, comptes rendus et facturation sont de simples fichiers Markdown : choisissez un dossier synchronisé (Google Drive, iCloud Drive, Dropbox…) pour les retrouver partout.")
         }
             .settingsAnchor("Dossier")
+        Section {
+            Toggle("Rappeler une tâche à son heure", isOn: bind(\.taskReminders))
+            Button("Ouvrir la liste") { TodoPanelController.shared.show() }
+        } header: {
+            Text(verbatim: Shortcut.todo.titled(String(localized: "Tâches")))
+        } footer: {
+            Text("Écrivez comme vous parlez : « Envoyer le devis vendredi à 14h #refonte !! ». L'échéance, l'heure, la répétition, le projet et la priorité sont reconnus. Pendant une présentation, les rappels attendent la fin. Dans « Tâches.md », les dates suivent l'écriture du module Tasks d'Obsidian.")
+        }
     }
 
     @ViewBuilder private var dictation: some View {
@@ -1061,7 +1077,7 @@ private struct SettingsDetail: View {
                 Text("Une touche seule demande l'autorisation « Surveillance de l'entrée ».")
                     .font(.system(size: 11)).foregroundStyle(.orange)
             }
-            Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule. ⇥ pendant la dictée : corriger, mettre en e-mail ou en liste, traduire, créer un post-it ou chercher dans le lanceur.")
+            Text("Maintenez et parlez, relâchez pour coller. Un appui bref passe en mains libres ; Échap annule. ⇥ pendant la dictée : corriger, mettre en e-mail ou en liste, traduire, créer un post-it ou une tâche, ou chercher dans le lanceur.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
         }
             .settingsAnchor("Raccourci")
@@ -1118,6 +1134,7 @@ private struct SettingsDetail: View {
             Toggle("Résumé par Apple Intelligence", isOn: bind(\.meetingSummary))
             Toggle("Sinon, résumer avec Claude ou Gemini (la transcription leur est envoyée)", isOn: bind(\.meetingOnlineSummary))
             Toggle("Créer un post-it avec les actions à faire", isOn: bind(\.meetingTasksPostIt))
+            Toggle("Ajouter les actions à ma liste de tâches", isOn: bind(\.meetingTasksList))
             Toggle("Garder l'audio (m4a)", isOn: bind(\.keepMeetingAudio))
             HStack {
                 Button("Comptes rendus") { DictationHistoryController.shared.show(tab: 1) }
@@ -1712,7 +1729,7 @@ struct ShortcutsEditor: View {
 // MARK: - Export de l'historique
 
 enum HistoryExport {
-    /// Écrit les 90 derniers jours en CSV dans « Touch Present/Exports » et l'affiche dans le Finder.
+    /// Écrit les 90 derniers jours en CSV dans « Leurenn/Exports » et l'affiche dans le Finder.
     static func run() {
         let tracker = ActivityTracker.shared
         let segments = PeriodStats.lastDays(90, today: tracker.log, todaySegments: tracker.segments)
@@ -1848,7 +1865,7 @@ private struct LibrariesSettings: View {
         } header: {
             Text("Vos bibliothèques")
         } footer: {
-            Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Touch Present garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers. Un fichier ajouté, modifié ou supprimé est pris en compte tout seul, en quelques secondes.")
+            Text("Dans le lanceur : « ? » puis votre question cherche partout ; le mot-clé suivi d'une espace cherche dans une seule bibliothèque. Leurenn garde seulement un index local, sur ce Mac ; retirer une bibliothèque efface son index, jamais vos fichiers. Un fichier ajouté, modifié ou supprimé est pris en compte tout seul, en quelques secondes.")
         }
             .settingsAnchor("Vos bibliothèques")
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -2097,6 +2114,8 @@ private struct AISettings: View {
     @AppStorage("answerWeb") private var answerWeb = true
     @AppStorage("answerVisuals") private var answerVisuals = true
     @AppStorage("answerProjects") private var answerProjects = true
+    @AppStorage("chatEnabled") private var chatEnabled = true
+    @AppStorage("chatInstructions") private var chatInstructions = ""
     @AppStorage("answerLinks") private var answerLinks = true
     @AppStorage("answerProvider") private var answerProvider = "claude"
     @AppStorage("visionProvider") private var visionProvider = "auto"
@@ -2141,7 +2160,7 @@ private struct AISettings: View {
                         .help(String(localized: "Pour une question posée depuis le lanceur sans passage à l'appui, Claude peut lancer jusqu'à \(ClaudeConfig.webSearchCount) recherches sur le Web et cite les pages. Anthropic facture chaque recherche environ 1 centime de dollar, en plus de la réponse."))
                 }
                 Toggle("Dessiner des schémas et des graphiques", isOn: $answerVisuals)
-                    .help(String(localized: "Quand un dessin se comprend mieux qu'un texte, l'IA écrit un schéma Mermaid et Touch Present le dessine sur ce Mac. Demandez-le aussi vous-même : « fais-moi le schéma de… »."))
+                    .help(String(localized: "Quand un dessin se comprend mieux qu'un texte, l'IA écrit un schéma Mermaid et Leurenn le dessine sur ce Mac. Demandez-le aussi vous-même : « fais-moi le schéma de… »."))
                 Toggle("Répondre sur mes projets (réunions, tâches, documents, agenda)", isOn: $answerProjects)
                     .help(String(localized: "Quand votre question cite un projet, des extraits de ses réunions, tâches, post-it, documents et rendez-vous partent à l'IA choisie. Avec un modèle local, rien ne sort de chez vous."))
                 LabeledContent("Modèle") {
@@ -2176,6 +2195,39 @@ private struct AISettings: View {
         }
 
         if answersEnabled { modeSection }
+
+        Section {
+            Toggle("Discuter avec l'IA dans une fenêtre", isOn: $chatEnabled)
+                .onChange(of: chatEnabled) { _ in
+                    ShortcutStore.shared.register(.chat)
+                    NotificationCenter.default.post(name: .settingsChanged, object: nil)
+                }
+            if chatEnabled {
+                // Avec les réponses du lanceur, les clés se règlent dans la section du dessus.
+                if !answersEnabled {
+                    KeyField(.claude, optional: true)
+                    KeyField(.google, optional: true)
+                }
+                LabeledContent("Ce que l'IA doit savoir de vous") {
+                    TextField("", text: $chatInstructions, prompt: Text("Je suis architecte, réponds court…"), axis: .vertical).lineLimit(2...6).labelsHidden().frame(width: 330)
+                }
+                .help(String(localized: "Ajouté à chaque message de vos discussions."))
+                LabeledContent("Historique") {
+                    HStack {
+                        Button("Ouvrir les discussions") { ChatWindowController.shared.show() }
+                        Button("Afficher les fichiers") {
+                            try? FileManager.default.createDirectory(at: ChatStore.folder, withIntermediateDirectories: true)
+                            NSWorkspace.shared.open(ChatStore.folder)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Discussions")
+        } footer: {
+            Text("Une fenêtre pour échanger longuement avec Claude, Gemini ou un modèle local : images, documents, schémas, recherche Web. Le modèle se choisit sous chaque message et les clés sont celles de cette page. L'historique reste sur ce Mac ; à chaque message, la discussion repart au modèle choisi, avec ses images récentes. Un titre court est demandé au même fournisseur après la première réponse.")
+        }
+            .settingsAnchor("Discussions")
 
         Section {
             LabeledContent("Fournisseur") {
@@ -2314,7 +2366,7 @@ private struct AISettings: View {
 
         Section {
         } footer: {
-            Text("Les clés API restent dans le Trousseau Apple, jamais dans les préférences ni dans le dépôt. Le Trousseau iCloud (synchronisé entre vos appareils) n'est ouvert par macOS qu'aux apps signées avec un compte développeur Apple ; sinon la clé reste dans le trousseau de ce Mac, sauvegardé par Time Machine. Vous la retrouvez dans l'app Mots de passe, sous « Touch Present ».")
+            Text("Les clés API restent dans le Trousseau Apple, jamais dans les préférences ni dans le dépôt. Le Trousseau iCloud (synchronisé entre vos appareils) n'est ouvert par macOS qu'aux apps signées avec un compte développeur Apple ; sinon la clé reste dans le trousseau de ce Mac, sauvegardé par Time Machine. Vous la retrouvez dans l'app Mots de passe, sous « Leurenn ».")
         }
     }
 

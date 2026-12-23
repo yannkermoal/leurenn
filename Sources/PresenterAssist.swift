@@ -2,22 +2,6 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Mots ramenés à leur forme simple : minuscules, sans accents ni ponctuation.
-enum SpeechText {
-    static func words(_ text: String) -> [String] {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_FR"))
-            .lowercased()
-            .split { !$0.isLetter && !$0.isNumber }
-            .map(String.init)
-    }
-
-    /// Petits mots sans valeur pour reconnaître une phrase.
-    static let stopWords: Set<String> = ["les", "des", "une", "est", "que", "qui", "pour", "par", "dans", "sur", "avec",
-                                         "pas", "plus", "son", "ses", "aux", "the", "and", "for", "you", "with", "this",
-                                         "that", "nous", "vous", "ils", "elle", "mais", "donc", "car", "aussi", "tout",
-                                         "cette", "ces", "leur", "leurs", "ont", "sont", "fait", "comme"]
-}
-
 /// Diapos qui suivent la voix : quand vous prononcez la fin de la diapo (la fin de ses notes de l'orateur,
 /// sinon de son texte), la suivante s'affiche. V dans le diaporama.
 final class VoiceFollow {

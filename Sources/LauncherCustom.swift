@@ -80,7 +80,7 @@ final class LauncherCustom: ObservableObject {
         return entries[id]?.hotkey.flatMap { KeyCombo(string: $0) }
     }
 
-    /// Donne un raccourci (nil : le retire). S'il sert déjà dans Touch Present, ne change rien et renvoie à quoi.
+    /// Donne un raccourci (nil : le retire). S'il sert déjà dans Leurenn, ne change rien et renvoie à quoi.
     @discardableResult
     func setHotkey(_ combo: KeyCombo?, for id: String, title: String) -> String? {
         if let shortcut = Self.builtIn(id) {

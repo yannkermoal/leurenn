@@ -38,7 +38,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Relance Touch Present (après un changement de langue).
+    /// Relance Leurenn (après un changement de langue).
     static func relaunch() {
         let pid = ProcessInfo.processInfo.processIdentifier
         let path = Bundle.main.bundleURL.path
@@ -63,7 +63,7 @@ struct LanguageSetting: View {
     @ViewState private var changed = false
 
     var body: some View {
-        Picker("Langue de Touch Present", selection: $chosen) {
+        Picker("Langue de Leurenn", selection: $chosen) {
             ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
         }
         .onChange(of: chosen) { value in

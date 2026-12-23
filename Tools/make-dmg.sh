@@ -1,6 +1,6 @@
 #!/bin/bash
 # Image disque d'installation : l'app, un raccourci vers Applications et une flèche entre les deux.
-# Usage : Tools/make-dmg.sh "build/Touch Present.app" build/TouchPresent-x.y.dmg
+# Usage : Tools/make-dmg.sh "build/Leurenn.app" build/Leurenn-x.y.dmg
 set -euo pipefail
 APP="$1"
 DMG="$2"

@@ -20,6 +20,9 @@ final class PresentationTimer {
         return min(1, elapsed / (Double(totalMinutes * 60) + bonus))
     }
 
+    /// Temps restant du compte à rebours, négatif une fois dépassé (nil pour un chronomètre).
+    var remaining: TimeInterval? { isCountdown ? Double(totalMinutes * 60) + bonus - elapsed : nil }
+
     func addTime(_ seconds: TimeInterval) {
         guard isCountdown else { return }
         bonus += seconds

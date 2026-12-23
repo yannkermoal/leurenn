@@ -11,9 +11,7 @@ final class PrompterModel: ObservableObject {
     static let shared = PrompterModel()
 
     static var fileURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Touch Present", isDirectory: true)
-            .appendingPathComponent("Prompteur.md")
+        AppName.support.appendingPathComponent("Prompteur.md")
     }
     static let sample = String(localized: """
     Bonjour à toutes et à tous.
@@ -25,7 +23,7 @@ final class PrompterModel: ObservableObject {
     ⌘E : modifier le texte. ✦ : l'IA prépare les questions probables du public. ⇥ : retrouver une réponse. Échap ou ⌃⌥E : fermer.
     """)
     /// Ligne qui sépare vos notes des questions préparées par l'IA (tout ce qui suit est remplacé à chaque préparation).
-    static let questionsMarker = "──── Questions probables ────"
+    static let questionsMarker = PrompterCard.marker
     /// Ligne qui donne le document à l'appui d'une réponse, sous « R : ».
     static let sourcePrefix = "Source : "
 
@@ -62,6 +60,7 @@ final class PrompterModel: ObservableObject {
     /// Questions du public dont la réponse a déjà été demandée d'avance.
     var audienceTried: Set<Int> = []
     var heardWatch: AnyCancellable?
+    var troubleWatch: AnyCancellable?
     /// Réponses demandées d'office pour des questions entendues, depuis l'ouverture du prompteur.
     var heardAsked = 0
 
@@ -194,56 +193,10 @@ final class PrompterModel: ObservableObject {
         return prompt
     }
 
-    static let questionPattern = "^(?:Q|Question)\\s*\\d*\\s*[:.\\-–]\\s*"
+    static let questionPattern = PrompterCard.questionPattern
 
-    /// Réponse de l'IA, ou texte déjà enregistré → cartes (tolère « **Q :** », « Q. », « Question : »…).
-    /// La ligne « S : [2] » de l'IA désigne le passage 2 de `sources` ; dans le texte enregistré,
-    /// « Source : Tarifs.pdf, p. 3 » se relit telle quelle.
-    static func cards(from raw: String, sources: [String] = []) -> [PrompterCard] {
-        var cards: [PrompterCard] = []
-        var question: String?
-        var answer: String?
-        var source = ""
-        var afterSource = false
-        func flush() {
-            if let q = question, let a = answer, !q.isEmpty, !a.isEmpty { cards.append(PrompterCard(question: q, answer: a, source: source)) }
-            question = nil
-            answer = nil
-            source = ""
-            afterSource = false
-        }
-        let rPattern = "^(?:R|Réponse|A|Answer)\\s*\\d*\\s*[:.\\-–]\\s*"
-        let sPattern = "^(?:S|Sources?)\\s*:\\s*"
-        for rawLine in raw.components(separatedBy: .newlines) {
-            let line = rawLine.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespaces)
-            if line == questionsMarker { continue }
-            if let range = line.range(of: questionPattern, options: [.regularExpression, .caseInsensitive]) {
-                flush()
-                question = String(line[range.upperBound...])
-            } else if let range = line.range(of: rPattern, options: [.regularExpression, .caseInsensitive]), question != nil, answer == nil {
-                answer = String(line[range.upperBound...])
-            } else if let range = line.range(of: sPattern, options: [.regularExpression, .caseInsensitive]), answer != nil {
-                source = Self.source(String(line[range.upperBound...]), among: sources)
-                afterSource = true
-            } else if !line.isEmpty, answer != nil, !afterSource {
-                answer! += " " + line
-            }
-        }
-        flush()
-        return cards
-    }
-
-    /// « [2] » → la source du passage 2 ; « aucune » → rien ; sans liste de passages, le texte lui-même.
-    static func source(_ value: String, among sources: [String]) -> String {
-        let text = value.trimmingCharacters(in: .whitespaces)
-        if sources.isEmpty {
-            let none = ["aucune", "aucun", "none", "-", "—", ""]
-            return none.contains(text.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))) || text.hasPrefix("[") ? "" : text
-        }
-        guard let digits = text.range(of: "\\d+", options: .regularExpression), let number = Int(text[digits]),
-              sources.indices.contains(number - 1) else { return "" }
-        return sources[number - 1]
-    }
+    /// Réponse de l'IA, ou texte déjà enregistré → cartes.
+    static func cards(from raw: String, sources: [String] = []) -> [PrompterCard] { PrompterCard.list(from: raw, sources: sources) }
 
     /// Les cartes telles qu'elles sont écrites à la suite de vos notes.
     static func block(_ cards: [PrompterCard]) -> String {
@@ -304,7 +257,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         installMonitors()
         model.watchAudience()
         model.watchHeard()
-        if PrompterListener.startsWithPrompter { PrompterListener.shared.start() }
+        if PrompterListener.startsWithPrompter { PrompterListener.shared.listen("prompter", to: [.computer]) }
     }
 
     /// Ouvre le prompteur sur le panneau des réponses (commande du lanceur).
@@ -318,7 +271,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         model.closeAnswers()
         model.stopWatchingAudience()
         model.stopWatchingHeard()
-        PrompterListener.shared.stop()
+        PrompterListener.shared.release("prompter")
         PrompterListener.shared.clear()
         removeMonitors()
         panel?.orderOut(nil)
@@ -521,8 +474,8 @@ struct PrompterView: View {
                     model.prepareQuestions()
                 }
                 if !model.editing {
-                    control(listener.state == .off ? "ear" : "ear.fill", active: listener.isOn,
-                            help: listener.state == .off
+                    control(listener.uses("prompter") ? "ear.fill" : "ear", active: listener.isOn && listener.uses("prompter"),
+                            help: !listener.uses("prompter")
                                 ? "Écouter le son de l'ordinateur : chaque question entendue affiche sa réponse (⌘L)"
                                 : "Arrêter l'écoute du son de l'ordinateur (⌘L)") {
                         model.toggleListening()

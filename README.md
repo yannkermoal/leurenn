@@ -1,10 +1,13 @@
-# Touch Present
+# Leurenn
 
 **L'outil de présentation tout-en-un pour Mac** : dessinez sur l'écran, affichez vos touches,
 capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une interface en verre
 (Liquid Glass), depuis la barre des menus.
 
-> *English: Touch Present is a free, open-source macOS menu bar app for presenters and teachers:
+*Leurenn*, « la scène » en breton, s'appelait « Touch Present » jusqu'à la version 1.28.
+Vos réglages, vos clés et vos notes sont conservés, et les dossiers « Touch Present » déjà créés gardent leur nom.
+
+> *English: Leurenn is a free, open-source macOS menu bar app for presenters and teachers:
 > draw on screen, show keystrokes, pinned & annotated screenshots, spotlight, magnifier, timer,
 > sticky notes that turn into slides, a to-do list, time tracking, on-device voice dictation, meeting transcription
 > and a launcher with AI answers. The interface is available in English and French.*
@@ -14,7 +17,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 ![Gratuit](https://img.shields.io/badge/prix-gratuit-brightgreen)
 
-![Touch Present : panneau, réglages, barre de dessin, post-it, tâches, minuteur et touches](docs/screenshot.png)
+![Leurenn : panneau de contrôle et discussion avec l'IA](docs/screenshot.png)
 
 ## Fonctionnalités
 
@@ -70,13 +73,21 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   vos mots en dessous. Traduction d'Apple, sur ce Mac (macOS 26 ou plus récent) ; désactivée par défaut, dans
   Réglages › Projecteur, loupe, minuteur.
 - **Télécommande sur iPhone** : scannez le QR code, une page s'ouvre sur le téléphone (même Wi-Fi, rien à installer) :
-  diapo suivante ou précédente (diaporama de Touch Present, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
-  sous-titres. Un code secret dans l'adresse protège l'accès.
+  diapo suivante ou précédente (diaporama de Leurenn, Keynote, PowerPoint, PDF…), notes, minuteur, dessin,
+  sous-titres. Un code secret dans l'adresse protège l'accès. Une **app iPhone** est en préparation, reliée au Mac par
+  le même QR code et une liaison chiffrée, en Wi-Fi ou par Tailscale : mode écoute, lecture de vos bibliothèques,
+  post-it et tâches partagés en direct, répétition. Avec votre clé API Claude, elle répond aussi Mac éteint, et
+  l'Apple Watch écoute et affiche les réponses. Voir [`iOS/`](iOS/README.md).
+- **Mode écoute** (lanceur : « Mode écoute ») : le Mac écoute la salle (micro) ou une visio (son du Mac), repère chaque
+  question et propose une réponse à dire, d'après vos bibliothèques et ce qui vient d'être dit. Une question déjà
+  préparée dans le prompteur sort aussitôt, sans appel à l'IA. ↩ répond à ce qui vient d'être dit, Espace met en pause.
+  La fenêtre reste hors du partage d'écran. Rien n'est enregistré : la parole est transcrite sur le Mac, seules la
+  question et les dernières phrases partent à votre IA. Prévenez les personnes présentes.
 - **Questions du public** : un second QR code (Q sur les diapos, ou le lanceur) ouvre une page où la salle pose
   ses questions, anonymement, et vote pour celles des autres. Vous les voyez sur la télécommande, les plus votées
   en tête, et les marquez « répondu ». Cette page ne peut pas piloter les diapos.
 - **Enregistrement vidéo** de l'écran, avec les touches, le curseur et les dessins, le son de l'ordinateur et votre
-  micro, et si vous voulez votre caméra dans une bulle. MP4 dans Vidéos › Touch Present ; la pastille d'arrêt n'est pas filmée.
+  micro, et si vous voulez votre caméra dans une bulle. MP4 dans Vidéos › Leurenn ; la pastille d'arrêt n'est pas filmée.
 - **Montage automatique** (lanceur, « Vidéo : … ») : **zoom** façon Screen Studio sur chaque clic (la caméra
   s'approche, suit les clics rapprochés, puis recule), **version verticale** 9:16 qui suit le curseur pour les
   réseaux, et **chapitres, résumé et sous-titres** `.srt` (transcription sur ce Mac ; chapitres par Apple
@@ -95,11 +106,20 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   réduire ou déplier un post-it fait remonter ou descendre ceux du dessous. ⌥ en glissant : détacher un post-it
   seul (la pile se referme) ; ⌘ : déplacer sans aimant.
 - **Épingle** : un post-it épinglé reste au premier plan, au-dessus des apps ; les autres passent derrière.
-- **Liste de tâches** avec cases à cocher
+- **Tâches** (`⌃⌥O`) : écrivez comme vous parlez, « Envoyer le devis vendredi à 14h #refonte !! ». Échéance, heure,
+  répétition (« tous les lundis »), projet et priorité s'affichent en pastilles ; un clic sur l'une d'elles la refuse.
+  Collez une liste : une tâche par ligne, sans doublon.
+- **Rangées par échéance** : en retard, aujourd'hui, demain, 7 prochains jours, plus tard. Filtres par jour et par projet
+  (ceux de Leurenn, avec leur couleur). Chaque suppression s'annule.
+- **Rappel à l'heure dite**, avec « Marquer comme faite », « Dans une heure » et « Demain ». Pendant une présentation, il
+  attend la fin.
+- **Partout où une tâche naît** : les cases d'un post-it, les actions d'une réunion, une phrase dictée (⇥ pendant la
+  dictée), une capture du lanceur (`+` puis la tâche). « Ma journée » montre celles du jour, une session de concentration
+  peut porter sur l'une d'elles, et l'IA en découpe une grosse en étapes (seul son titre lui est envoyé).
 - Sauvegarde automatique en **Markdown** dans votre dossier cloud (Google Drive, iCloud Drive ou Dropbox,
   détecté automatiquement, modifiable dans les réglages) :
-  `Touch Present/Post-it/*.md` et `Touch Present/Tâches.md` (`- [ ]` / `- [x]`), lisibles partout,
-  par exemple dans Obsidian
+  `Leurenn/Post-it/*.md` et `Leurenn/Tâches.md` (`- [ ]` / `- [x]`), lisibles partout,
+  par exemple dans Obsidian. Les dates suivent l'écriture de son module Tasks (`📅 2026-12-24 ⏰ 14:30 🔁 every week ⏫`)
 
 ### Temps et concentration (inspiré de Rize)
 - **Suivi automatique** du temps passé dans chaque app, classée par catégorie (code, design, documents,
@@ -116,10 +136,10 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Projets et facturation** : un projet regroupe des règles (site « github.com/client », app ou mot du
   titre de fenêtre), un client et un taux horaire. Le temps est compté automatiquement, chaque bloc
   peut être réattribué à la main, et l'export produit une synthèse Markdown et un relevé CSV
-  (`Touch Present/Facturation/`)
+  (`Leurenn/Facturation/`)
 - **Tout le projet au même endroit** : donnez-lui un ou plusieurs dossiers ; ses documents, réunions, tâches, post-it et
   rendez-vous se retrouvent sur sa page, dans le lanceur
-- **Synthèse du jour en Markdown** dans `Touch Present/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
+- **Synthèse du jour en Markdown** dans `Leurenn/Journal/AAAA-MM-JJ.md` (projets, chronologie détaillée)
 - **Réglages comme dans Rize** : horaires de travail (jours, début, fin) en dehors desquels rien n'est noté,
   objectifs du jour (temps actif, concentration) affichés dans Ma journée, délai d'inactivité (et un délai plus
   long pendant les visios et vidéos), durée minimale d'un bloc de concentration et interruption tolérée,
@@ -149,14 +169,14 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Enregistrement des appels et réunions** (`⌃⌥M`) : votre micro (« Moi ») et le son de l'ordinateur
   (« Participants ») sont enregistrés, transcrits avec horodatage, puis résumés par Apple Intelligence
   (synthèse, décisions, actions), ou à défaut par Claude ou Gemini si vous l'autorisez. Les actions deviennent
-  des tâches dans un nouveau post-it. Le compte rendu Markdown et l'audio (m4a) vont dans `Touch Present/Réunions/`.
-- **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Touch Present
+  des tâches dans un nouveau post-it. Le compte rendu Markdown et l'audio (m4a) vont dans `Leurenn/Réunions/`.
+- **Détection des appels** : quand Zoom, Meet, Teams, FaceTime, Slack… utilisent le micro, Leurenn
   propose d'enregistrer
 
 ### Lanceur (façon Raycast)
 - **⌘Espace** (si Spotlight ne l'utilise pas ; sinon ⇧⌘Espace, réglable) : une palette en verre au centre de l'écran. Tapez, ↑↓, ↩.
 - **Recherche floue** des apps (« vsc » pour Visual Studio Code, le nom anglais marche aussi), des commandes
-  de Touch Present, des rubriques des Réglages Système, des dossiers et des fichiers (Spotlight).
+  de Leurenn, des rubriques des Réglages Système, des dossiers et des fichiers (Spotlight).
   Ce que vous ouvrez souvent remonte en tête. ⌘↩ : afficher dans le Finder · ⌘1 à ⌘9 : ouvrir directement.
 - **Écran vide** : vos favoris (⌘P sur une app, une commande ou un texte), ce que vous lancez le plus, les apps
   ouvertes récemment, puis les commandes.
@@ -174,10 +194,12 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 - **Créer un rendez-vous en l'écrivant** : « déjeuner avec Paul jeudi 12 h 30 », « réunion budget demain 14h-15h30 »,
   « lunch with Paul Thursday 12:30 ». La date comprise s'affiche avant de valider ; ↩ l'ajoute à votre calendrier par
   défaut, et le message qui suit permet de l'annuler. Désactivable dans Réglages › Lanceur.
-- **Fiche avant un rendez-vous** : dix minutes avant (réglable), Touch Present propose une fiche : la dernière réunion
+- **Fiche avant un rendez-vous** : dix minutes avant (réglable), Leurenn propose une fiche : la dernière réunion
   sur le sujet et ce qui y a été décidé, les tâches encore ouvertes, les documents récents. Rien n'est proposé s'il n'a
   rien trouvé, ni pendant un diaporama ou un partage d'écran. Aussi dans le menu ⌥ d'un rendez-vous. La fiche se fait
   sur ce Mac, sans IA ; ⌥↩ demande à l'IA de vous préparer. Désactivable dans Réglages › Réunions.
+- **Tâches au clavier** : `+` puis votre phrase ajoute une tâche (↩), et ⌘↩ en enchaîne une autre. Sur une tâche : ↩ la
+  coche, ⌘↩ la reporte à demain, ⌥ montre le reste, dont une session de concentration dessus.
 - **Page d'un projet** : tapez son nom (ou celui du client) pour voir ses prochains rendez-vous, ses tâches ouvertes, ses
   réunions, ses documents, ses post-it et le temps passé. Sur la page, la saisie cherche dans tout le projet. Chaque ligne dit
   pourquoi elle est là : dossier du projet, mot cité (nom, client, mot-clé) ou réunion enregistrée pendant un rendez-vous du
@@ -207,7 +229,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   projet, ⌥↩ fait le point. Ces éléments partent alors au service d'IA choisi (rien ne sort avec un modèle local) ;
   désactivable dans Réglages › IA.
 - **Réponses en images** : quand un dessin se comprend mieux qu'un texte (ou si vous le demandez : « fais-moi le
-  schéma de… », « compare en tableau… »), l'IA l'écrit en Mermaid et Touch Present le dessine sur le Mac, sans page
+  schéma de… », « compare en tableau… »), l'IA l'écrit en Mermaid et Leurenn le dessine sur le Mac, sans page
   Web : organigrammes, séquences, états, cartes mentales, frises, barres, courbes, camemberts et tableaux. Chaque
   dessin s'épingle à l'écran, se copie en image ou en code Mermaid. Réglage « Dessiner des schémas et des graphiques ».
 - **Météo** : « météo Lyon », « météo samedi » affiche la prévision sur sept jours, heure par heure, sans IA ; dans une
@@ -224,7 +246,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   ⌃C interrompt (deux fois : arrêt forcé), ⌃D termine une saisie, ⌘↩ ouvre dans l'app Terminal. Chaque commande a un vrai terminal : `ssh`, `sudo`, `python`… restent dans le lanceur, où l'on répond à leurs questions ligne par ligne (un mot de passe est saisi masqué et n'entre pas dans l'historique). Un programme qui dessine un menu (Claude Code sur un serveur, par exemple) reçoit aussi ↑ ↓ ← → ⇥, Espace et Échap quand rien n'est tapé. Seuls les programmes plein écran (vim, top, tmux…) vont directement dans l'app Terminal. Depuis la recherche,
   ⇥ exécute ce que vous avez tapé comme une commande. Le terminal reprend votre environnement zsh (PATH,
   variables, alias), lu une seule fois à la première ouverture du lanceur. Pour lire les mêmes dossiers
-  protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Touch Present
+  protégés que l'app Terminal (Mail, Messages…), donnez l'**Accès complet au disque** à Leurenn
   (commande « Accès complet au disque pour le terminal »).
 - **Agents de code** : Claude Code, opencode, Codex et Gemini CLI apparaissent dans le lanceur s'ils sont
   installés, et s'ouvrent dans l'app Terminal, dans le dossier courant. Leurs formes non interactives
@@ -245,7 +267,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   sur ce Mac, seulement dans les apps que vous choisissez (Réglages › Presse-papiers). Retrouvez ensuite
   « le devis Durand » ou « le tableau de mardi » dans le lanceur. Aucune image gardée, rien ne quitte le Mac,
   fenêtres de mots de passe et navigation privée ignorées, effacé après 1, 7 ou 30 jours.
-- **Corriger l'erreur à l'écran** : entourez une erreur, Touch Present lit son texte et ouvre Claude Code
+- **Corriger l'erreur à l'écran** : entourez une erreur, Leurenn lit son texte et ouvre Claude Code
   (ou Codex, ou Gemini CLI) dans le dossier de votre projet avec la capture ; l'agent explique la cause et
   montre le correctif avant de toucher un fichier.
 - **Serveurs localhost** : les ports en écoute, avec le dossier du projet et le framework ; ↩ ouvre dans le
@@ -324,6 +346,19 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   avec ses annotations ; la capture épinglée se ferme et reste dans le presse-papiers.
 - **Raccourcis par app** : un raccourci ouvre l'app, ou la masque si elle est déjà devant.
 
+### Discussions avec l'IA (⌃⌥I)
+- **Une fenêtre pour échanger longuement** avec Claude, Gemini (avec votre propre clé) ou un modèle local. Le modèle se
+  choisit sous chaque message. La réponse s'écrit au fil de l'eau ; on peut l'arrêter, la refaire, corriger sa dernière
+  question ou repartir d'un message dans une nouvelle discussion.
+- **Images et documents** : collez, glissez ou capturez une zone de l'écran ; joignez un PDF, un fichier Word ou texte.
+  L'IA lit les images, elle n'en fabrique pas.
+- **Schémas, graphiques, tableaux et code** dessinés dans la réponse. Une galerie réunit les images envoyées et les schémas.
+- **Historique** : discussions classées par date, titre automatique, recherche dans tous les messages, épinglage,
+  export en Markdown, suppression annulable. Il reste sur ce Mac.
+- **Recherche Web et réflexion longue** avec Claude ; **vos bibliothèques**, seulement dans les discussions où vous le demandez.
+- Une réponse du lanceur se continue en discussion. À chaque message, la discussion repart au modèle choisi, avec ses
+  images récentes : avec une clé, une longue discussion coûte plus cher. Désactivable dans Réglages › IA.
+
 ### Dock « Îlots » (⌃⌥B)
 
 - Un rail en gouttes de verre au bord droit de l'écran : l'**activité en direct** en haut
@@ -349,7 +384,7 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
   interrupteurs : Général, Lanceur, Presse-papiers, Mises à jour,
   Touches, Curseur, Dessin, Projecteur, Post-it, Dictée, Réunions, Suivi du temps, Concentration,
   Catégories, Projets, Confidentialité
-- **Mises à jour automatiques** : Touch Present vérifie chaque jour les versions publiées sur GitHub, télécharge
+- **Mises à jour automatiques** : Leurenn vérifie chaque jour les versions publiées sur GitHub, télécharge
   la nouvelle version en arrière-plan, prévient par une notification du Mac, puis l'installe à l'arrêt ou au
   redémarrage du Mac (ou tout de suite, d'un clic). Après une mise à jour, les nouveautés s'affichent.
 - **VoiceOver** : les boutons, les interrupteurs et les lignes du lanceur ont un nom lisible par le lecteur d'écran du Mac.
@@ -359,8 +394,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 ## Installation
 
 ### Télécharger
-1. Téléchargez `TouchPresent-x.y.dmg` dans les [Releases](../../releases) et ouvrez-le.
-2. Glissez **Touch Present** sur **Applications**. Ou ouvrez-la directement depuis l'image disque :
+1. Téléchargez `Leurenn-x.y.dmg` dans les [Releases](../../releases) et ouvrez-le.
+2. Glissez **Leurenn** sur **Applications**. Ou ouvrez-la directement depuis l'image disque :
    elle propose de se ranger toute seule dans Applications (une version déjà installée est remplacée,
    vos réglages et post-it sont conservés), se relance et éjecte l'image.
    L'app est signée et notariée par Apple : elle s'ouvre sans avertissement. Les mises à jour
@@ -371,8 +406,8 @@ capturez et annotez une zone, mettez en valeur votre curseur… le tout dans une
 Il suffit des outils en ligne de commande d'Apple (`xcode-select --install`), Xcode n'est pas nécessaire.
 
 ```bash
-git clone https://github.com/yannkermoal/touch-present.git
-cd touch-present
+git clone https://github.com/yannkermoal/leurenn.git
+cd leurenn
 ./build.sh install    # compile, copie dans /Applications et lance
 ```
 
@@ -389,6 +424,7 @@ cd touch-present
 | Accessibilité | coller la dictée, ranger les fenêtres, raccourcis de texte, télécommande | Réglages Système › Confidentialité et sécurité |
 | Caméra | bulle de la caméra pendant un enregistrement vidéo (facultatif) | demandée à la première utilisation |
 | Calendrier (facultatif) | « Mon agenda », fiche avant un rendez-vous, rendez-vous créés depuis le lanceur | demandé à la première ouverture de l'agenda |
+| Notifications (facultatif) | rappels des tâches, mises à jour | demandé dès qu'une tâche a une heure |
 | Reconnaissance vocale | modèle « Apple · Dictée » seulement | demandée à la première utilisation |
 | Accès complet au disque (facultatif) | terminal du lanceur : lire les dossiers protégés comme l'app Terminal | Réglages Système › Confidentialité et sécurité |
 
@@ -446,10 +482,10 @@ une autre de ses actions, et affiche partout le raccourci du moment (menu, dock,
 
 ## Confidentialité
 
-Touch Present ne se connecte à rien : pas de compte, pas de statistiques.
+Leurenn ne se connecte à rien : pas de compte, pas de statistiques.
 Les touches affichées ne sont jamais enregistrées. Post-it et tâches sont de simples fichiers dans
 le dossier de votre choix.
-L'historique reste sur ce Mac (`~/Library/Application Support/Touch Present/Activité`, avec
+L'historique reste sur ce Mac (`~/Library/Application Support/Leurenn/Activité`, avec
 `Projets.json`) ; seules la synthèse du jour et la facturation, si vous les exportez, vont dans votre
 dossier cloud. Les adresses sont gardées sans paramètres (pas de jetons). Les apps ignorées et la
 navigation privée de Chrome ne sont jamais détaillées. L'historique détaillé se coupe, le suivi se met
@@ -461,7 +497,8 @@ change de la BCE pour la calculatrice (désactivable). Le moniteur système ne d
 (api.ipify.org) que si vous cliquez dessus. Les bibliothèques sont indexées sur ce Mac ; les
 services d'IA ne sont appelés que si vous les activez dans Réglages › IA, et ne reçoivent que des passages
 et votre question (un serveur local garde tout chez vous). Une question sur un projet, ou la préparation d'un rendez-vous
-par l'IA, envoie aussi des extraits de ses réunions, tâches, post-it et rendez-vous (désactivable). L'offre gratuite de Google AI Studio permet à
+par l'IA, envoie aussi des extraits de ses réunions, tâches, post-it et rendez-vous (désactivable). Les discussions sont
+gardées sur ce Mac ; chaque message envoie la discussion et ses pièces jointes au modèle choisi. L'offre gratuite de Google AI Studio permet à
 Google d'utiliser ces textes pour améliorer ses produits.
 
 ## Code
@@ -473,6 +510,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 |---|---|
 | `AppDelegate.swift`, `AppMover.swift` | icône de la barre des menus, raccourcis globaux, premier lancement, rangement dans Applications |
 | `Panel.swift`, `Glass.swift`, `Nacre.swift` | panneau de contrôle, éléments en verre et style Nacre noire |
+| `ChatStore.swift`, `ChatWire.swift`, `ChatModel.swift`, `ChatView.swift`, `ChatComposer.swift`, `ChatText.swift` | discussions avec l'IA : historique, requêtes, fenêtre, saisie et mise en forme |
 | `Dock.swift`, `Shortcuts.swift` | dock « Îlots » et ses notifications, fenêtre des raccourcis |
 | `Library.swift`, `FolderWatcher.swift`, `ImageIndex.swift`, `LinkedPassages.swift`, `Terminal.swift`, `TerminalScreen.swift` | bibliothèques (index local SQLite FTS5, mis à jour quand un fichier change, filtre par date, documents liés par le sens, images lues sur ce Mac), terminal du lanceur et agents de code |
 | `DeepAnswer.swift`, `Reranker.swift`, `SearchBench.swift` | modes de réponse Étendu et Expert, reranker, mesure de la recherche |
@@ -481,6 +519,10 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `SecureInput.swift` | détecte la saisie sécurisée qui bloque les raccourcis |
 | `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift`, `CaptionTranslation.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct et leur traduction |
 | `Diagram.swift`, `DataChart.swift`, `SlideFigure.swift` | schémas, graphiques et tableaux, dans les réponses et sur les diapos |
+| `ListeningMode.swift`, `Suggestions.swift` | mode écoute : fenêtre, questions entendues, réponses proposées |
+| `RemoteLink.swift`, `NoteFormat.swift`, `Slides.swift`, `AnswerText.swift`, `TaskInfo.swift`, `TaskEntry.swift` | communs avec l'app iPhone : liaison chiffrée, format des post-it et des tâches, dates, projets et phrases des tâches, diapos, texte des réponses |
+| `Ear.swift`, `Hearing.swift`, `VaultFiles.swift`, `NoteSync.swift`, `RehearsalStats.swift` | communs aussi : transcription continue, repérage des questions, documents, fusion des carnets, bilan de répétition |
+| `PhoneRoutes.swift`, `PhoneQuestions.swift`, `PhoneNotebook.swift` | ce que le Mac répond à l'iPhone : documents, questions, écoute, carnet |
 | `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone et questions du public, enregistrement vidéo, mode Démo au partage d'écran |
 | `PresenterAssist.swift` | diapos qui suivent la voix, coach en direct |
 | `VideoStudio.swift`, `SharePage.swift` | zoom automatique, version verticale, chapitres et sous-titres, page de partage |
@@ -494,7 +536,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `AreaSelector.swift`, `PinnedCapture.swift`, `Capture.swift` | captures |
 | `KeyMonitor.swift`, `KeystrokeHUD.swift`, `HotKeys.swift`, `ShortcutStore.swift` | touches, raccourcis globaux et leurs réglages |
 | `CursorView.swift`, `Effects.swift`, `Magnifier.swift`, `PresentationTimer.swift` | curseur, projecteur, loupe, minuteur |
-| `NotesStorage.swift`, `PostIts.swift`, `Todo.swift` | post-it, tâches, fichiers Markdown |
+| `NotesStorage.swift`, `PostIts.swift`, `Todo.swift`, `TodoView.swift`, `TaskReminders.swift`, `LauncherTasks.swift` | post-it, tâches (liste, fenêtre, rappels, lanceur), fichiers Markdown |
 | `Activity.swift`, `WindowContext.swift`, `Focus.swift` | suivi du temps, fenêtres et sites, sessions, pauses |
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
 | `ProjectLinks.swift`, `ProjectBrief.swift` | ce qui rattache documents, réunions, tâches, post-it et rendez-vous à un projet ; ce que l'IA en lit |
@@ -505,6 +547,8 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Transcription.swift`, `GGUFEngine.swift`, `Dictation.swift`, `DictationLogo.swift`, `Meeting.swift` | modèles et moteurs de transcription, dictée et son logo, réunions |
 | `Tools/MakeIcon.swift` | génère l'icône de l'app |
 | `Tools/make-dmg.sh`, `Tools/DiskImageLayout.swift` | image disque d'installation : fond, flèche et place des icônes |
+| `ClaudeWire.swift`, `Prompts.swift` | communs aussi : modèles et erreurs de l'API Claude, consignes données à l'IA |
+| [`iOS/`](iOS/README.md) | app iPhone et app Apple Watch (projet Xcode) |
 
 Le Liquid Glass s'affiche sur macOS 26 et plus ; avant, un flou classique le remplace.
 

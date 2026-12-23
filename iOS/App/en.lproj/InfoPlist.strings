@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "The camera reads the QR code shown by your Mac.";
+"NSLocalNetworkUsageDescription" = "Your iPhone controls your slides by talking directly to your Mac, on the same network.";
+"NSMicrophoneUsageDescription" = "The microphone is used by listening mode and rehearsals. Speech is transcribed on your iPhone, nothing is recorded.";

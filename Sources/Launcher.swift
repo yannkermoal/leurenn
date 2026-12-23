@@ -137,7 +137,7 @@ enum LauncherSources {
     /// Dossiers courants.
     static func folders() -> [LauncherItem] {
         let fm = FileManager.default
-        var list: [(String, URL)] = [(String(localized: "Notes de Touch Present"), NotesStorage.folder)]
+        var list: [(String, URL)] = [(String(localized: "Notes de Leurenn"), NotesStorage.folder)]
         for (name, dir) in [(String(localized: "Bureau"), FileManager.SearchPathDirectory.desktopDirectory), ("Documents", .documentDirectory),
                             (String(localized: "Téléchargements"), .downloadsDirectory), (String(localized: "Images"), .picturesDirectory), (String(localized: "Vidéos"), .moviesDirectory),
                             (String(localized: "Musique"), .musicDirectory)] {
@@ -152,11 +152,11 @@ enum LauncherSources {
         }
     }
 
-    /// Les fonctions de Touch Present.
+    /// Les fonctions de Leurenn.
     static func commands(_ model: LauncherModel) -> [LauncherItem] {
         func cmd(_ id: String, _ title: String, _ symbol: String, _ color: Color, _ keys: String? = nil,
                  _ keywords: [String] = [], keepsOpen: Bool = false, _ run: @escaping () -> Void) -> LauncherItem {
-            LauncherItem(id: "cmd:" + id, title: title, subtitle: "Touch Present", kind: "Commande", icon: .symbol(symbol, color),
+            LauncherItem(id: "cmd:" + id, title: title, subtitle: "Leurenn", kind: "Commande", icon: .symbol(symbol, color),
                          keywords: keywords, accessory: keys, keepsOpen: keepsOpen, run: run)
         }
         let s = Settings.shared
@@ -260,6 +260,12 @@ enum LauncherSources {
             cmd("library", String(localized: "Chercher dans mes bibliothèques"), "books.vertical.fill", .green, "?",
                 ["bibliothèque", "cours", "documentation", "doc", "rag", "notes"],
                 keepsOpen: true) { model.enterLibrary(nil) },
+        ] + (ChatConfig.enabled ? [
+            cmd("chat", String(localized: "Discuter avec l'IA"), "bubble.left.and.text.bubble.right.fill", .orange, Shortcut.chat.keysOrNil,
+                ["chat", "discussion", "conversation", "ia", "claude", "gemini", "historique", "assistant"]) { ChatWindowController.shared.show() },
+            cmd("chatNew", String(localized: "Nouvelle discussion avec l'IA"), "square.and.pencil", .orange, nil,
+                ["chat", "discussion", "conversation", "ia", "claude", "gemini", "new"]) { ChatWindowController.shared.newTalk() },
+        ] : []) + [
             cmd("draw", String(localized: "Dessiner sur l'écran"), "pencil.tip", brandColor, Shortcut.draw.keysOrNil, ["annoter", "draw"]) { OverlayManager.shared.toggleDrawing() },
             cmd("clear", String(localized: "Effacer les dessins"), "eraser.fill", brandColor, Shortcut.clear.keysOrNil) { OverlayManager.shared.clearDrawings() },
             cmd("captureZone", String(localized: "Capturer une zone"), "camera.viewfinder", .teal, Shortcut.captureZone.keysOrNil, ["capture", "screenshot", "copie d'écran"]) {
@@ -280,6 +286,11 @@ enum LauncherSources {
                 ["questions", "réponses", "anticiper", "q&a", "faq", "public", "answers"]) {
                 PrompterController.shared.showAnswers()
             },
+            cmd("listening", MainActor.assumeIsolated({ ListeningPanelController.shared.isVisible }) ? String(localized: "Arrêter le mode écoute") : String(localized: "Mode écoute : une réponse à chaque question entendue"),
+                "ear", .orange, nil,
+                ["écouter", "questions", "réponses", "réunion", "visio", "micro", "ia", "listen", "answers"]) {
+                MainActor.assumeIsolated { ListeningPanelController.shared.toggle() }
+            },
             cmd("demo", DemoMode.shared.isOn ? String(localized: "Quitter le mode Démo") : String(localized: "Mode Démo"), "play.rectangle.fill", .orange, Shortcut.demo.keysOrNil,
                 ["présentation", "partage d'écran", "démo", "presenter"]) { DemoMode.shared.toggle() },
             cmd("captureAI", String(localized: "Capture → IA : montrer une zone de l'écran"), "camera.viewfinder", .purple, nil,
@@ -293,6 +304,8 @@ enum LauncherSources {
                 PostItController.shared.alignAll()
             },
             cmd("todo", String(localized: "Liste de tâches"), "checklist", .green, Shortcut.todo.keysOrNil, ["todo", "à faire"]) { TodoPanelController.shared.toggle() },
+            cmd("tasks", String(localized: "Chercher ou ajouter une tâche"), "checklist.checked", .green, "+", ["tâche", "todo", "à faire", "ajouter", "rappel", "task", "aujourd'hui"],
+                keepsOpen: true) { model.enterTasks() },
             cmd("focus", String(localized: "Session de concentration"), "scope", .indigo, Shortcut.focus.keysOrNil, ["pomodoro", "focus", "concentration"]) {
                 FocusController.shared.toggleSession()
             },
@@ -315,13 +328,13 @@ enum LauncherSources {
             cmd("cursor", s.highlightCursor ? String(localized: "Ne plus surligner le curseur") : String(localized: "Surligner le curseur"), "cursorarrow.rays", .cyan, Shortcut.cursor.keysOrNil) {
                 Settings.shared.highlightCursor.toggle()
             },
-            cmd("settings", String(localized: "Réglages de Touch Present"), "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
+            cmd("settings", String(localized: "Réglages de Leurenn"), "gearshape.fill", .gray, "⌘,", ["préférences", "options"]) {
                 SettingsWindowController.shared.show()
             },
             cmd("updates", String(localized: "Rechercher les mises à jour"), "arrow.down.circle.fill", .blue, nil, ["update", "version"]) {
                 Updater.shared.check(manual: true)
             },
-            cmd("quit", String(localized: "Quitter Touch Present"), "power", .gray, nil, ["fermer"]) { NSApp.terminate(nil) },
+            cmd("quit", String(localized: "Quitter Leurenn"), "power", .gray, nil, ["fermer"]) { NSApp.terminate(nil) },
         ]
         for pane in SettingsPane.allCases {
             list.append(cmd("settings." + pane.rawValue, String(localized: "Réglages : \(pane.title)"), pane.icon, pane.color, nil, ["préférences"]) {
@@ -413,9 +426,9 @@ enum LauncherFavorites {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, project, attach, prep, alias, hotkey }
+    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, tasks, project, attach, prep, alias, hotkey }
     /// Modes où ⎋ et ⌫ (champ vide) ramènent au niveau d'avant.
-    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .project, .attach, .prep]
+    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .tasks, .project, .attach, .prep]
 
     @Published var query = "" {
         didSet {
@@ -439,6 +452,13 @@ final class LauncherModel: ObservableObject {
             if mode == .search, query.hasPrefix(":") {
                 let text = String(query.dropFirst())
                 openEmoji()
+                query = text
+                return
+            }
+            // « + » : une nouvelle tâche (« +appeler Paul demain »).
+            if mode == .search, query.hasPrefix("+") {
+                let text = String(query.dropFirst()).trimmingCharacters(in: .whitespaces)
+                openTasks(adding: true)
                 query = text
                 return
             }
@@ -476,6 +496,8 @@ final class LauncherModel: ObservableObject {
     /// Mode « Emoji » : les rangées de la grille.
     @Published private(set) var emojis: [EmojiEntry] = []
     private(set) var emojiRows: [EmojiRow] = []
+    /// Mode « Tâches » ouvert par « + » : la ligne qui ajoute passe devant celles qui existent déjà.
+    private var addsTask = false
     /// Modes « Projet » et « Rattacher » : le projet ouvert, et l'élément derrière chaque ligne affichée.
     @Published private(set) var page: ProjectPage?
     private var projectRows: [String: ProjectItem] = [:]
@@ -564,6 +586,7 @@ final class LauncherModel: ObservableObject {
         }
         rebuildIndex()
         if mode == .emoji { openEmoji() }
+        if mode == .tasks { openTasks(adding: false) }
         if mode == .agenda { openAgenda() }
         // Le prochain rendez-vous s'affiche sur l'écran vide, si l'accès au calendrier a déjà été donné.
         else if Agenda.access == .granted { Agenda.shared.refresh { [weak self] in self?.update() } }
@@ -699,6 +722,89 @@ final class LauncherModel: ObservableObject {
         return result
     }
 
+    // MARK: Tâches
+
+    func enterTasks() { push(); openTasks(adding: false) }
+
+    private func openTasks(adding: Bool) {
+        TodoStore.shared.refresh()
+        addsTask = adding
+        mode = .tasks
+        query = ""
+        selection = 0
+        update()
+    }
+
+    /// Sans saisie, la liste par échéance ; en tapant, ce qui correspond, et de quoi ajouter la tâche.
+    private func taskSections(_ q: String) -> [LauncherSection] {
+        func row(_ item: TodoItem) -> LauncherItem { LauncherTasks.row(item, keepsOpen: true) { [weak self] in self?.finish(item) } }
+        guard !q.isEmpty else {
+            return TodoStore.shared.sections().filter { $0.group != .done }.map { LauncherSection(title: $0.group.title, items: $0.items.map(row)) }
+        }
+        let text = query.trimmingCharacters(in: .whitespaces)
+        let new = LauncherSection(title: String(localized: "Nouvelle tâche"), items: [LauncherTasks.addRow(text) { [weak self] in self?.addTask(text, stay: false) }])
+        let found = LauncherTasks.matching(q).prefix(30).map(row)
+        let known = found.isEmpty ? [] : [LauncherSection(title: String(localized: "Tâches"), items: found)]
+        return addsTask ? [new] + known : known + [new]
+    }
+
+    /// La tâche de la ligne choisie.
+    var selectedTask: TodoItem? {
+        guard flat.indices.contains(selection), let id = LauncherTasks.id(of: flat[selection]) else { return nil }
+        return TodoStore.shared.item(id)
+    }
+
+    /// `stay` : le lanceur reste ouvert pour en écrire une autre.
+    func addTask(_ text: String, stay: Bool) {
+        let info = TaskEntry(text).info
+        TodoStore.shared.add(info)
+        if stay { fill("") } else { close() }
+        TodoStore.shared.announce([info])
+    }
+
+    private func finish(_ item: TodoItem) {
+        let next = item.info.repeats == nil ? nil : String(localized: "La prochaine est prévue")
+        change { $0.toggle(item.id) }
+        Toast.show(icon: "checkmark.circle.fill", title: String(localized: "Tâche faite"), message: [item.info.title, next].compactMap { $0 }.joined(separator: " · "),
+                   primary: (String(localized: "Annuler"), { [weak self] in TodoStore.shared.undoLast(); self?.update() }), autoHide: 5)
+    }
+
+    private func plan(_ item: TodoItem, inDays days: Int?) {
+        change { $0.plan(item.id, on: days.flatMap { TaskInfo.calendar.date(byAdding: .day, value: $0, to: Date()) }) }
+    }
+
+    private func delete(_ item: TodoItem) {
+        change { $0.remove(item.id) }
+        Toast.show(icon: "trash", title: String(localized: "Tâche supprimée"), message: item.info.title,
+                   primary: (String(localized: "Annuler"), { [weak self] in TodoStore.shared.undoLast(); self?.update() }), autoHide: 5)
+    }
+
+    /// La ligne suivante prend la place de celle qui s'en va.
+    private func change(_ edit: (TodoStore) -> Void) {
+        let position = selection
+        edit(TodoStore.shared)
+        update()
+        selection = max(0, min(flat.count - 1, position))
+    }
+
+    private func taskActions(_ add: (String, String, String, String?, @escaping () -> Void) -> Void) {
+        guard let item = selectedTask else { return }
+        let list = mode == .tasks, info = item.info
+        if !list { add("open", String(localized: "Voir dans la liste"), "checklist", "↩") { [weak self] in self?.perform(.primary) } }
+        add("done", String(localized: "Marquer comme faite"), "checkmark.circle", list ? "↩" : nil) { [weak self] in self?.finish(item) }
+        if info.day.map(TaskInfo.calendar.isDateInToday) != true {
+            add("today", String(localized: "Faire aujourd'hui"), "sun.max", nil) { [weak self] in self?.plan(item, inDays: 0) }
+        }
+        add("tomorrow", String(localized: "Reporter à demain"), "sunrise", list ? "⌘↩" : nil) { [weak self] in self?.plan(item, inDays: 1) }
+        if info.day != nil { add("undated", String(localized: "Sans échéance"), "calendar.badge.minus", nil) { [weak self] in self?.plan(item, inDays: nil) } }
+        add("focus", String(localized: "Me concentrer dessus"), "scope", nil) { [weak self] in
+            self?.close()
+            FocusController.shared.startSession(task: info.title)
+        }
+        if list { add("open", String(localized: "Voir dans la liste"), "checklist", nil) { [weak self] in self?.close(); TodoPanelController.shared.show(.all) } }
+        add("delete", String(localized: "Supprimer la tâche"), "trash", list ? "⌘⌫" : nil) { [weak self] in self?.delete(item) }
+    }
+
     // MARK: Projets
 
     /// Ligne d'un projet dans la recherche : son nom, son client et ses mots-clés l'ouvrent.
@@ -831,7 +937,7 @@ final class LauncherModel: ObservableObject {
             let known = Agenda.item(event)
             line = LauncherItem(id: known.id, title: known.title, subtitle: [day, Agenda.hours(event), reason].compactMap { $0 }.joined(separator: " · "),
                                 kind: known.kind, icon: known.icon, note: known.note, keepsOpen: mode == .attach, run: known.run)
-        case .task: line = row([reason], "Tâche", .symbol("circle", .orange)) { TodoPanelController.shared.show() }
+        case .task: line = row([day, reason], "Tâche", .symbol("circle", .orange)) { TodoPanelController.shared.show(.all) }
         case .meeting: line = row([day, reason], "Réunion", .symbol("person.2.wave.2.fill", .purple)) { if let url { NSWorkspace.shared.open(url) } }
         case .note: line = row([reason], "Post-it", .symbol("note.text", .yellow)) { if let url { PostItController.shared.reveal(url) } }
         case .document: line = row([day, reason], "Document", item.path.map { .file($0) } ?? .symbol("doc", .gray)) { if let url { NSWorkspace.shared.open(url) } }
@@ -873,7 +979,7 @@ final class LauncherModel: ObservableObject {
     func correct(_ item: ProjectItem, linked: Bool) {
         guard let page else { return }
         let position = selection
-        let corrected = page.corrected(item, linked: linked)
+        let corrected = tagged(page, item, linked: linked)
         // Une lecture commencée avant la correction ne doit pas l'effacer.
         reading = nil
         ProjectStore.shared.setLinks(corrected.project.links, of: page.project.id)
@@ -884,11 +990,24 @@ final class LauncherModel: ObservableObject {
                    : String(localized: "Retiré de « \(page.project.name) »"), message: item.title, autoHide: 2)
     }
 
+    /// Une tâche porte elle-même son projet (« #refonte-site ») : la liste de tâches le montre aussi.
+    private func tagged(_ page: ProjectPage, _ item: ProjectItem, linked: Bool) -> ProjectPage {
+        let tag = page.project.tag
+        guard item.kind == .task, !tag.isEmpty, let task = TodoStore.shared.open(titled: item.title),
+              linked ? task.info.tag == nil : TaskInfo.sameTag(task.info.tag, tag) else { return page.corrected(item, linked: linked) }
+        TodoStore.shared.edit(task.id) { $0.tag = linked ? tag : nil }
+        guard let changed = TodoStore.shared.item(task.id) else { return page.corrected(item, linked: linked) }
+        let new = ProjectLinks.item(task: changed.text, done: false)
+        var page = page
+        page.items = page.items.map { $0.key == item.key ? new : $0 }
+        return page.corrected(new, linked: linked)
+    }
+
     /// Coche la tâche dans la liste de tâches.
     func finishTask(_ item: ProjectItem) {
         TodoStore.shared.refresh()
-        guard let i = TodoStore.shared.items.firstIndex(where: { !$0.done && ProjectLinks.item(task: $0.text, done: false).key == item.key }) else { return }
-        TodoStore.shared.items[i].done = true
+        guard let task = TodoStore.shared.open(titled: item.title) else { return }
+        TodoStore.shared.toggle(task.id)
         reading = nil
         page?.items.removeAll { $0.key == item.key }
         prep?.tasks.removeAll { $0.key == item.key }
@@ -1100,6 +1219,7 @@ final class LauncherModel: ObservableObject {
         case .library: openLibrary(level?.library)
         case .emoji: openEmoji()
         case .agenda: openAgenda()
+        case .tasks: openTasks(adding: addsTask)
         case .project: openProject(level?.project)
         case .attach: openAttach()
         case .prep: openPrep(prep?.event)
@@ -1445,6 +1565,11 @@ final class LauncherModel: ObservableObject {
             selection = min(selection, max(0, emojis.count - 1))
             return
         }
+        if mode == .tasks {
+            sections = taskSections(q)
+            selection = min(selection, max(0, flat.count - 1))
+            return
+        }
         if mode == .agenda {
             sections = agendaSections(q)
             selection = min(selection, max(0, flat.count - 1))
@@ -1518,6 +1643,11 @@ final class LauncherModel: ObservableObject {
             if let event = Agenda.shared.next() {
                 result.append(LauncherSection(title: String(localized: "Prochain rendez-vous"), items: [Agenda.item(event)]))
             }
+            let pressing = LauncherTasks.pressing()
+            if !pressing.isEmpty {
+                result.append(LauncherSection(title: pressing.count > 3 ? String(localized: "À faire aujourd'hui · 3 sur \(pressing.count)") : String(localized: "À faire aujourd'hui"),
+                                              items: pressing.prefix(3).map { LauncherTasks.row($0) { TodoPanelController.shared.show(.today) } }))
+            }
             var shown = Set<String>()
             func add(_ title: String, _ items: [LauncherItem]) {
                 guard !items.isEmpty else { return }
@@ -1571,16 +1701,21 @@ final class LauncherModel: ObservableObject {
             // Passages des bibliothèques qui ont un rapport avec la saisie : eux seuls accompagnent une question à l'IA.
             let related = text.count >= 3 ? LibraryStore.shared.relevant(LibraryStore.shared.search(text, limit: 8), for: text) : []
             // Toute saisie peut aussi être posée à l'IA : en tête si c'est une question.
-            let ai = LauncherSection(title: String(localized: "IA"), items: [LauncherItem(
+            let ask = LauncherItem(
                 id: "ai:ask", title: String(localized: "Demander « \(text) » à \(ClaudeConfig.providerTitle)"),
                 subtitle: related.isEmpty ? (ClaudeConfig.usesWeb(open: true, passages: 0) ? String(localized: "Réponse de l'IA, avec le Web au besoin")
                                              : String(localized: "Réponse de l'IA"))
                     : String(localized: "Réponse de l'IA, avec vos bibliothèques"),
                 kind: "IA", icon: .symbol("sparkles", .orange), accessory: "⌥↩", keepsOpen: true) { [weak self] in
                 self?.askAI(text)
-            }])
+            }
             let asksAI = ClaudeConfig.enabled
-            let questionFirst = asksAI && (HeardQuestions.isQuestion(text) || RequestPhrase.isRequest(text))
+            let chats = ChatConfig.enabled && ChatEngine.preferred != nil
+            let questionFirst = (asksAI || chats) && (HeardQuestions.isQuestion(text) || RequestPhrase.isRequest(text))
+            // La même question, dans la fenêtre des discussions : elle y reste, et l'échange peut durer.
+            let chat = LauncherItem(id: "ai:chat", title: String(localized: "Ouvrir une discussion : « \(text) »"), subtitle: ChatEngine.preferred?.name ?? "",
+                                    kind: "IA", icon: .symbol("bubble.left.and.text.bubble.right.fill", .orange)) { ChatWindowController.shared.ask(text) }
+            let ai = LauncherSection(title: String(localized: "IA"), items: (asksAI ? [ask] : []) + (chats && questionFirst ? [chat] : []))
             // Dès deux mots à chercher, les meilleurs passages des bibliothèques (une image s'y reconnaît à son aperçu).
             let passages = LibraryStore.terms(of: text).count >= 2 ? Array(related.prefix(3)) : []
             let documents = passages.map { hit in
@@ -1611,10 +1746,17 @@ final class LauncherModel: ObservableObject {
             if commandFirst { result.append(shell) }
             if questionFirst { result.append(ai) }
             if !named { result += results }
+            let tasks = q.count >= 3 ? LauncherTasks.matching(q).prefix(3).map { LauncherTasks.row($0) { TodoPanelController.shared.show(.all) } } : []
+            if !tasks.isEmpty { result.append(LauncherSection(title: String(localized: "Tâches"), items: tasks)) }
+            let talks = ChatConfig.enabled && q.count >= 3 ? ChatStore.shared.titled(q).prefix(3).map { talk in
+                LauncherItem(id: "chat:" + talk.id.uuidString, title: talk.shownTitle, subtitle: String(localized: "Discussion du \(talk.updated.formatted(date: .long, time: .omitted))"),
+                             kind: "Discussion", icon: .symbol("bubble.left.and.text.bubble.right.fill", .orange)) { ChatWindowController.shared.show(talk.id) }
+            } : []
+            if !talks.isEmpty { result.append(LauncherSection(title: String(localized: "Discussions"), items: Array(talks))) }
             if !files.isEmpty { result.append(LauncherSection(title: String(localized: "Fichiers"), items: files)) }
             if !documents.isEmpty { result.append(LauncherSection(title: String(localized: "Bibliothèques"), items: documents)) }
             if !commandFirst { result.append(shell) }
-            if asksAI, !questionFirst { result.append(ai) }
+            if !ai.items.isEmpty, !questionFirst { result.append(ai) }
             let elsewhere = links.filter { link in link.everywhere && link.needsText && !direct.contains { $0.id == "linkgo:" + link.id.uuidString } }
             result.append(LauncherSection(title: String(localized: "Sur le Web"), items: [LauncherItem(
                 id: "web:google", title: String(localized: "Rechercher « \(text) » sur Google"), kind: "Web", icon: .symbol("globe", .blue)) {
@@ -1636,7 +1778,7 @@ final class LauncherModel: ObservableObject {
             let denied = Agenda.access == .denied
             return [LauncherSection(title: String(localized: "Mon agenda"), items: [LauncherItem(
                 id: "agenda:access", title: denied ? String(localized: "Ouvrir les réglages de confidentialité") : String(localized: "Autoriser l'accès au calendrier"),
-                subtitle: denied ? String(localized: "Touch Present n'a pas accès à vos calendriers") : String(localized: "Lu sur ce Mac, transmis seulement si vous interrogez l'IA"),
+                subtitle: denied ? String(localized: "Leurenn n'a pas accès à vos calendriers") : String(localized: "Lu sur ce Mac, transmis seulement si vous interrogez l'IA"),
                 kind: "Réglage", icon: .symbol("calendar.badge.exclamationmark", .red), keepsOpen: true) { [weak self] in self?.askAgenda() }])]
         }
         let typed = q.isEmpty || !AgendaDraft.enabled ? nil : AgendaDraft.parse(query)
@@ -1793,6 +1935,14 @@ final class LauncherModel: ObservableObject {
             }
             return
         }
+        if mode == .tasks, action != .primary {
+            if let task = selectedTask {
+                if action == .secondary { plan(task, inDays: 1) }
+            } else if flat.indices.contains(selection) {
+                addTask(query, stay: true)
+            }
+            return
+        }
         if mode == .vision {
             if answering {
                 if action == .alternate || action == .primary {
@@ -1889,7 +2039,8 @@ final class LauncherModel: ObservableObject {
         let list = flat
         guard list.indices.contains(selection) else { return }
         let item = list[selection]
-        LauncherUsage.record(item.id)
+        // Une tâche passe : elle n'a pas à remonter dans les suggestions.
+        if item.kind != "Tâche" { LauncherUsage.record(item.id) }
         if let calc = item.calculation, action == .alternate, !calc.copy.isEmpty {
             close()
             _ = Paster.paste(calc.copy)
@@ -1930,6 +2081,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func deleteSelectedClip() {
+        if mode == .tasks { if let task = selectedTask { delete(task) }; return }
         guard mode == .clipboard, clips.indices.contains(selection) else { return }
         ClipboardHistory.shared.delete(clips[selection])
     }
@@ -1947,6 +2099,11 @@ final class LauncherModel: ObservableObject {
         case .library:
             if answering {
                 add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "⇧↩") { [weak self] in self?.perform(.alternate) }
+                if ChatConfig.enabled, answer.state == .done, !answer.direct {
+                    add("chat", String(localized: "Continuer dans une discussion"), "bubble.left.and.text.bubble.right") { [weak self] in
+                        if let self { ChatWindowController.shared.continueTalk(self.answer) }
+                    }
+                }
                 if let url = answer.reportURL {
                     add("report", String(localized: "Ouvrir le rapport"), "doc.richtext") { [weak self] in self?.close(); NSWorkspace.shared.open(url) }
                 }
@@ -1993,7 +2150,14 @@ final class LauncherModel: ObservableObject {
             add("quit", String(localized: "Quitter"), "xmark.circle", "↩") { [weak self] in self?.perform(.primary) }
             add("force", String(localized: "Forcer l'arrêt"), "bolt.circle", "⌘↩") { [weak self] in self?.perform(.secondary) }
         case .vision:
-            if answering { add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) } }
+            if answering {
+                add("copy", String(localized: "Copier la réponse"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
+                if ChatConfig.enabled, answer.state == .done, !answer.direct {
+                    add("chat", String(localized: "Continuer dans une discussion"), "bubble.left.and.text.bubble.right") { [weak self] in
+                        if let self { ChatWindowController.shared.continueTalk(self.answer) }
+                    }
+                }
+            }
             add("capture", String(localized: "Capturer une autre zone"), "camera.viewfinder") { [weak self] in self?.captureForAI() }
         case .terminal, .monitor, .alias, .hotkey:
             break
@@ -2016,6 +2180,11 @@ final class LauncherModel: ObservableObject {
                 add("done", String(localized: "Marquer comme faite"), "checkmark.circle") { [weak self] in self?.finishTask(item) }
             }
             if row.path != nil { add("finder", String(localized: "Afficher dans le Finder"), "folder", "⌘↩") { [weak self] in self?.perform(.secondary) } }
+        case .tasks:
+            if selectedTask != nil { taskActions(add); break }
+            guard !text.isEmpty else { break }
+            add("add", String(localized: "Ajouter la tâche"), "plus.circle", "↩") { [weak self] in self?.addTask(text, stay: false) }
+            add("addmore", String(localized: "Ajouter et en écrire une autre"), "plus.rectangle.on.rectangle", "⌘↩") { [weak self] in self?.addTask(text, stay: true) }
         case .attach:
             guard let item = selectedProjectItem else { break }
             add("attach", String(localized: "Rattacher au projet"), "link", "↩") { [weak self] in self?.perform(.primary) }
@@ -2044,14 +2213,21 @@ final class LauncherModel: ObservableObject {
             if !text.isEmpty, ClaudeConfig.enabled {
                 add("ai", String(localized: "Demander « \(text) » à \(ClaudeConfig.providerTitle)"), "sparkles", "⌥↩") { [weak self] in self?.askAI(text) }
             }
+            if !text.isEmpty, ChatConfig.enabled, ChatEngine.preferred != nil {
+                add("chat", String(localized: "Ouvrir une discussion : « \(text) »"), "bubble.left.and.text.bubble.right") { [weak self] in
+                    self?.close()
+                    ChatWindowController.shared.ask(text)
+                }
+            }
             // Les lignes « Exécuter dans le terminal » et « Demander à l'IA » sont déjà dans les actions.
-            if flat.indices.contains(selection), !["terminal:run", "ai:ask"].contains(flat[selection].id) {
+            if flat.indices.contains(selection), !["terminal:run", "ai:ask", "ai:chat"].contains(flat[selection].id) {
                 let item = flat[selection]
                 if let calc = item.calculation {
                     add("open", String(localized: "Copier le résultat"), "doc.on.doc", "↩") { [weak self] in self?.perform(.primary) }
                     if !calc.copy.isEmpty { add("paste", String(localized: "Coller le résultat"), "doc.on.clipboard", "⇧↩") { [weak self] in self?.perform(.alternate) } }
                 } else {
                     if item.id.hasPrefix("event:") { eventActions(add) }
+                    else if selectedTask != nil { taskActions(add) }
                     else { add("open", item.kind == "Commande" ? String(localized: "Lancer « \(item.title) »") : String(localized: "Ouvrir « \(item.title) »"), "arrow.up.forward.app", "↩") {
                         [weak self] in self?.perform(.primary)
                     } }
@@ -2072,6 +2248,9 @@ final class LauncherModel: ObservableObject {
                         [weak self] in self?.close(); LauncherAction.openTerminal(at: path)
                     }
                 }
+            }
+            if !text.isEmpty {
+                add("task", String(localized: "Nouvelle tâche « \(text) »"), "checklist") { [weak self] in self?.addTask(text, stay: false) }
             }
             if !text.isEmpty, !LibraryStore.shared.enabled.isEmpty {
                 add("library", String(localized: "Chercher « \(text) » dans les bibliothèques"), "books.vertical") { [weak self] in
@@ -2427,7 +2606,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
             case .search:
                 if model.completesLink { model.perform(.primary) } else if !text.isEmpty { model.runInTerminal(text) }
             case .library: if model.answering { model.followUp() } else { model.askClaude() }
-            case .clipboard, .servers, .processes, .emoji, .agenda, .project, .attach, .prep: model.toggleActions()
+            case .clipboard, .servers, .processes, .emoji, .agenda, .tasks, .project, .attach, .prep: model.toggleActions()
             default: break
             }
             return true
@@ -2555,6 +2734,12 @@ struct LauncherView: View {
                     } else if model.mode == .agenda, model.flat.isEmpty {
                         Text(model.query.isEmpty ? "Aucun rendez-vous dans les 7 prochains jours." : "Aucun rendez-vous ne correspond.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if model.mode == .tasks, model.flat.isEmpty {
+                        VStack(spacing: 6) {
+                            Text("Rien à faire pour l'instant.").font(.system(size: 14, weight: .semibold))
+                            Text("Écrivez comme vous parlez : « Appeler Paul demain à 14h »").foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if model.mode == .project || model.mode == .attach, model.flat.isEmpty {
                         Text(model.page?.loaded != true ? "Lecture du projet…" : !model.query.isEmpty ? "Rien ne correspond." : "Tout est déjà dans le projet.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2605,6 +2790,7 @@ struct LauncherView: View {
                           placeholder: model.answering ? (model.answer.canFollowUp ? String(localized: "Question de suivi…") : model.answer.direct ? String(localized: "Échap pour revenir à la recherche") : String(localized: "Réponse en cours…"))
                                      : model.mode == .emoji ? String(localized: "Cœur, fusée, flèche, euro…")
                                      : model.mode == .agenda ? String(localized: "Rechercher un rendez-vous…")
+                                     : model.mode == .tasks ? String(localized: "Chercher ou ajouter : « Appeler Paul demain à 14h »")
                                      : model.mode == .project ? String(localized: "Chercher dans le projet…")
                                      : model.mode == .attach ? String(localized: "Élément à rattacher…")
                                      : model.mode == .prep ? String(localized: "Chercher dans la fiche…")
@@ -2617,7 +2803,7 @@ struct LauncherView: View {
                                      : model.mode == .processes ? String(localized: "Nom ou PID du processus…")
                                      : model.mode == .monitor ? String(localized: "Moniteur système")
                                      : model.mode == .servers ? String(localized: "Port, projet ou framework…")
-                                     : String(localized: "Rechercher des apps, des commandes, calculer… (> terminal, : emoji)"))
+                                     : String(localized: "Apps, commandes, calculs… (> terminal, + tâche, : emoji)"))
             if model.mode == .library {
                 // Question posée à l'IA sans passage à l'appui : ce n'est pas une recherche dans les bibliothèques.
                 let plain = model.answering && model.answer.open && model.answer.passages.isEmpty, weather = model.answering && model.answer.direct
@@ -2676,6 +2862,7 @@ struct LauncherView: View {
         switch model.mode {
         case .emoji: return (String(localized: "Emoji"), .yellow)
         case .agenda: return (String(localized: "Agenda"), .red)
+        case .tasks: return (String(localized: "Tâches"), .green)
         case .project, .attach: return model.page.map { ($0.project.name, $0.project.color) }
         case .prep: return (String(localized: "Fiche"), .red)
         case .alias: return (String(localized: "Alias"), .indigo)
@@ -2775,6 +2962,8 @@ struct LauncherView: View {
         case .agenda:
             let n = Agenda.access == .granted ? model.flat.count : 0
             return n > 1 ? String(localized: "\(n) rendez-vous") : n == 1 ? String(localized: "1 rendez-vous") : String(localized: "Agenda")
+        case .tasks:
+            return TodoStore.shared.headline
         case .project, .attach:
             guard let page = model.page, page.loaded else { return String(localized: "Lecture du projet…") }
             let n = page.linked.count
@@ -2784,7 +2973,7 @@ struct LauncherView: View {
             guard model.prepLoaded else { return String(localized: "Lecture de vos réunions, tâches et documents…") }
             return model.prep?.isUseful == true ? model.prep?.project?.name ?? String(localized: "Fiche du rendez-vous") : String(localized: "Rien de lié à ce rendez-vous pour l'instant")
         case .search, .alias, .hotkey:
-            return "Touch Present"
+            return "Leurenn"
         }
     }
 
@@ -2803,6 +2992,10 @@ struct LauncherView: View {
             return (event.call == nil ? [(String(localized: "Ouvrir dans Calendrier"), "↩")]
                     : [(String(localized: "Rejoindre"), "↩"), (String(localized: "Copier le lien"), "⇧↩"), (String(localized: "Calendrier"), "⌘↩")])
                 + [(String(localized: "Revenir"), "⎋")]
+        case .tasks:
+            let back = (String(localized: "Revenir"), "⎋")
+            if model.selectedTask != nil { return [(String(localized: "Cocher"), "↩"), (String(localized: "Demain"), "⌘↩"), (String(localized: "Actions"), "⌥"), back] }
+            return typed ? [(String(localized: "Ajouter"), "↩"), (String(localized: "Ajouter et continuer"), "⌘↩"), back] : [back]
         case .attach:
             return (model.flat.isEmpty ? [] : [(String(localized: "Rattacher"), "↩")]) + [(String(localized: "Revenir"), "⎋")]
         case .project, .prep:

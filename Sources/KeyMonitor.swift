@@ -9,7 +9,7 @@ struct KeyStroke {
     let hasModifiers: Bool
 }
 
-/// Touches envoyées par Touch Present lui-même (⌘V de la dictée, effacements des raccourcis de texte,
+/// Touches envoyées par Leurenn lui-même (⌘V de la dictée, effacements des raccourcis de texte,
 /// flèches de la télécommande) : marquées pour ne jamais s'afficher à l'écran comme une frappe.
 enum SyntheticKey {
     static let marker: Int64 = 0x5450_4B45_5953  // « TPKEYS »

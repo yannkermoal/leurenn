@@ -56,11 +56,11 @@ struct ProjectBrief {
         let tasks = of(.task)
         if !tasks.isEmpty {
             brief.always.append(hit(NotesStorage.todoFile.path, String(localized: "Tâches ouvertes"),
-                                    "Tâches ouvertes (\(tasks.count)) :\n" + tasks.prefix(60).map { "- " + $0.title }.joined(separator: "\n"), place: NotesStorage.todoFile.lastPathComponent))
+                                    "Tâches ouvertes (\(tasks.count)) :\n" + tasks.prefix(60).map { task in "- " + task.title + (task.date.map { " (échéance : \(day($0)))" } ?? "") }.joined(separator: "\n"), place: NotesStorage.todoFile.lastPathComponent))
         }
         for item in meetings.prefix(20) {
             guard let path = item.path, let content = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
-            let body = NotesStorage.parse(content).1, pieces = body.components(separatedBy: "\n## Transcription")
+            let body = PostItFile(content: content).text, pieces = body.components(separatedBy: "\n## Transcription")
             let summary = pieces[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let title = [item.title, item.date.map(day)].compactMap { $0 }.joined(separator: ", ")
             // Sans résumé, le début de la transcription.
@@ -69,7 +69,7 @@ struct ProjectBrief {
         }
         for item in notes.prefix(30) {
             guard let path = item.path, let content = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
-            let body = NotesStorage.parse(content).1
+            let body = PostItFile(content: content).text
             brief.parts.append(Part(hit: hit(path, item.title, String(body.prefix(2000)), place: notePlace), kind: .note, date: item.date, full: body))
         }
         // Les documents hors des bibliothèques sont lus ici, les plus récents d'abord, sans y passer plus de deux secondes.

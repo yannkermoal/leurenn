@@ -2,7 +2,7 @@ import AppKit
 import CoreImage
 import ScreenCaptureKit
 
-/// Loupe : filme l'écran sous le curseur (sans les fenêtres de Touch Present) et en affiche un zoom.
+/// Loupe : filme l'écran sous le curseur (sans les fenêtres de Leurenn) et en affiche un zoom.
 /// Nécessite l'autorisation « Enregistrement de l'écran ».
 final class Magnifier: NSObject, SCStreamOutput, SCStreamDelegate {
     static let lensSize: CGFloat = 240

@@ -55,7 +55,7 @@ extension Project {
     }
 }
 
-/// Liste des projets, enregistrée sur ce Mac (Application Support/Touch Present/Projets.json).
+/// Liste des projets, enregistrée sur ce Mac (Application Support/Leurenn/Projets.json).
 final class ProjectStore: ObservableObject {
     static let shared = ProjectStore()
 
@@ -374,7 +374,7 @@ enum Billing {
             guard !days.isEmpty else { continue }
             md += ["## \(project.name)", "", String(localized: "| Jour | Temps |"), "|---|---|"] + days + [""]
         }
-        md.append(String(localized: "_Relevé détaillé : \(name).csv — généré par Touch Present._"))
+        md.append(String(localized: "_Relevé détaillé : \(name).csv — généré par Leurenn._"))
         let mdURL = folder.appendingPathComponent(name + ".md")
         try? md.joined(separator: "\n").write(to: mdURL, atomically: true, encoding: .utf8)
         return mdURL

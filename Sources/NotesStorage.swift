@@ -23,15 +23,15 @@ enum NotesStorage {
         for entry in entries where entry.lastPathComponent.hasPrefix("GoogleDrive") {
             for drive in ["Mon Drive", "My Drive"] {
                 let d = entry.appendingPathComponent(drive)
-                if fm.fileExists(atPath: d.path) { return d.appendingPathComponent("Touch Present") }
+                if fm.fileExists(atPath: d.path) { return AppName.folder(in: d) }
             }
         }
         let iCloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
-        if fm.fileExists(atPath: iCloud.path) { return iCloud.appendingPathComponent("Touch Present") }
+        if fm.fileExists(atPath: iCloud.path) { return AppName.folder(in: iCloud) }
         if let dropbox = entries.first(where: { $0.lastPathComponent.hasPrefix("Dropbox") }) {
-            return dropbox.appendingPathComponent("Touch Present")
+            return AppName.folder(in: dropbox)
         }
-        return home.appendingPathComponent("Documents/Touch Present")
+        return AppName.folder(in: home.appendingPathComponent("Documents"))
     }
 
     /// Nom lisible du service de synchronisation.
@@ -44,7 +44,7 @@ enum NotesStorage {
         return String(localized: "ce Mac")
     }
 
-    /// Chemin court pour l'affichage (ex. « Google Drive › Touch Present »).
+    /// Chemin court pour l'affichage (ex. « Google Drive › Leurenn »).
     static var displayPath: String {
         let path = folder.path
         for marker in ["/Mon Drive/", "/My Drive/", "/com~apple~CloudDocs/"] {
@@ -70,28 +70,6 @@ enum NotesStorage {
         try? FileManager.default.createDirectory(at: postItFolder, withIntermediateDirectories: true)
     }
 
-    // MARK: Markdown avec en-tête
-
-    /// Sépare l'en-tête (`---` clé: valeur `---`) du texte Markdown.
-    static func parse(_ content: String) -> (meta: [String: String], body: String) {
-        let normalized = content.replacingOccurrences(of: "\r\n", with: "\n")
-        guard normalized.hasPrefix("---\n"),
-              let end = normalized.range(of: "\n---", range: normalized.index(normalized.startIndex, offsetBy: 4)..<normalized.endIndex)
-        else { return ([:], normalized) }
-        let header = normalized[normalized.index(normalized.startIndex, offsetBy: 4)..<end.lowerBound]
-        var meta: [String: String] = [:]
-        for line in header.split(separator: "\n") {
-            let parts = line.split(separator: ":", maxSplits: 1)
-            if parts.count == 2 {
-                meta[parts[0].trimmingCharacters(in: .whitespaces)] = parts[1].trimmingCharacters(in: .whitespaces)
-            }
-        }
-        var body = String(normalized[end.upperBound...])
-        while body.hasPrefix("\n") { body.removeFirst() }
-        while body.hasSuffix("\n") { body.removeLast() }
-        return (meta, body)
-    }
-
     static func write(_ text: String, to url: URL) {
         ensureFolders()
         try? text.write(to: url, atomically: true, encoding: .utf8)
@@ -99,7 +77,7 @@ enum NotesStorage {
 }
 
 /// Panneau flottant (post-it, tâches) : reste au-dessus des fenêtres, sur tous les bureaux,
-/// et reçoit le clavier sans faire passer Touch Present au premier plan.
+/// et reçoit le clavier sans faire passer Leurenn au premier plan.
 final class FloatingPanel: NSPanel {
     init(contentRect: NSRect) {
         super.init(contentRect: contentRect,

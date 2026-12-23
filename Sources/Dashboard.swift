@@ -333,7 +333,10 @@ private struct DayTab: View {
         let entries = DayStats.entries(stats.segments)
         let byProject = DayStats.byProject(stats.segments)
         tiles
-        if model.isToday { focusCard }
+        if model.isToday {
+            focusCard
+            Card(title: String(localized: "À faire aujourd'hui"), icon: "checklist") { TodayTasks() }
+        }
         Card(title: String(localized: "Chronologie"), icon: "calendar.day.timeline.left") {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("", selection: $model.colorByProject) {
@@ -410,7 +413,7 @@ private struct DayTab: View {
                 .background(Circle().fill((focus.isOnBreak ? Color.teal : brandColor).gradient))
             if focus.isInSession {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Session en cours").font(.system(size: 13, weight: .semibold))
+                    Text(focus.task ?? String(localized: "Session en cours")).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text("\(PresentationTimer.format(Int(focus.sessionRemaining.rounded(.up)))) restantes sur \(focus.sessionMinutes) min")
                         .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
                 }
@@ -493,7 +496,7 @@ private struct DayTab: View {
             Text(model.isToday ? String(localized: "La journée commence") : String(localized: "Aucune activité ce jour-là"))
                 .font(.system(size: 13, weight: .semibold))
             Text(model.isToday
-                 ? String(localized: "Touch Present note automatiquement le temps passé dans chaque app. Revenez dans quelques minutes.")
+                 ? String(localized: "Leurenn note automatiquement le temps passé dans chaque app. Revenez dans quelques minutes.")
                  : String(localized: "Le suivi n'était pas actif."))
                 .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }

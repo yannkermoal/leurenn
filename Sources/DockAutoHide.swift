@@ -28,7 +28,7 @@ final class DockAutoHide: ObservableObject {
     }
 
     /// Suit la souris tant que le masquage est actif. SwiftUI ne signale le survol que dans une app active, et
-    /// Touch Present ne l'est presque jamais : on lit donc la position de la souris nous-mêmes.
+    /// Leurenn ne l'est presque jamais : on lit donc la position de la souris nous-mêmes.
     func sync() {
         if enabled {
             guard timer == nil else { return }

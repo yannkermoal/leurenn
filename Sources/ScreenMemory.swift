@@ -4,7 +4,7 @@ import Vision
 
 /// Mémoire de l'écran : toutes les 45 s, le texte de la fenêtre au premier plan est lu (sur ce Mac, sans image
 /// gardée), seulement dans les apps choisies dans les réglages. On le retrouve ensuite par une recherche.
-/// Désactivée par défaut ; tout reste dans Application Support/Touch Present/Mémoire de l'écran.
+/// Désactivée par défaut ; tout reste dans Application Support/Leurenn/Mémoire de l'écran.
 final class ScreenMemory {
     static let shared = ScreenMemory()
 
@@ -28,8 +28,7 @@ final class ScreenMemory {
     private var cache: [Entry]?
 
     static var folder: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Touch Present/Mémoire de l'écran", isDirectory: true)
+        AppName.support.appendingPathComponent("Mémoire de l'écran", isDirectory: true)
     }
 
     /// Fenêtres jamais lues, même si l'app est choisie (titres de fenêtre).

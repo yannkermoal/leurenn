@@ -1,8 +1,8 @@
 #!/bin/bash
-# Compile Touch Present en application Mac (outils en ligne de commande d'Apple, pas besoin de Xcode).
-#   ./build.sh           → crée « build/Touch Present.app »
+# Compile Leurenn en application Mac (outils en ligne de commande d'Apple, pas besoin de Xcode).
+#   ./build.sh           → crée « build/Leurenn.app »
 #   ./build.sh install   → crée l'app, la copie dans /Applications et la lance
-#   ./build.sh release   → crée l'app et « build/TouchPresent-<version>.zip » à publier sur GitHub
+#   ./build.sh release   → crée l'app et « build/Leurenn-<version>.zip » à publier sur GitHub
 #
 # Signature : si un certificat de signature de code nommé « TouchPresent Dev » (ou celui donné
 # dans SIGN_IDENTITY) est dans le trousseau, l'app garde la même identité à chaque recompilation
@@ -19,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_NAME="Touch Present"
+APP_NAME="Leurenn"
 EXECUTABLE="TouchPresent"
 BUNDLE_ID="io.github.touchpresent.app"
 BUILD_DIR="build"
@@ -123,7 +123,7 @@ case "${1:-}" in
     echo "✅ Installée dans /Applications et lancée"
     ;;
   release)
-    ZIP="$BUILD_DIR/TouchPresent-$VERSION.zip"
+    ZIP="$BUILD_DIR/Leurenn-$VERSION.zip"
     rm -f "$ZIP"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
     if [ -n "$NOTARIZE" ]; then
@@ -146,7 +146,7 @@ case "${1:-}" in
 
     # Image disque pour une première installation : on glisse l'app sur Applications (Tools/make-dmg.sh).
     # Ouverte depuis l'image, l'app propose aussi de se ranger toute seule (AppMover.swift).
-    DMG="$BUILD_DIR/TouchPresent-$VERSION.dmg"
+    DMG="$BUILD_DIR/Leurenn-$VERSION.dmg"
     Tools/make-dmg.sh "$APP" "$DMG"
     if [ -n "$IDENTITY" ]; then
       codesign --force --timestamp --sign "$SIGN" "$DMG"

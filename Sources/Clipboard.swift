@@ -164,7 +164,7 @@ final class ClipboardHistory: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             if !Paster.sendCommandV() {
                 Toast.show(icon: "doc.on.clipboard", title: String(localized: "Copié"),
-                           message: String(localized: "Autorisez Touch Present dans « Accessibilité » pour coller directement."), autoHide: 6)
+                           message: String(localized: "Autorisez Leurenn dans « Accessibilité » pour coller directement."), autoHide: 6)
             }
         }
     }

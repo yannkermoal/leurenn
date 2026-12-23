@@ -1,0 +1,17 @@
+"Note une idée dans ${applicationName}" = "Note an idea in ${applicationName}";
+"Noter une idée dans ${applicationName}" = "Take down an idea in ${applicationName}";
+"Ajoute une idée dans ${applicationName}" = "Add an idea in ${applicationName}";
+"Ajoute une idée à ${applicationName}" = "Add an idea to ${applicationName}";
+"Nouvelle idée dans ${applicationName}" = "New idea in ${applicationName}";
+"Pose une question à ${applicationName}" = "Ask a question in ${applicationName}";
+"Poser une question à ${applicationName}" = "Ask a question with ${applicationName}";
+"Demande à ${applicationName}" = "Ask ${applicationName}";
+"Interroge ${applicationName}" = "Query ${applicationName}";
+"Cherche dans ${applicationName}" = "Search in ${applicationName}";
+"Ajoute une tâche dans ${applicationName}" = "Add a task in ${applicationName}";
+"Ajoute une tâche à ${applicationName}" = "Add a task to ${applicationName}";
+"Ajouter une tâche dans ${applicationName}" = "Create a task in ${applicationName}";
+"Nouvelle tâche dans ${applicationName}" = "New task in ${applicationName}";
+"Qu'ai-je à faire dans ${applicationName}" = "What do I have to do in ${applicationName}";
+"Mes tâches du jour dans ${applicationName}" = "My tasks for today in ${applicationName}";
+"Lis mes tâches dans ${applicationName}" = "Read my tasks in ${applicationName}";

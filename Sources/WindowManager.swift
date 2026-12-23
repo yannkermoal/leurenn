@@ -115,7 +115,7 @@ enum WindowManager {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
             Toast.show(icon: "macwindow", title: String(localized: "Ranger les fenêtres"),
-                       message: String(localized: "Autorisez Touch Present dans Réglages Système › Confidentialité et sécurité › Accessibilité."),
+                       message: String(localized: "Autorisez Leurenn dans Réglages Système › Confidentialité et sécurité › Accessibilité."),
                        autoHide: 6)
             return
         }

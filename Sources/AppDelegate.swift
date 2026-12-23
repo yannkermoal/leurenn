@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Lancée depuis l'image disque ou les Téléchargements : proposer de se ranger dans Applications.
-        if AppMover.offerIfNeeded() { return }
+        if AppMover.offerIfNeeded() || AppMover.settleName() { return }
         launched = true
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.target = self
@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         overlays.rebuild()
         NotesStorage.migrateLegacyFolder()
         PostItController.shared.loadAll()
+        TodoStore.shared.load()
         PinnedCapture.warmUpTextRecognition()
         ActivityTracker.shared.start()
         enableLoginItemOnce()
@@ -37,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         DictationController.shared.installShortcut()
         DictationController.shared.offerModelDownloadOnce()
         Updater.shared.start()
+        TaskReminders.shared.start()
+        RemoteControl.shared.openLinkAtLaunch()
         installEditMenu()
         ClipboardHistory.shared.start()
         LauncherController.shared.installShortcut()
@@ -44,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         CommandHotkeys.shared.start()
         MeetingRecorder.shared.startDetection()
         MeetingPrepWatcher.shared.start()
+        if ChatConfig.enabled { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { ChatStore.shared.load() } }
         DockController.shared.start()
         SecureInputWatcher.shared.start()
         ScreenShareWatcher.shared.ownCaptureActive = {
@@ -106,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard launched else { return }
         if FocusController.shared.isInSession { FocusController.shared.stopSession() }
         PostItController.shared.saveAll()
+        ChatStore.shared.close()
         ActivityTracker.shared.save()
         ActivityTracker.shared.writeSummary()
         GGUFEngine.shared.shutdown()
@@ -167,7 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         settings.didOnboard = true
         activate()
         let alert = NSAlert()
-        alert.messageText = String(localized: "Bienvenue dans Touch Present")
+        alert.messageText = String(localized: "Bienvenue dans Leurenn")
         alert.informativeText = String(localized: """
         Cliquez sur l'icône en haut à droite de l'écran pour ouvrir le panneau de contrôle.
 
@@ -177,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ⌃⌥S  projecteur      ⌃⌥L  loupe
 
         Pour afficher les touches, macOS va vous demander l'autorisation « Surveillance de l'entrée ». \
-        Activez Touch Present dans Réglages Système, l'affichage démarrera tout seul.
+        Activez Leurenn dans Réglages Système, l'affichage démarrera tout seul.
         """)
         alert.addButton(withTitle: String(localized: "Autoriser l'affichage des touches"))
         alert.addButton(withTitle: String(localized: "Plus tard"))
@@ -199,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             .leftMouseDown, .rightMouseDown, .leftMouseUp, .rightMouseUp, .scrollWheel,
         ]
         // Moniteur global : événements reçus par les autres apps.
-        // Moniteur local : événements reçus par Touch Present (ses fenêtres transparentes).
+        // Moniteur local : événements reçus par Leurenn (ses fenêtres transparentes).
         let handler: (Bool) -> (NSEvent) -> Void = { isGlobal in { event in
             let m = OverlayManager.shared
             switch event.type {
@@ -269,10 +274,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else {
             symbol = "cursorarrow.rays"
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Touch Present")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Leurenn")
         image?.isTemplate = true
         button.image = image
-        button.toolTip = "Touch Present"
+        button.toolTip = "Leurenn"
     }
 
     // MARK: Autorisations et aide

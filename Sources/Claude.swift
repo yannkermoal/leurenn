@@ -7,17 +7,9 @@ import SwiftUI
 /// Réponses rédigées par Claude à partir des passages trouvés. Désactivé par défaut :
 /// chaque utilisateur active l'option et fournit sa propre clé API, rangée dans le Trousseau.
 enum ClaudeConfig {
-    struct Model { let id: String; let name: String; let note: String }
-
-    static let models = [
-        Model(id: "claude-sonnet-5-6", name: "Sonnet 5.6", note: String(localized: "environ 1 centime par réponse")),
-        Model(id: "claude-haiku-5-5", name: "Haiku 5.5", note: String(localized: "le plus rapide, moins d'un dixième de centime")),
-        Model(id: "claude-opus-5-6", name: "Opus 5.6", note: String(localized: "le plus fin, environ 2 centimes")),
-    ]
-    static let defaultModel = "claude-sonnet-5-6"
-    /// Modèles qui ne sont plus proposés mais peuvent encore répondre (l'API repasse à un modèle précédent sur certains refus).
-    private static let formerNames = ["claude-sonnet-5-5": "Sonnet 5.5", "claude-sonnet-5": "Sonnet 5",
-                                      "claude-opus-5-5": "Opus 5.5", "claude-opus-5": "Opus 5", "claude-opus-4-8": "Opus 4.8"]
+    typealias Model = ClaudeWire.Model
+    static let models = ClaudeWire.models
+    static let defaultModel = ClaudeWire.defaultModel
     /// Passages envoyés avec la question.
     static let passageCount = 8
     /// Images des passages jointes à la question, pour que l'IA les voie (Claude et Gemini ; activé par défaut).
@@ -60,14 +52,7 @@ enum ClaudeConfig {
     /// Modèle Gemini des réponses, de la capture et du prompteur (offre gratuite d'AI Studio possible).
     static let geminiModel = "gemini-3.8-flash"
     static var model: String { offered(UserDefaults.standard.string(forKey: "claudeModel")) }
-    /// Le modèle enregistré s'il est toujours proposé, sinon le modèle actuel de la même famille (Opus 5.5 → Opus 5.6),
-    /// ou celui par défaut.
-    static func offered(_ id: String?) -> String {
-        guard let id else { return defaultModel }
-        if models.contains(where: { $0.id == id }) { return id }
-        let family = id.split(separator: "-").prefix(2).joined(separator: "-") + "-"
-        return models.first { $0.id.hasPrefix(family) }?.id ?? defaultModel
-    }
+    static func offered(_ id: String?) -> String { ClaudeWire.offered(id) }
     static var ready: Bool {
         guard enabled else { return false }
         switch provider {
@@ -129,10 +114,7 @@ enum ClaudeConfig {
         }
     }
 
-    static func name(_ id: String) -> String {
-        models.first { id.hasPrefix($0.id) }?.name
-            ?? formerNames.filter { id.hasPrefix($0.key) }.max { $0.key.count < $1.key.count }?.value ?? id
-    }
+    static func name(_ id: String) -> String { ClaudeWire.name(id) }
 }
 
 // MARK: - Réponse en direct
@@ -269,6 +251,19 @@ final class ClaudeAnswer: ObservableObject {
         about = name
     }
 
+    /// Réponse lue ailleurs que sur ce Mac (l'iPhone), qui n'affiche ni les schémas, ni les tableaux, ni la météo.
+    private var plain = false
+
+    /// Suite d'une conversation tenue ailleurs (sur l'iPhone) : seuls ses textes sont connus.
+    func ask(_ question: String, passages: [PassageHit], after history: [VaultRequest.Turn]) {
+        begin(question, passages: passages)
+        plain = true
+        ownPassages = passages
+        open = passages.isEmpty
+        turns = history.suffix(Self.maxTurns).enumerated().map { Turn(id: $0, question: $1.question, text: $1.answer) }
+        send(question, passages: passages, history: turns)
+    }
+
     /// Question de suivi : les questions et réponses d'avant repartent avec elle. `fresh` : passages trouvés pour elle,
     /// ajoutés à ceux déjà envoyés.
     func followUp(_ question: String, passages fresh: [PassageHit]) {
@@ -309,7 +304,7 @@ final class ClaudeAnswer: ObservableObject {
         }
         // Un modèle local ne reçoit que le texte : la plupart ne lisent pas les images.
         let targets = !local && ClaudeConfig.sendsImages ? Self.pictureTargets(passages) : []
-        let (gemini, local) = (gemini, local)
+        let (gemini, local, plain) = (gemini, local, plain)
         let web = ClaudeConfig.usesWeb(open: open, passages: self.passages.count)
         self.web = web
         task = Task { [weak self] in
@@ -323,18 +318,18 @@ final class ClaudeAnswer: ObservableObject {
             }
             let request: URLRequest
             if gemini {
-                request = Self.geminiAnswerRequest(question: question, passages: passages, key: key, open: open, pictures: pictures, history: history)
+                request = Self.geminiAnswerRequest(question: question, passages: passages, key: key, open: open, plain: plain, pictures: pictures, history: history)
             } else if local {
-                do { request = try Self.localRequest(question: question, passages: passages, open: open, history: history) }
+                do { request = try Self.localRequest(question: question, passages: passages, open: open, plain: plain, history: history) }
                 catch {
                     await MainActor.run { self?.fail(error.localizedDescription) }
                     return
                 }
             } else {
-                request = Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, web: web, history: history)
+                request = Self.request(question: question, passages: passages, key: key, open: open, plain: plain, pictures: pictures, web: web, history: history)
                 if web {
                     // Recherche Web coupée sur le compte : la même question repart sans elle.
-                    await self?.stream(request, withoutWeb: Self.request(question: question, passages: passages, key: key, open: open, pictures: pictures, history: history))
+                    await self?.stream(request, withoutWeb: Self.request(question: question, passages: passages, key: key, open: open, plain: plain, pictures: pictures, history: history))
                     return
                 }
             }
@@ -530,6 +525,7 @@ final class ClaudeAnswer: ObservableObject {
         ownPassages = []
         ownPictures = []
         sentPictures = []
+        plain = false
         web = false
         webSources = []
         searching = nil
@@ -552,6 +548,32 @@ final class ClaudeAnswer: ObservableObject {
         modelName = local ? LocalServer.chatModel : gemini ? ClaudeConfig.geminiModel : ClaudeConfig.name(ClaudeConfig.model)
         state = .waiting
     }
+
+    // MARK: Discussions
+
+    /// Réponse d'une discussion : la requête, préparée par `ChatWire`, porte déjà tout ce qui précède.
+    private var chatting = false
+
+    /// La question est posée ; ses documents et ses images se préparent encore.
+    func beginChat(_ engine: ChatEngine, stage: String?) {
+        begin("", passages: [])
+        chatting = true
+        local = engine.maker == .local
+        gemini = engine.maker == .gemini
+        providerTitle = engine.makerTitle
+        modelName = engine.maker == .gemini ? ClaudeConfig.geminiModel : engine.name
+        self.stage = stage
+    }
+
+    func streamChat(_ request: URLRequest, passages: [PassageHit] = [], web: Bool = false, withoutWeb: URLRequest? = nil) {
+        guard state == .waiting else { return }
+        self.passages = passages
+        self.web = web
+        stage = nil
+        task = Task { [weak self] in await self?.stream(request, withoutWeb: withoutWeb) }
+    }
+
+    func failChat(_ message: String) { fail(message) }
 
     func cancel() {
         task?.cancel()
@@ -603,17 +625,7 @@ final class ClaudeAnswer: ObservableObject {
         return rule.inAppLanguage
     }
 
-    private static let instructions = """
-    Tu aides quelqu'un qui code à retrouver une notion dans ses propres documents (cours, documentation, notes). \
-    Tu reçois sa question et les passages que sa recherche a trouvés. Réponds en français, directement et brièvement : \
-    l'essentiel en quelques phrases, puis, si cela aide, un court exemple de code dans un bloc ```. Pas de titres. \
-    Appuie-toi uniquement sur les passages fournis. S'ils ne permettent pas de répondre, dis-le en une phrase \
-    et propose un mot à chercher à la place, plutôt que de compléter avec tes connaissances. \
-    S'ils ne répondent qu'en partie, réponds à cette partie et dis clairement ce qui manque. \
-    Si deux passages se contredisent, signale-le et indique d'où vient chaque version. \
-    Les premiers passages sont les plus pertinents ; certains sont précédés ou suivis d'un extrait de leurs voisins, \
-    marqué par « … », pour le contexte.\(imageRule)
-    """.inAppLanguage
+    private static let instructions = (LibraryPrompt.instructions + imageRule).inAppLanguage
 
     /// Les trois meilleurs passages, reclassés ou non, partent avec leurs voisins.
     static let passagesWithNeighbors = 3
@@ -625,7 +637,7 @@ final class ClaudeAnswer: ObservableObject {
     /// `web` : l'IA peut lancer quelques recherches sur le Web (outil exécuté par Anthropic, pages citées).
     /// `history` : questions et réponses d'avant, avec leurs passages. Claude numérote ses sources sur toute la
     /// conversation, dans l'ordre d'apparition : le même que celui de `passages`.
-    static func request(question: String, passages: [PassageHit], key: String, open: Bool = false,
+    static func request(question: String, passages: [PassageHit], key: String, open: Bool = false, plain: Bool = false,
                         pictures: [SentPicture] = [], web: Bool = false, history: [Turn] = []) -> URLRequest {
         let messages = conversation(history, question) { i, text in
             i < history.count ? claudeContent(text, passages: history[i].passages, pictures: history[i].pictures)
@@ -637,7 +649,7 @@ final class ClaudeAnswer: ObservableObject {
             "stream": true,
             "fallbacks": "default",
             "output_config": ["effort": "low"],
-            "system": system(open: open, numbered: false, web: web),
+            "system": system(open: open, plain: plain, numbered: false, web: web),
             "messages": messages,
         ]
         if web {
@@ -686,9 +698,9 @@ final class ClaudeAnswer: ObservableObject {
         return contents
     }
 
-    /// Une question pour Claude : ses passages, leurs images, puis le texte.
-    private static func claudeContent(_ question: String, passages: [PassageHit], pictures: [SentPicture]) -> [[String: Any]] {
-        var content: [[String: Any]] = passages.enumerated().map { rank, hit in
+    /// Les passages, sous la forme que Claude sait citer.
+    static func searchResults(_ passages: [PassageHit]) -> [[String: Any]] {
+        passages.enumerated().map { rank, hit in
             let page = hit.page > 0 ? ", p. \(hit.page)" : ""
             return [
                 "type": "search_result",
@@ -698,6 +710,11 @@ final class ClaudeAnswer: ObservableObject {
                 "citations": ["enabled": true],
             ]
         }
+    }
+
+    /// Une question pour Claude : ses passages, leurs images, puis le texte.
+    private static func claudeContent(_ question: String, passages: [PassageHit], pictures: [SentPicture]) -> [[String: Any]] {
+        var content = searchResults(passages)
         for picture in pictures {
             content.append(["type": "text", "text": "Image du passage « \(picture.title) » :"])
             content.append(["type": "image", "source": ["type": "base64", "media_type": picture.mediaType, "data": picture.data]])
@@ -710,7 +727,7 @@ final class ClaudeAnswer: ObservableObject {
 
     /// Pour un modèle local : passages numérotés dans le message, sources rendues sous la forme [n].
     /// Règle de citation par numéro, pour les modèles qui ne citent pas d'eux-mêmes.
-    private static let numberingRule = """
+    static let numberingRule = """
      Après chaque phrase qui s'appuie sur un passage, indique son numéro entre crochets, par exemple [2].     N'utilise que les numéros des passages fournis.
     """
     private static let localInstructions = instructions + numberingRule
@@ -734,10 +751,11 @@ final class ClaudeAnswer: ObservableObject {
         """.inAppLanguage
     }
 
-    private static func system(open: Bool, numbered: Bool, web: Bool = false) -> String {
-        guard open else { return (numbered ? localInstructions : instructions) + visualRule(weather: false) }
-        if web { return webInstructions + visualRule(weather: true) }
-        return (numbered ? openInstructions + numberingRule : openInstructions) + visualRule(weather: true)
+    /// `plain` : sans dessins ni météo, pour une réponse lue sur l'iPhone.
+    private static func system(open: Bool, plain: Bool = false, numbered: Bool, web: Bool = false) -> String {
+        let text = !open ? (numbered ? localInstructions : instructions) : web ? webInstructions
+            : numbered ? openInstructions + numberingRule : openInstructions
+        return plain ? text : text + visualRule(weather: open)
     }
 
     /// Message envoyé aux modèles qui reçoivent les passages numérotés dans le texte.
@@ -755,7 +773,7 @@ final class ClaudeAnswer: ObservableObject {
     }
 
     /// Réponse de Gemini à partir des passages numérotés, en flux (`streamGenerateContent?alt=sse`).
-    static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String, open: Bool = false,
+    static func geminiAnswerRequest(question: String, passages: [PassageHit], key: String, open: Bool = false, plain: Bool = false,
                                     pictures: [SentPicture] = [], history: [Turn] = []) -> URLRequest {
         let contents = geminiConversation(history, question) { i, text in
             let first = history.prefix(i).map(\.passages.count).reduce(0, +)
@@ -772,7 +790,7 @@ final class ClaudeAnswer: ObservableObject {
         }
         let cites = !passages.isEmpty || !open || history.contains { !$0.passages.isEmpty }
         let body: [String: Any] = [
-            "system_instruction": ["parts": [["text": system(open: open, numbered: cites)]]],
+            "system_instruction": ["parts": [["text": system(open: open, plain: plain, numbered: cites)]]],
             "contents": contents,
             "generationConfig": ["maxOutputTokens": 8000],
         ]
@@ -786,7 +804,7 @@ final class ClaudeAnswer: ObservableObject {
         return request
     }
 
-    static func localRequest(question: String, passages: [PassageHit], open: Bool = false, history: [Turn] = []) throws -> URLRequest {
+    static func localRequest(question: String, passages: [PassageHit], open: Bool = false, plain: Bool = false, history: [Turn] = []) throws -> URLRequest {
         var messages: [[String: Any]] = [], first = 0
         for turn in history {
             messages.append(["role": "user", "content": numberedPrompt(question: turn.question, passages: turn.passages, from: first)])
@@ -801,7 +819,7 @@ final class ClaudeAnswer: ObservableObject {
             "model": model,
             "stream": true,
             "messages": [
-                ["role": "system", "content": system(open: open, numbered: first > 0 || !passages.isEmpty || !open)],
+                ["role": "system", "content": system(open: open, plain: plain, numbered: first > 0 || !passages.isEmpty || !open)],
             ] + messages + [["role": "user", "content": prompt + noThink]],
         ])
     }
@@ -843,7 +861,7 @@ final class ClaudeAnswer: ObservableObject {
                 return
             }
             let message = (error as? URLError)?.code == .notConnectedToInternet
-                ? String(localized: "Pas de connexion à Internet. La recherche par mots reste disponible.")
+                ? (chatting ? String(localized: "Pas de connexion à Internet.") : String(localized: "Pas de connexion à Internet. La recherche par mots reste disponible."))
                 : String(localized: "La réponse n'a pas pu arriver (\(error.localizedDescription)).")
             await MainActor.run { self.fail(message) }
         }
@@ -897,7 +915,7 @@ final class ClaudeAnswer: ObservableObject {
         }
         switch candidate["finishReason"] as? String {
         case "MAX_TOKENS": note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.")
-        case "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST": note = String(localized: "Gemini a refusé de répondre sur cette capture.")
+        case "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST": note = chatting ? String(localized: "Gemini a refusé de répondre à ce message.") : String(localized: "Gemini a refusé de répondre sur cette capture.")
         default: break
         }
     }
@@ -938,6 +956,7 @@ final class ClaudeAnswer: ObservableObject {
         var result: [Segment] = []
         var cursor = 0
         for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            if endsInCode(ns.substring(to: match.range.location)) { continue }
             let before = ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
             let numbers = ns.substring(with: match.range(at: 1))
                 .components(separatedBy: CharacterSet(charactersIn: ",; ")).compactMap { Int($0) }
@@ -949,6 +968,14 @@ final class ClaudeAnswer: ObservableObject {
         }
         if cursor < ns.length { result.append(Segment(text: ns.substring(from: cursor))) }
         return result
+    }
+
+    /// Dans du code, « liste[1] » n'est pas un numéro de source.
+    private static func endsInCode(_ text: String) -> Bool {
+        let parts = text.components(separatedBy: "```")
+        guard parts.count % 2 == 1 else { return true }
+        let line = parts[parts.count - 1].components(separatedBy: "\n").last ?? ""
+        return line.components(separatedBy: "`").count % 2 == 0
     }
 
     /// Un évènement du flux : début de bloc, morceau de texte, citation, fin.
@@ -1056,20 +1083,7 @@ final class ClaudeAnswer: ObservableObject {
         }
     }
 
-    static func errorMessage(status: Int, body: String) -> String {
-        let detail = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
-            .flatMap { $0["error"] as? [String: Any] }?["message"] as? String ?? ""
-        if detail.lowercased().contains("credit balance") {
-            return String(localized: "Plus de crédit API sur ce compte : ajoutez-en dans la Console Claude.")
-        }
-        switch status {
-        case 401: return String(localized: "Clé API refusée : vérifiez-la dans Réglages › IA.")
-        case 403: return String(localized: "Cette clé n'a pas accès à ce modèle. Choisissez-en un autre dans les réglages.")
-        case 429: return String(localized: "Trop de demandes d'un coup : réessayez dans un instant.")
-        case 500, 502, 503, 529: return String(localized: "Claude est surchargé pour le moment : réessayez dans un instant.")
-        default: return detail.isEmpty ? String(localized: "Erreur \(status) de l'API Claude.") : String(localized: "Erreur de l'API Claude : \(detail)")
-        }
-    }
+    static func errorMessage(status: Int, body: String) -> String { ClaudeWire.errorMessage(status: status, body: body) }
 }
 
 // MARK: - Affichage
@@ -1142,6 +1156,12 @@ struct ClaudeAnswerView: View {
                     Label(answer.webSearches > 0 ? String(localized: "Réponse de l'IA après recherche sur le Web, sans page citée")
                           : String(localized: "Réponse de l'IA, sans document à l'appui"), systemImage: "sparkles")
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.orange.opacity(0.9))
+                }
+                if ChatConfig.enabled, !answer.direct, answer.state == .done, !answer.segments.isEmpty {
+                    Button { ChatWindowController.shared.continueTalk(answer) } label: {
+                        Label("Continuer dans une discussion", systemImage: "bubble.left.and.text.bubble.right")
+                    }
+                    .buttonStyle(NacreButtonStyle())
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
@@ -1296,31 +1316,30 @@ struct ClaudeAnswerView: View {
 
 /// Mise en forme de la réponse : texte (Markdown en ligne) et blocs de code,
 /// avec un numéro cliquable après chaque passage cité.
-enum ClaudeRender {
-    enum Block {
-        case prose(AttributedString), code(String)
-        case visual(Visual, String), table(AnswerTable), weather(WeatherQuery)
-        /// Dessin dont le texte arrive encore.
-        case pending(String)
-    }
+extension ClaudeRender {
+    static func blocks(_ answer: ClaudeAnswer) -> [Block] { blocks(text: raw(answer), streaming: answer.state == .streaming) }
 
-    private static let open: Character = "\u{E000}", close: Character = "\u{E001}"
-
-    static func blocks(_ answer: ClaudeAnswer) -> [Block] {
+    /// Le texte reçu, avec le numéro de chaque source citée.
+    static func raw(_ answer: ClaudeAnswer) -> String {
         let numbers = Dictionary(uniqueKeysWithValues: answer.cited.enumerated().map { ($1, $0 + 1) })
         var raw = ""
         for segment in answer.segments {
             raw += segment.text
-            for source in segment.sources { if let n = numbers[source] { raw += "\(open)\(n)\(close)" } }
-            for page in segment.web { raw += "\(open)\(answer.cited.count + page + 1)\(close)" }
+            for source in segment.sources { if let n = numbers[source] { raw += marker(n) } }
+            for page in segment.web { raw += marker(answer.cited.count + page + 1) }
         }
-        return blocks(text: raw, streaming: answer.state == .streaming)
+        return raw
     }
+
+    // MARK: Schémas, tableaux et météo
 
     private static func language(_ part: String) -> String {
         part.prefix { !$0.isNewline }.trimmingCharacters(in: .whitespaces).lowercased()
     }
     private static let weatherNames: Set<String> = ["meteo", "météo", "weather"]
+    static func unmarked(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
+    }
 
     /// Cartes météo d'une réponse, dans l'ordre.
     static func weatherQueries(in raw: String) -> [WeatherQuery] {
@@ -1340,78 +1359,30 @@ enum ClaudeRender {
         return parts.joined()
     }
 
-    static func blocks(text raw: String, streaming: Bool = false) -> [Block] {
-        var result: [Block] = []
-        let parts = raw.components(separatedBy: "```")
-        for (i, part) in parts.enumerated() {
-            if i % 2 == 1 {
-                let name = language(part), body = part.drop { !$0.isNewline }.dropFirst()
-                    .replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
-                let arriving = streaming && i == parts.count - 1
-                if name == "mermaid", ClaudeConfig.drawsVisuals {
-                    if arriving { result.append(.pending(String(localized: "Dessin en cours…"))); continue }
-                    if let visual = Visual.parse(body) { result.append(.visual(visual, body.trimmingCharacters(in: .newlines))); continue }
-                }
-                if weatherNames.contains(name), WeatherStore.enabled {
-                    result.append(arriving ? .pending(String(localized: "Lecture de la météo…")) : .weather(WeatherQuery(block: body)))
-                    continue
-                }
-                // Bloc de code : la première ligne peut nommer le langage.
-                var lines = part.components(separatedBy: "\n")
-                if let first = lines.first, !first.contains(" "), lines.count > 1 { lines.removeFirst() }
-                let code = lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
-                    .replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
-                if !code.isEmpty { result.append(.code(code)) }
-            } else {
-                let text = part.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { continue }
-                // Numéros seuls après un bloc de code : les rattacher au texte qui précède.
-                let onlyMarkers = text.replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
-                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                if onlyMarkers, let last = result.lastIndex(where: { if case .prose = $0 { return true } else { return false } }),
-                   case .prose(let previous) = result[last] {
-                    result[last] = .prose(previous + prose(text))
-                } else {
-                    for piece in AnswerTable.split(text) {
-                        guard let rows = piece.table else { result.append(.prose(prose(piece.text))); continue }
-                        let plain = rows.map { $0.map { String(prose($0.replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)).characters) }.joined(separator: "\t") }
-                        result.append(.table(AnswerTable(head: rows[0].map(cell), rows: rows.dropFirst().map { $0.map(cell) }, sides: piece.sides, plain: plain.joined(separator: "\n"))))
-                    }
-                }
-            }
+    /// Le dessin d'un bloc « ``` », ou nil si c'est du code.
+    static func drawn(_ part: String, arriving: Bool) -> Block? {
+        let name = language(part), body = unmarked(String(part.drop { !$0.isNewline }.dropFirst()))
+        if name == "mermaid", ClaudeConfig.drawsVisuals {
+            if arriving { return .pending(String(localized: "Dessin en cours…")) }
+            return Visual.parse(body).map { .visual($0, body.trimmingCharacters(in: .newlines)) }
         }
-        return result
+        if weatherNames.contains(name), WeatherStore.enabled {
+            return arriving ? .pending(String(localized: "Lecture de la météo…")) : .weather(WeatherQuery(block: body))
+        }
+        return nil
+    }
+
+    /// Un texte et ses tableaux Markdown, dans l'ordre.
+    static func tables(in text: String) -> [Block] {
+        AnswerTable.split(text).map { piece in
+            guard let rows = piece.table else { return .prose(prose(piece.text)) }
+            let plain = rows.map { $0.map { String(prose(unmarked($0)).characters) }.joined(separator: "\t") }
+            return .table(AnswerTable(head: rows[0].map(cell), rows: rows.dropFirst().map { $0.map(cell) }, sides: piece.sides, plain: plain.joined(separator: "\n")))
+        }
     }
 
     private static func cell(_ text: String) -> AttributedString {
         prose(text.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression))
-    }
-
-    private static func prose(_ text: String) -> AttributedString {
-        var result = AttributedString()
-        var buffer = ""
-        var marker: String?
-        func flush() {
-            guard !buffer.isEmpty else { return }
-            let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            result += (try? AttributedString(markdown: buffer, options: options)) ?? AttributedString(buffer)
-            buffer = ""
-        }
-        for ch in text {
-            if ch == open { flush(); marker = "" }
-            else if ch == close, let n = marker {
-                var chip = AttributedString(" \(n)")
-                chip.font = .system(size: 10, weight: .bold, design: .rounded)
-                chip.foregroundColor = Nacre.cyan
-                chip.baselineOffset = 5
-                chip.link = URL(string: "tpsource://\(n)")
-                result += chip
-                marker = nil
-            } else if marker != nil { marker!.append(ch) }
-            else { buffer.append(ch) }
-        }
-        flush()
-        return result
     }
 }
 

@@ -133,9 +133,9 @@ enum SharePage {
             table{border-collapse:collapse;width:100%;margin:14px 0}th,td{padding:9px 12px;border-bottom:1px solid #ffffff14}th{background:#ffffff0f}
             ul.chapters{list-style:none;padding:0}ul.chapters a{color:#7cf9ff;text-decoration:none;font-variant-numeric:tabular-nums;margin-right:8px}
             footer{color:#66667a;font-size:13px;margin-top:50px}</style></head><body><main>
-            <h1>\(escape(m.title))</h1><div class="sub">\(String(localized: "Session préparée avec Touch Present"))</div>
+            <h1>\(escape(m.title))</h1><div class="sub">\(String(localized: "Session préparée avec Leurenn"))</div>
             \(body.joined(separator: "\n"))
-            <footer>\(String(localized: "Page créée par Touch Present · tous les fichiers sont dans ce dossier."))</footer></main>
+            <footer>\(String(localized: "Page créée par Leurenn · tous les fichiers sont dans ce dossier."))</footer></main>
             <script>document.querySelectorAll('a[data-t]').forEach(a=>a.onclick=e=>{e.preventDefault();const v=document.getElementById('v');
             if(v){v.currentTime=+a.dataset.t;v.play();window.scrollTo({top:0,behavior:'smooth'})}})</script></body></html>
             """

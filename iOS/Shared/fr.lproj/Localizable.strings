@@ -1,0 +1,2 @@
+/* Français : les textes du code sont déjà en français. Ici, seulement les clés qui ne sont pas le texte affiché. */
+"example.deck" = "# Ma première présentation\nNote : cette ligne n'apparaît que sur votre iPhone.\n\n## Une idée par diapo\n- Une ligne « ## Titre » ouvre une diapo\n- Chaque tiret devient une puce\nNote : regardez la salle, pas l'écran.\n\n## Sur grand écran\n- AirPlay ou un câble suffisent\n- Vos notes restent dans la main\n\n## Merci\nNote : gardez cinq minutes pour les questions.";

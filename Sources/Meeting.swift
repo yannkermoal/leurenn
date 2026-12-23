@@ -60,7 +60,7 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
         Task { @MainActor in
             guard await MicRecorder.permission() else {
                 Toast.show(icon: "mic.slash", title: String(localized: "Micro non autorisé"),
-                           message: String(localized: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité."))
+                           message: String(localized: "Autorisez le micro pour Leurenn dans Réglages Système › Confidentialité."))
                 return
             }
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("reunion-\(UUID().uuidString)")
@@ -225,12 +225,11 @@ final class MeetingRecorder: NSObject, ObservableObject, SCStreamOutput, SCStrea
                                                    prompt: Self.summaryRequest + "\n\n" + String(plain.prefix(120_000)),
                                                    maxTokens: 2500)
         }
-        if let summary, Settings.shared.meetingTasksPostIt {
-            let actions = MeetingActions.extract(from: summary)
-            if !actions.isEmpty {
-                PostItController.shared.addNote(text: MeetingActions.postIt(title: title, actions: actions))
-            }
+        let actions = summary.map(MeetingActions.extract) ?? []
+        if !actions.isEmpty, Settings.shared.meetingTasksPostIt {
+            PostItController.shared.addNote(text: MeetingActions.postIt(title: title, actions: actions))
         }
+        if !actions.isEmpty, Settings.shared.meetingTasksList { MeetingActions.addToTasks(actions, title: title) }
 
         let date = started.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR")))
         var md = """
@@ -461,6 +460,13 @@ enum MeetingActions {
             actions.append(item)
         }
         return actions
+    }
+
+    /// Dans la liste de tâches, sur le projet que le titre de la réunion cite.
+    static func addToTasks(_ actions: [String], title: String) {
+        TodoStore.shared.refresh()
+        let tag = ProjectLinks.project(citedBy: title)?.tag
+        TodoStore.shared.add(lines: actions.map { $0.replacingOccurrences(of: "**", with: "") }, tag: tag)
     }
 
     static func postIt(title: String, actions: [String]) -> String {

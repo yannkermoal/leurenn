@@ -107,7 +107,7 @@ enum TranscriptionModel: String, CaseIterable, Identifiable {
         ActivityStore.folder.deletingLastPathComponent().appendingPathComponent("Modèles", isDirectory: true)
     }
 
-    /// Fichier du modèle : dans le dossier de Touch Present, ou choisi par l'utilisateur.
+    /// Fichier du modèle : dans le dossier de Leurenn, ou choisi par l'utilisateur.
     var modelFile: URL? {
         guard let name = fileName else { return nil }
         if let custom = Settings.shared.modelPaths[rawValue], FileManager.default.fileExists(atPath: custom) {
@@ -166,13 +166,6 @@ enum WhisperCLI {
         ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli", "/opt/homebrew/bin/whisper-cpp"]
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
-}
-
-/// Un morceau de transcription avec son horodatage (en secondes depuis le début).
-struct TranscriptPiece {
-    var start: Double
-    var end: Double
-    var text: String
 }
 
 // MARK: - Transcription d'un fichier audio

@@ -19,7 +19,7 @@ struct AppRelease: Equatable {
 /// montre la note de version, puis télécharge, installe et relance l'app.
 final class Updater: ObservableObject {
     static let shared = Updater()
-    static let repo = "yannkermoal/touch-present"
+    static let repo = "yannkermoal/leurenn"
     static let repoURL = URL(string: "https://github.com/\(repo)")!
 
     @Published private(set) var available: AppRelease?
@@ -82,9 +82,9 @@ final class Updater: ObservableObject {
                     }
                 } else {
                     self.available = nil
-                    self.statusText = String(localized: "Touch Present est à jour (\(Self.currentVersion))")
+                    self.statusText = String(localized: "Leurenn est à jour (\(Self.currentVersion))")
                     if manual {
-                        Toast.show(icon: "checkmark.seal", title: String(localized: "Touch Present est à jour"),
+                        Toast.show(icon: "checkmark.seal", title: String(localized: "Leurenn est à jour"),
                                    message: String(localized: "Vous avez la dernière version, la \(Self.currentVersion)."), autoHide: 5)
                     }
                 }
@@ -112,7 +112,7 @@ final class Updater: ObservableObject {
     private static func fetch(_ path: String) async throws -> AppRelease {
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/\(path)")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("TouchPresent/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Leurenn/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
@@ -146,8 +146,7 @@ final class Updater: ObservableObject {
 
     /// Dossier où attend une mise à jour téléchargée, sur le même disque que l'app.
     static var stagingFolder: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("Touch Present/Mise à jour", isDirectory: true)
+        AppName.support.appendingPathComponent("Mise à jour", isDirectory: true)
     }
 
     /// Version de la mise à jour prête à être installée, s'il y en a une.
@@ -301,7 +300,8 @@ final class Updater: ObservableObject {
 
 // MARK: - Notifications
 
-/// Notifications du Mac pour les mises à jour (Centre de notifications), avec un bouton « Installer maintenant ».
+/// Notifications du Mac (Centre de notifications) : les mises à jour, avec un bouton « Installer maintenant », et les
+/// réponses aux rappels des tâches.
 final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = UpdateNotifier()
     private static let category = "update"
@@ -311,8 +311,8 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         let install = UNNotificationAction(identifier: Self.installAction, title: String(localized: "Installer maintenant"), options: [])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [install],
-                                                                 intentIdentifiers: [], options: [])])
+        let update = UNNotificationCategory(identifier: Self.category, actions: [install], intentIdentifiers: [], options: [])
+        center.setNotificationCategories(TaskReminders.categories.union([update]))
     }
 
     func notify(_ release: AppRelease, ready: Bool) {
@@ -321,7 +321,7 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.async {
                 guard granted else { return self.fallback(release, ready: ready) }
                 let content = UNMutableNotificationContent()
-                content.title = ready ? String(localized: "Touch Present \(release.version) est prête") : String(localized: "Touch Present \(release.version) est disponible")
+                content.title = ready ? String(localized: "Leurenn \(release.version) est prête") : String(localized: "Leurenn \(release.version) est disponible")
                 content.body = ready
                     ? String(localized: "Elle s'installera au prochain redémarrage du Mac. Vous pouvez aussi l'installer maintenant.")
                     : String(localized: "Cliquez pour voir les nouveautés et l'installer.")
@@ -332,9 +332,9 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Notifications refusées : la petite notification en verre de Touch Present.
+    /// Notifications refusées : la petite notification en verre de Leurenn.
     private func fallback(_ release: AppRelease, ready: Bool) {
-        Toast.show(icon: "arrow.down.circle", title: ready ? String(localized: "Touch Present \(release.version) est prête") : String(localized: "Touch Present \(release.version) est disponible"),
+        Toast.show(icon: "arrow.down.circle", title: ready ? String(localized: "Leurenn \(release.version) est prête") : String(localized: "Leurenn \(release.version) est disponible"),
                    message: ready ? String(localized: "Elle s'installera au prochain redémarrage du Mac.") : String(localized: "Voir les nouveautés et l'installer."),
                    primary: (String(localized: "Installer maintenant"), { Updater.shared.install(release) }),
                    secondary: (String(localized: "Nouveautés"), { Updater.shared.showAvailable() }), autoHide: 20)
@@ -347,8 +347,11 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        let content = response.notification.request.content
         DispatchQueue.main.async {
-            if response.actionIdentifier == Self.installAction, let release = Updater.shared.available {
+            if content.categoryIdentifier == TaskReminders.category {
+                TaskReminders.answer(response.actionIdentifier, content.userInfo["task"] as? String ?? "")
+            } else if response.actionIdentifier == Self.installAction, let release = Updater.shared.available {
                 Updater.shared.install(release)
             } else {
                 Updater.shared.showAvailable()
@@ -374,7 +377,7 @@ private struct ReleaseWindowView: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(brandColor.gradient))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isUpdate ? String(localized: "Touch Present \(release.version) est disponible") : String(localized: "Nouveautés de Touch Present \(release.version)"))
+                    Text(isUpdate ? String(localized: "Leurenn \(release.version) est disponible") : String(localized: "Nouveautés de Leurenn \(release.version)"))
                         .font(.system(size: 15, weight: .semibold))
                     Text(isUpdate ? String(localized: "Vous avez la \(Updater.currentVersion).") : release.title)
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)

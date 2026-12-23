@@ -177,7 +177,7 @@ final class ShellSession: ObservableObject {
                 guard let self, let entry else { return }
                 if !rest.isEmpty { self.append(rest, to: entry) }
                 if entry.output.contains("Operation not permitted") {
-                    self.append("\n→ " + String(localized: "macOS bloque cet accès pour Touch Present. Pour que ce terminal ait les mêmes accès que l'app Terminal : Réglages Système › Confidentialité et sécurité › Accès complet au disque › activer Touch Present (commande « Accès complet au disque » du lanceur).") + "\n", to: entry)
+                    self.append("\n→ " + String(localized: "macOS bloque cet accès pour Leurenn. Pour que ce terminal ait les mêmes accès que l'app Terminal : Réglages Système › Confidentialité et sécurité › Accès complet au disque › activer Leurenn (commande « Accès complet au disque » du lanceur).") + "\n", to: entry)
                 }
                 entry.exitCode = proc.terminationStatus
                 entry.ended = Date()
@@ -585,7 +585,7 @@ enum ShellCommands {
 
     // MARK: Accès aux fichiers
 
-    /// Les commandes lancées d'ici ont les droits de Touch Present, pas ceux de l'app Terminal.
+    /// Les commandes lancées d'ici ont les droits de Leurenn, pas ceux de l'app Terminal.
     static func openFullDiskAccessSettings() {
         let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!
         NSWorkspace.shared.open(url)

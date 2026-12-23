@@ -5,7 +5,7 @@ func showScreenRecordingAlert() {
     AppFront.activate()
     let alert = NSAlert()
     alert.messageText = String(localized: "Autorisation « Enregistrement de l'écran » nécessaire")
-    alert.informativeText = String(localized: "La loupe et la capture annotée ont besoin de voir l'écran.\n\nDans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, activez Touch Present, puis quittez et rouvrez l'app.")
+    alert.informativeText = String(localized: "La loupe et la capture annotée ont besoin de voir l'écran.\n\nDans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran, activez Leurenn, puis quittez et rouvrez l'app.")
     alert.addButton(withTitle: String(localized: "Ouvrir Réglages Système"))
     alert.addButton(withTitle: String(localized: "Plus tard"))
     if alert.runModal() == .alertFirstButtonReturn,

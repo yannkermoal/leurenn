@@ -1105,6 +1105,7 @@ struct VisualCard: View {
     let code: String
     /// Place disponible dans le lanceur.
     static let width: CGFloat = 684
+    var width: CGFloat = VisualCard.width
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1119,7 +1120,7 @@ struct VisualCard: View {
                     LauncherAction.copy(code, title: String(localized: "Code Mermaid copié"))
                 }
             }
-            VisualFigure(visual: visual)
+            VisualFigure(visual: visual, width: width)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -5,7 +5,7 @@ import AppKit
 ///
 /// Deux indices : macOS sait si une app observe l'écran (fonction interne de CoreGraphics, lue sans
 /// rien capturer), et les barres « Vous partagez votre écran » des apps de visio ont des titres connus.
-/// Les captures de Touch Present lui-même (loupe, réunion, enregistrement) sont ignorées.
+/// Les captures de Leurenn lui-même (loupe, réunion, enregistrement) sont ignorées.
 final class ScreenShareWatcher {
     static let shared = ScreenShareWatcher()
 
@@ -15,7 +15,7 @@ final class ScreenShareWatcher {
     private(set) var isSharing = false
     /// Le mode Démo en cours a été lancé par le partage (et sera donc arrêté avec lui).
     private var startedDemo = false
-    /// Captures de Touch Present en cours : elles comptent aussi comme « observateur » pour macOS.
+    /// Captures de Leurenn en cours : elles comptent aussi comme « observateur » pour macOS.
     var ownCaptureActive: () -> Bool = { false }
 
     private typealias WatcherFunction = @convention(c) () -> Bool

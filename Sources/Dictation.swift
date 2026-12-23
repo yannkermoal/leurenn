@@ -93,7 +93,7 @@ enum DictationHistory {
 
 /// Ce que l'on fait du texte dicté : ⇥ pendant la dictée passe au suivant (⇧⇥ revient en arrière).
 enum DictationTreatment: String, CaseIterable {
-    case paste, correct, email, bullets, english, postIt, launcher
+    case paste, correct, email, bullets, english, postIt, task, launcher
 
     var title: String {
         switch self {
@@ -103,6 +103,7 @@ enum DictationTreatment: String, CaseIterable {
         case .bullets: return String(localized: "En liste à puces")
         case .english: return String(localized: "Traduire en anglais")
         case .postIt: return String(localized: "Nouveau post-it")
+        case .task: return String(localized: "Nouvelle tâche")
         case .launcher: return String(localized: "Dans le lanceur")
         }
     }
@@ -115,6 +116,7 @@ enum DictationTreatment: String, CaseIterable {
         case .bullets: return "list.bullet"
         case .english: return "character.bubble"
         case .postIt: return "note.text"
+        case .task: return "checklist"
         case .launcher: return "magnifyingglass"
         }
     }
@@ -332,7 +334,7 @@ final class DictationController: ObservableObject {
         changed()
         Task { @MainActor in
             guard await MicRecorder.permission() else {
-                self.fail(String(localized: "Autorisez le micro pour Touch Present dans Réglages Système › Confidentialité."))
+                self.fail(String(localized: "Autorisez le micro pour Leurenn dans Réglages Système › Confidentialité."))
                 return
             }
             guard self.phase == .recording else { return }
@@ -455,6 +457,10 @@ final class DictationController: ObservableObject {
         switch chosen {
         case .postIt:
             PostItController.shared.addNote(text: text)
+            return
+        case .task:
+            TodoStore.shared.refresh()
+            TodoStore.shared.announce(TodoStore.shared.add(lines: TaskEntry.lines(text).map(TaskEntry.spoken)))
             return
         case .launcher:
             LauncherController.shared.show()

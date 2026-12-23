@@ -14,6 +14,8 @@ struct ProjectItem {
     var texts: [(text: String, minimum: Int)] = []
     var path: String?
     var event: Agenda.Event?
+    /// Projet écrit sur la tâche (« #refonte-site »).
+    var tag: String?
     /// Réunion enregistrée pendant ce rendez-vous.
     var during: Agenda.Event?
     var done = false
@@ -78,6 +80,13 @@ enum ProjectLinks {
             .contains { !name.isEmpty && FileManager.default.fileExists(atPath: "\($0)/\(name).app") }
     }
 
+    /// Le seul projet en cours que ce texte cite ; nil s'il n'en cite aucun, ou plusieurs.
+    static func project(citedBy text: String) -> Project? {
+        let text = fold(text), all = ProjectStore.shared.projects
+        let found = ProjectStore.shared.active.filter { project in terms(of: project, among: all).contains { cites(text, $0.folded) } }
+        return found.count == 1 ? found[0] : nil
+    }
+
     // MARK: Rattachement
 
     /// Rattachement automatique, sans tenir compte d'une correction sur l'élément lui-même.
@@ -86,6 +95,7 @@ enum ProjectLinks {
            let folder = project.folders.first(where: { path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }) {
             return .folder((folder as NSString).lastPathComponent)
         }
+        if let tag = item.tag, TaskInfo.sameTag(tag, project.tag) { return .cites("#" + tag) }
         for (text, minimum) in item.texts {
             for term in terms where cites(text, term.folded, minimum: minimum) { return .cites(term.shown) }
         }
@@ -120,7 +130,9 @@ enum ProjectLinks {
     }
 
     static func item(task text: String, done: Bool) -> ProjectItem {
-        ProjectItem(kind: .task, key: "task:" + text.trimmingCharacters(in: .whitespaces), title: text, texts: [(fold(text), 1)], done: done)
+        let info = TaskInfo(text: text)
+        return ProjectItem(kind: .task, key: "task:" + info.title, title: info.title, date: info.day,
+                           texts: [(fold(info.title + " " + (info.tag ?? "")), 1)], tag: info.tag, done: done)
     }
 
     static func item(note url: URL, title: String, text: String) -> ProjectItem {
@@ -131,11 +143,11 @@ enum ProjectLinks {
     /// Un compte rendu : son titre et son résumé comptent dès la première mention ; la transcription, à partir de trois
     /// (on parle de tout dans une réunion).
     static func item(meeting url: URL, content: String, events: [Agenda.Event]) -> ProjectItem {
-        let (meta, body) = NotesStorage.parse(content)
+        let file = PostItFile(content: content), body = file.text
         let title = body.components(separatedBy: .newlines).first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) }
             ?? url.deletingPathExtension().lastPathComponent
         let parts = body.components(separatedBy: "\n## Transcription")
-        let started = meta["date"].flatMap { ISO8601DateFormatter().date(from: $0) }
+        let started = file["date"].flatMap { ISO8601DateFormatter().date(from: $0) }
         // Commencée jusqu'à 10 minutes avant le rendez-vous, ou pendant ; le plus proche s'il y en a deux.
         let during = started.flatMap { start in
             events.filter { !$0.allDay && start >= $0.start.addingTimeInterval(-600) && start < $0.end }

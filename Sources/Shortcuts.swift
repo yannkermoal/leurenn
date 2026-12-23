@@ -12,7 +12,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let w = FrontPanel(contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
                                styleMask: [.titled, .closable, .resizable, .fullSizeContentView])
-            w.title = String(localized: "Raccourcis de Touch Present")
+            w.title = String(localized: "Raccourcis de Leurenn")
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
@@ -165,7 +165,7 @@ struct ShortcutsView: View {
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Raccourcis").font(Nacre.display(28))
-                    Text("Tout Touch Present au clavier. ⌃⌥ = Contrôle + Option.")
+                    Text("Tout Leurenn au clavier. ⌃⌥ = Contrôle + Option.")
                         .font(.system(size: 12.5)).foregroundStyle(.secondary)
                 }
                 Spacer()

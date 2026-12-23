@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 /// Installation en un geste : lancée depuis l'image disque, les Téléchargements ou le Bureau,
 /// l'app propose de se ranger elle-même dans Applications, remplace l'ancienne version
@@ -6,7 +7,10 @@ import AppKit
 enum AppMover {
     /// Dossier de destination (modifiable pour les tests).
     static var destinationFolder = URL(fileURLWithPath: "/Applications", isDirectory: true)
+    /// Remplacé dans les essais.
+    static var trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     private static let declinedKey = "moveToApplicationsDeclined"
+    private static let loginKey = "reopenAtLoginAfterRename"
 
     /// Emplacements « provisoires » : image disque, Téléchargements, Bureau, ou copie isolée par macOS
     /// (une app téléchargée lancée sans être déplacée tourne depuis un dossier « AppTranslocation »).
@@ -28,7 +32,7 @@ enum AppMover {
 
         AppFront.activate()
         let alert = NSAlert()
-        alert.messageText = String(localized: "Ranger Touch Present dans Applications ?")
+        alert.messageText = String(localized: "Ranger Leurenn dans Applications ?")
         alert.informativeText = String(localized: "Depuis le dossier Applications, macOS garde ses autorisations et les mises à jour s'installent toutes seules. Une version déjà installée sera remplacée ; vos post-it, notes et réglages sont conservés.")
         alert.icon = NSApp.applicationIconImage
         alert.addButton(withTitle: String(localized: "Ranger dans Applications"))
@@ -46,7 +50,7 @@ enum AppMover {
         } catch {
             let failure = NSAlert()
             failure.messageText = String(localized: "Impossible de ranger l'app automatiquement")
-            failure.informativeText = String(localized: "Glissez Touch Present dans le dossier Applications depuis le Finder, puis ouvrez-la depuis là. (\(error.localizedDescription))")
+            failure.informativeText = String(localized: "Glissez Leurenn dans le dossier Applications depuis le Finder, puis ouvrez-la depuis là. (\(error.localizedDescription))")
             failure.runModal()
             return false
         }
@@ -76,7 +80,53 @@ enum AppMover {
             try? fm.removeItem(at: staging)
             throw error
         }
+        trashFormer(beside: destination)
         return destination
+    }
+
+    // MARK: Changement de nom
+
+    /// L'app est encore dans « Touch Present.app » (mise à jour faite par la 1.28) : elle prend son nouveau nom.
+    /// Renvoie son nouvel emplacement, ou nil s'il n'y a rien à faire ou si le dossier ne se laisse pas modifier.
+    static func rename(_ app: URL) -> URL? {
+        guard app.lastPathComponent == AppName.former + ".app", !isProvisional(app.path) else { return nil }
+        let renamed = app.deletingLastPathComponent().appendingPathComponent(AppName.current + ".app")
+        guard !FileManager.default.fileExists(atPath: renamed.path),
+              (try? FileManager.default.moveItem(at: app, to: renamed)) != nil else { return nil }
+        return renamed
+    }
+
+    /// L'ancienne « Touch Present.app » restée à côté va à la corbeille, si c'est bien la même app.
+    @discardableResult
+    static func trashFormer(beside app: URL) -> Bool {
+        let former = app.deletingLastPathComponent().appendingPathComponent(AppName.former + ".app")
+        func identifier(_ url: URL) -> String? {
+            NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String
+        }
+        guard app.lastPathComponent == AppName.current + ".app", let id = identifier(former), id == identifier(app) else { return false }
+        return (try? trash(former)) != nil
+    }
+
+    /// Au lancement, après `offerIfNeeded`. Renvoie `true` si l'app va se relancer sous son nouveau nom.
+    static func settleName() -> Bool {
+        let app = Bundle.main.bundleURL, defaults = UserDefaults.standard
+        let former = app.deletingLastPathComponent().appendingPathComponent(AppName.former + ".app")
+        if app.lastPathComponent == AppName.current + ".app", !isProvisional(app.path), FileManager.default.fileExists(atPath: former.path) {
+            quitOtherCopies()
+            trashFormer(beside: app)
+        }
+        let opensAtLogin = SMAppService.mainApp.status == .enabled
+        if let renamed = rename(app) {
+            defaults.set(opensAtLogin, forKey: loginKey)
+            relaunch(renamed, ejecting: nil)
+            return true
+        }
+        // L'ouverture au démarrage du Mac suit le nouveau nom.
+        if defaults.bool(forKey: loginKey) {
+            if !opensAtLogin { try? SMAppService.mainApp.register() }
+            defaults.removeObject(forKey: loginKey)
+        }
+        return false
     }
 
     /// Une ancienne version encore ouverte est fermée avant d'être remplacée.
@@ -91,7 +141,7 @@ enum AppMover {
         }
     }
 
-    /// Le volume de l'image disque d'où l'app a été lancée (« /Volumes/Touch Present »).
+    /// Le volume de l'image disque d'où l'app a été lancée (« /Volumes/Leurenn »).
     private static func volume(of url: URL) -> String? {
         let parts = url.pathComponents
         return parts.count >= 3 && parts[1] == "Volumes" ? "/Volumes/" + parts[2] : nil

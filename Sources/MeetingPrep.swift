@@ -46,7 +46,7 @@ struct MeetingPrep {
         func recent(_ a: ProjectItem, _ b: ProjectItem) -> Bool { (a.date ?? .distantPast) > (b.date ?? .distantPast) }
         let past = linked.filter { $0.kind == .meeting && ($0.date ?? .distantFuture) < now }.sorted(by: recent)
         prep.last = past.first { $0.during.map { same($0, event) } ?? false } ?? past.first
-        if let path = prep.last?.path, let content = try? String(contentsOfFile: path, encoding: .utf8) { prep.points = points(NotesStorage.parse(content).1) }
+        if let path = prep.last?.path, let content = try? String(contentsOfFile: path, encoding: .utf8) { prep.points = points(PostItFile(content: content).text) }
         prep.tasks = linked.filter { $0.kind == .task }
         let month = now.addingTimeInterval(-30 * 86400)
         prep.documents = Array(linked.filter { $0.kind == .document && ($0.date ?? .distantPast) > month }.sorted(by: recent).prefix(5))

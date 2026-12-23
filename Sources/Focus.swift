@@ -7,6 +7,8 @@ final class FocusController: ObservableObject {
 
     @Published private(set) var sessionStart: Date?
     @Published private(set) var sessionMinutes = 50
+    /// Titre de la tâche sur laquelle porte la session.
+    @Published private(set) var task: String?
     @Published private(set) var breakEnd: Date?
     @Published private(set) var now = Date()
     private var sessionDistractions = 0
@@ -45,8 +47,11 @@ final class FocusController: ObservableObject {
 
     func toggleSession() { isInSession ? stopSession() : startSession() }
 
-    func startSession(minutes: Int? = nil) {
+    func startSession(minutes: Int? = nil, task: String? = nil) {
+        // Changer de tâche en cours de route : le temps déjà passé compte.
+        stopSession()
         endBreak(early: true)
+        self.task = task
         sessionMinutes = minutes ?? Settings.shared.focusMinutes
         sessionStart = Date()
         sessionDistractions = 0
@@ -54,9 +59,9 @@ final class FocusController: ObservableObject {
         hideToast()
         startTicker()
         showToast(icon: "scope", title: String(localized: "Session de concentration · \(sessionMinutes) min"),
-                  message: Settings.shared.blockDistractions
+                  message: task ?? (Settings.shared.blockDistractions
                     ? String(localized: "Les apps et sites qui distraient seront interceptés.")
-                    : String(localized: "Bon travail ! Touch Present compte le temps pour vous."),
+                    : String(localized: "Bon travail ! Leurenn compte le temps pour vous.")),
                   autoHide: 4)
         changed()
     }
@@ -67,6 +72,7 @@ final class FocusController: ObservableObject {
             start: start, end: Date(), plannedMinutes: sessionMinutes,
             completed: completed, distractions: sessionDistractions))
         sessionStart = nil
+        task = nil
         hideShield()
         stopTickerIfIdle()
         changed()
@@ -163,13 +169,15 @@ final class FocusController: ObservableObject {
     private func tick() {
         now = Date()
         if isInSession, sessionRemaining <= 0 {
-            let minutes = sessionMinutes
+            let minutes = sessionMinutes, task = task.flatMap(TodoStore.shared.open(titled:))
             stopSession(completed: true)
             NSSound(named: "Glass")?.play()
+            let pause: (String, () -> Void) = (String(localized: "Pause \(Settings.shared.breakMinutes) min"), { [weak self] in self?.startBreak() })
             showToast(icon: "checkmark.seal.fill", title: String(localized: "Session terminée"),
-                      message: String(localized: "\(minutes) min de concentration. Une courte pause avant la suite ?"),
-                      primary: (String(localized: "Pause \(Settings.shared.breakMinutes) min"), { [weak self] in self?.startBreak() }),
-                      secondary: (String(localized: "Fermer"), { [weak self] in self?.hideToast() }), autoHide: 60)
+                      message: task.map { String(localized: "\(minutes) min sur « \($0.info.title) ».") }
+                        ?? String(localized: "\(minutes) min de concentration. Une courte pause avant la suite ?"),
+                      primary: task.map { item in (String(localized: "Marquer comme faite"), { TodoStore.shared.toggle(item.id) }) } ?? pause,
+                      secondary: task == nil ? (String(localized: "Fermer"), { [weak self] in self?.hideToast() }) : pause, autoHide: 60)
         }
         if isOnBreak, breakRemaining <= 0 {
             NSSound(named: "Glass")?.play()

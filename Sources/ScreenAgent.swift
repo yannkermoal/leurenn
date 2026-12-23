@@ -1,6 +1,6 @@
 import AppKit
 
-/// « Corriger l'erreur à l'écran » : on entoure l'erreur, Touch Present lit son texte et ouvre un agent de code
+/// « Corriger l'erreur à l'écran » : on entoure l'erreur, Leurenn lit son texte et ouvre un agent de code
 /// (Claude Code, Codex ou Gemini CLI) dans le dossier du projet, avec la capture et la consigne.
 /// L'agent montre sa piste et son correctif ; rien n'est modifié sans que vous le validiez dans le Terminal.
 enum ScreenAgent {
@@ -19,7 +19,7 @@ enum ScreenAgent {
 
     static var capturesFolder: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Touch Present/Captures pour agents", isDirectory: true)
+            .appendingPathComponent("Leurenn/Captures pour agents", isDirectory: true)
     }
 
     static func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }

@@ -90,6 +90,7 @@ private struct MainPage: View {
                 focusRow
                 postItRow
                 todoRow
+                if ChatConfig.enabled { chatRow }
             }
 
             footer
@@ -101,7 +102,7 @@ private struct MainPage: View {
         HStack(spacing: 11) {
             AppBadge()
             VStack(alignment: .leading, spacing: 1) {
-                Text("Touch Present").font(.system(size: 15, weight: .semibold))
+                Text("Leurenn").font(.system(size: 15, weight: .semibold))
                 HStack(spacing: 5) {
                     Circle().fill(isBusy ? Color.green : Color.secondary.opacity(0.6)).frame(width: 6, height: 6)
                     Text(status)
@@ -307,10 +308,17 @@ private struct MainPage: View {
         }
     }
 
+    private var chatRow: some View {
+        ToolRow(model: model, id: "chat", icon: "bubble.left.and.text.bubble.right.fill", color: .orange,
+                       title: String(localized: "Discuter avec l'IA"), subtitle: ChatEngine.preferred?.name ?? String(localized: "Aucune IA réglée"),
+                       shortcut: Shortcut.chat.keys, action: { model.closeThen { ChatWindowController.shared.show() } }) {
+            EmptyView()
+        }
+    }
+
     private var todoRow: some View {
-        let remaining = TodoStore.shared.remaining
-        return ToolRow(model: model, id: "todo", icon: "checklist", color: .green,
-                       title: String(localized: "Tâches"), subtitle: remaining == 0 ? String(localized: "Tout est fait") : String(localized: "\(remaining) à faire"),
+        ToolRow(model: model, id: "todo", icon: "checklist", color: .green,
+                       title: String(localized: "Tâches"), subtitle: TodoStore.shared.headline,
                        shortcut: Shortcut.todo.keys, action: { model.closeThen { TodoPanelController.shared.toggle() } }) {
             EmptyView()
         }

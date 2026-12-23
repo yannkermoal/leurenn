@@ -6,7 +6,7 @@ import SwiftUI
 enum Shortcut: String, CaseIterable, Identifiable {
     case draw, clear, keys, cursor, spotlight, magnifier, timer, prompter, demo
     case captureZone, captureScreen, clipboard
-    case dock, postit, todo, focus, day, meeting
+    case dock, postit, todo, chat, focus, day, meeting
     case winLeft, winRight, winTop, winBottom, winMax, winRestore
 
     var id: String { rawValue }
@@ -32,7 +32,7 @@ enum Shortcut: String, CaseIterable, Identifiable {
         switch self {
         case .draw, .clear, .keys, .cursor, .spotlight, .magnifier, .timer, .prompter, .demo: return .presentation
         case .captureZone, .captureScreen, .clipboard: return .capture
-        case .dock, .postit, .todo, .focus, .day, .meeting: return .organisation
+        case .dock, .postit, .todo, .chat, .focus, .day, .meeting: return .organisation
         case .winLeft, .winRight, .winTop, .winBottom, .winMax, .winRestore: return .windows
         }
     }
@@ -54,6 +54,7 @@ enum Shortcut: String, CaseIterable, Identifiable {
         case .dock: return String(localized: "Afficher ou masquer le dock")
         case .postit: return String(localized: "Nouveau post-it")
         case .todo: return String(localized: "Tâches")
+        case .chat: return String(localized: "Discuter avec l'IA")
         case .focus: return String(localized: "Session de concentration")
         case .day: return String(localized: "Ma journée")
         case .meeting: return String(localized: "Enregistrer une réunion")
@@ -84,6 +85,7 @@ enum Shortcut: String, CaseIterable, Identifiable {
         case .dock: return (11, "B")
         case .postit: return (45, "N")
         case .todo: return (31, "O")
+        case .chat: return (34, "I")
         case .focus: return (3, "F")
         case .day: return (38, "J")
         case .meeting: return (46, "M")
@@ -99,6 +101,9 @@ enum Shortcut: String, CaseIterable, Identifiable {
     var defaultCombo: KeyCombo {
         KeyCombo(keyCode: defaultKey.code, modifiers: HotKeyCenter.modifiers, display: "⌃⌥" + defaultKey.label)
     }
+
+    /// Faux quand la fonction est éteinte dans les réglages : sa combinaison reste libre pour les autres apps.
+    var isOn: Bool { self != .chat || ChatConfig.enabled }
 
     func perform() {
         switch self {
@@ -117,6 +122,7 @@ enum Shortcut: String, CaseIterable, Identifiable {
         case .dock: DockController.shared.toggle()
         case .postit: PostItController.shared.newNote()
         case .todo: TodoPanelController.shared.toggle()
+        case .chat: ChatWindowController.shared.toggle()
         case .focus: FocusController.shared.toggleSession()
         case .day: DashboardController.shared.toggle()
         case .meeting: MeetingRecorder.shared.toggle()
@@ -166,7 +172,7 @@ final class ShortcutStore: ObservableObject {
     func isCustom(_ shortcut: Shortcut) -> Bool { custom[shortcut.rawValue] != nil }
     var hasCustom: Bool { !custom.isEmpty }
 
-    /// À qui appartient déjà cette combinaison dans Touch Present ? (nil : à personne)
+    /// À qui appartient déjà cette combinaison dans Leurenn ? (nil : à personne)
     /// `item` : ligne du lanceur dont on change le raccourci (elle ne se gêne pas elle-même).
     func owner(of combo: KeyCombo, except shortcut: Shortcut?, item: String? = nil) -> String? {
         func same(_ other: KeyCombo?) -> Bool { other?.keyCode == combo.keyCode && other?.modifiers == combo.modifiers }
@@ -242,7 +248,7 @@ final class ShortcutStore: ObservableObject {
         ids = [:]
         var failed: Set<Shortcut> = []
         for shortcut in Shortcut.allCases {
-            guard let combo = combo(shortcut) else { continue }
+            guard shortcut.isOn, let combo = combo(shortcut) else { continue }
             if let id = HotKeyCenter.shared.register(keyCode: combo.keyCode, modifiers: combo.modifiers,
                                                      onPress: { shortcut.perform() }) {
                 ids[shortcut] = id
@@ -253,14 +259,15 @@ final class ShortcutStore: ObservableObject {
         if failed != unavailable { unavailable = failed }
     }
 
-    private func register(_ shortcut: Shortcut) {
+    /// À appeler quand la fonction d'un raccourci vient d'être allumée ou éteinte.
+    func register(_ shortcut: Shortcut) {
         guard started else { return }
         // Pendant qu'on tape un nouveau raccourci, rien n'est enregistré : tout le sera à la reprise.
         guard !suspended else { return }
         HotKeyCenter.shared.unregister(ids.removeValue(forKey: shortcut))
         var failed = unavailable
         failed.remove(shortcut)
-        if let combo = combo(shortcut) {
+        if shortcut.isOn, let combo = combo(shortcut) {
             if let id = HotKeyCenter.shared.register(keyCode: combo.keyCode, modifiers: combo.modifiers,
                                                      onPress: { shortcut.perform() }) {
                 ids[shortcut] = id

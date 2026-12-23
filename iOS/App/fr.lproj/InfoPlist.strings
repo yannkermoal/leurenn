@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "L’appareil photo sert à lire le QR code affiché par votre Mac.";
+"NSLocalNetworkUsageDescription" = "L’iPhone pilote vos diapos en parlant directement à votre Mac, sur le même réseau.";
+"NSMicrophoneUsageDescription" = "Le micro sert au mode écoute et aux répétitions. La parole est transcrite sur l’iPhone, rien n’est enregistré.";

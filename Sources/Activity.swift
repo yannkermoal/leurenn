@@ -248,8 +248,7 @@ struct DayLog: Codable {
 /// Fichiers JSON du suivi, gardés sur ce Mac uniquement.
 enum ActivityStore {
     static var folder: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Touch Present/Activité", isDirectory: true)
+        AppName.support.appendingPathComponent("Activité", isDirectory: true)
     }
 
     static let dayFormatter: DateFormatter = {
@@ -361,7 +360,7 @@ final class ActivityTracker {
             return
         }
 
-        // Le panneau ou le tableau de bord de Touch Present : on continue le segment en cours.
+        // Le panneau ou le tableau de bord de Leurenn : on continue le segment en cours.
         if app == NSRunningApplication.current {
             if var seg = current { seg.end = now; current = seg }
             return
@@ -666,7 +665,7 @@ enum ActivityReport {
                     + detail.replacingOccurrences(of: "|", with: "/") + " | \(e.project?.name ?? "") |"
             }
         }
-        lines += ["", String(localized: "_Généré par Touch Present._"), ""]
+        lines += ["", String(localized: "_Généré par Leurenn._"), ""]
         return lines.joined(separator: "\n")
     }
 }

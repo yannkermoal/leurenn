@@ -4,34 +4,6 @@ import SwiftUI
 
 // MARK: - Réponses anticipées du prompteur
 
-/// Une réponse anticipée : la question probable, ce que l'orateur peut dire, et le document qui l'appuie.
-struct PrompterCard: Equatable {
-    var question: String
-    var answer: String
-    /// « Tarifs.pdf, p. 3 » quand la réponse s'appuie sur une bibliothèque ; vide quand elle vient de l'IA seule.
-    var source = ""
-}
-
-/// D'où viennent les réponses : vos bibliothèques (la base de connaissances), l'IA, ou les deux.
-enum PrompterSource: String, CaseIterable {
-    case both, libraries, ai
-
-    static var current: PrompterSource {
-        let defaults = UserDefaults.standard
-        if let raw = defaults.string(forKey: "prompterAnswerSource"), let value = PrompterSource(rawValue: raw) { return value }
-        // Ancien réglage « S'appuyer sur mes bibliothèques ».
-        return defaults.object(forKey: "prompterUseLibraries") as? Bool == false ? .ai : .both
-    }
-
-    var title: String {
-        switch self {
-        case .both: return String(localized: "Bibliothèques, puis IA")
-        case .libraries: return String(localized: "Bibliothèques seulement")
-        case .ai: return String(localized: "IA seule")
-        }
-    }
-}
-
 /// Une ligne du panneau des réponses : une question préparée, une question du public, ou celle que l'on tape.
 struct PrompterEntry: Equatable {
     var question: String
@@ -47,48 +19,7 @@ struct PrompterEntry: Equatable {
     var heardID: Int?
 }
 
-/// Retrouver la bonne réponse préparée à partir de quelques mots, sans réseau.
-enum PrompterMatch {
-    /// Mots d'une question qui ne disent rien de son sujet.
-    static let questionWords: Set<String> = [
-        "quoi", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "quand", "est", "sera", "serait", "peut",
-        "peuvent", "faut", "faire", "avez", "etes", "votre", "vos", "notre", "nos", "cela", "ceci", "what", "how", "why",
-        "when", "which", "does", "did", "can", "could", "would", "should", "are", "was", "will", "your", "our", "there",
-        "about", "from", "have", "has",
-    ]
-
-    static func keywords(_ text: String) -> [String] {
-        SpeechText.words(text).filter { $0.count >= 3 && !SpeechText.stopWords.contains($0) && !questionWords.contains($0) }
-    }
-
-    /// « tarif » retrouve « tarifs » et « tarification » ; un début de mot tapé retrouve le mot entier.
-    static func same(_ wanted: String, _ word: String) -> Bool {
-        wanted == word || word.hasPrefix(wanted) || (wanted.count >= 5 && word.count >= 5 && wanted.prefix(5) == word.prefix(5))
-    }
-
-    static func fold(_ text: String) -> String { SpeechText.words(text).joined(separator: " ") }
-
-    /// Part des mots de la demande retrouvés dans la question (1 : tous) ; ceux de la réponse comptent pour moitié.
-    static func score(_ query: String, _ card: PrompterCard) -> Double {
-        let wanted = keywords(query)
-        guard !wanted.isEmpty else { return 0 }
-        let inQuestion = keywords(card.question), inAnswer = keywords(card.answer)
-        var total = 0.0
-        for word in wanted {
-            if inQuestion.contains(where: { same(word, $0) }) { total += 1 }
-            else if inAnswer.contains(where: { same(word, $0) }) { total += 0.5 }
-        }
-        return total / Double(wanted.count)
-    }
-
-    /// La question préparée la plus proche, si elle l'est assez.
-    static func best(for query: String, in cards: [PrompterCard], atLeast threshold: Double) -> PrompterCard? {
-        let exact = fold(query)
-        if let same = cards.first(where: { fold($0.question) == exact }) { return same }
-        let ranked = cards.map { ($0, score(query, $0)) }.max { $0.1 < $1.1 }
-        return ranked.flatMap { $0.1 >= threshold ? $0.0 : nil }
-    }
-
+extension PrompterMatch {
     /// Ce que montre le panneau. Sans rien de tapé : les questions entendues (la dernière d'abord), les
     /// questions du public en attente (les plus votées d'abord), puis les questions préparées. Avec une
     /// demande : les réponses préparées les plus proches ; si aucune n'est assez proche, la demande passe en
@@ -147,7 +78,7 @@ enum PrompterKnowledge {
     /// Les meilleurs passages pour une question, cherchés comme dans le lanceur : par mots, puis mêlés à la
     /// recherche par le sens et reclassés par le reranker quand ils sont réglés (Réglages › IA). Si l'un des
     /// deux ne répond pas, le classement précédent reste.
-    static func passages(for question: String, count: Int) async -> [PassageHit] {
+    static func passages(for question: String, count: Int, in library: UUID? = library) async -> [PassageHit] {
         let store = LibraryStore.shared
         let bySense = EmbeddingConfig.ready && VectorStore.shared.hasVectors
         guard bySense || RerankConfig.ready else { return store.search(question, in: library, limit: count) }
@@ -176,10 +107,8 @@ enum PrompterKnowledge {
         return evidence
     }
 
-    /// Phrase écrite par l'IA quand elle répond sans document à l'appui.
-    static var unsure: String { String(localized: "(à vérifier)") }
-    /// Réponse en mode « Bibliothèques seulement » quand aucun passage ne répond.
-    static var missing: String { String(localized: "Ce point n'est pas dans vos documents.") }
+    static var unsure: String { SuggestionPrompt.unsure }
+    static var missing: String { SuggestionPrompt.missing }
 
     static let questionInstructions = """
     Tu prépares un orateur juste avant sa présentation. À partir de ses notes, tu anticipes les questions que \
@@ -440,10 +369,12 @@ extension PrompterModel {
     /// Tant que le prompteur est ouvert, chaque question entendue affiche la réponse préparée la plus proche.
     func watchHeard() {
         heardWatch = PrompterListener.shared.heard.receive(on: RunLoop.main).sink { [weak self] in self?.heard($0) }
+        troubleWatch = PrompterListener.shared.trouble.receive(on: RunLoop.main).sink { [weak self] in self?.show($0, error: true) }
     }
 
     func stopWatchingHeard() {
         heardWatch = nil
+        troubleWatch = nil
         heardAsked = 0
     }
 
@@ -498,7 +429,7 @@ struct PrompterAnswersView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.09)))
-            if listener.isOn {
+            if listener.isOn, listener.uses("prompter") {
                 Label(listener.lastWords.isEmpty ? String(localized: "À l'écoute du son de l'ordinateur…") : "… " + listener.lastWords,
                       systemImage: "waveform")
                     .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)

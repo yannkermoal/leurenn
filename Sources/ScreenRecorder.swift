@@ -4,8 +4,8 @@ import ScreenCaptureKit
 import SwiftUI
 
 /// Enregistrement vidéo de l'écran : l'écran de la souris, avec les touches, le curseur mis en valeur et les dessins
-/// de Touch Present, le son de l'ordinateur et votre micro (macOS 15 et plus). La bulle de la caméra, si vous
-/// la demandez, est une fenêtre à l'écran : elle est filmée avec le reste. Vidéo MP4 dans Vidéos › Touch Present.
+/// de Leurenn, le son de l'ordinateur et votre micro (macOS 15 et plus). La bulle de la caméra, si vous
+/// la demandez, est une fenêtre à l'écran : elle est filmée avec le reste. Vidéo MP4 dans Vidéos › Leurenn.
 final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStreamDelegate {
     static let shared = ScreenRecorder()
 
@@ -22,7 +22,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
     private var pill: NSPanel?
 
     static var folder: URL {
-        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("Touch Present", isDirectory: true)
+        AppName.folder(in: FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0])
     }
 
     func toggle(camera: Bool = false) { isRecording ? stop() : start(camera: camera) }
@@ -46,7 +46,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
             } catch {
                 CameraBubble.shared.hide()
                 Toast.show(icon: "record.circle", title: String(localized: "Enregistrement impossible"),
-                           message: String(localized: "Autorisez « Enregistrement de l'écran » pour Touch Present dans Réglages Système › Confidentialité. (\(error.localizedDescription))"),
+                           message: String(localized: "Autorisez « Enregistrement de l'écran » pour Leurenn dans Réglages Système › Confidentialité. (\(error.localizedDescription))"),
                            autoHide: 8)
             }
         }
@@ -104,7 +104,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
         }
         guard writer.startWriting() else { throw writer.error ?? Transcriber.Failure.empty }
 
-        // Les fenêtres de commande de Touch Present (pastille d'arrêt) ne sont pas filmées ; le reste de l'app l'est.
+        // Les fenêtres de commande de Leurenn (pastille d'arrêt) ne sont pas filmées ; le reste de l'app l'est.
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -273,7 +273,7 @@ final class CameraBubble {
         guard granted, let device = AVCaptureDevice.default(for: .video),
               let input = try? AVCaptureDeviceInput(device: device) else {
             Toast.show(icon: "video.slash", title: String(localized: "Caméra indisponible"),
-                       message: String(localized: "Autorisez la caméra pour Touch Present dans Réglages Système › Confidentialité."), autoHide: 6)
+                       message: String(localized: "Autorisez la caméra pour Leurenn dans Réglages Système › Confidentialité."), autoHide: 6)
             return
         }
         let session = AVCaptureSession()

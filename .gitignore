@@ -9,3 +9,8 @@ build/
 # Google Drive / iCloud
 Icon?
 *.icloud
+
+# Xcode (app iPhone)
+xcuserdata/
+DerivedData/
+iOS/Local.xcconfig
