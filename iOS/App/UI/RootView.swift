@@ -17,7 +17,7 @@ struct RootView: View {
         TabView(selection: $router.screen) {
             Tab("Accueil", systemImage: "house", value: Router.Screen.home) { HomeView() }
             Tab("Écoute", systemImage: "ear", value: Router.Screen.listen) { ListenView() }
-            Tab("Demander", systemImage: "sparkle.magnifyingglass", value: Router.Screen.ask) { AskView() }
+            Tab("Demander", systemImage: "sparkle.magnifyingglass", value: Router.Screen.ask) { AskTab() }
             Tab("Documents", systemImage: "books.vertical", value: Router.Screen.documents) { DocumentsView() }
             Tab("Tâches", systemImage: "checklist", value: Router.Screen.tasks) { TasksView() }
                 .badge(notebook.due.late + notebook.due.today)

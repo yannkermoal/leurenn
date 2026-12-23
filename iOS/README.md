@@ -38,6 +38,11 @@ ou plus récent, et watchOS 26 pour l'app Apple Watch. En préparation : l'app n
 - **Idées à la voix** : « Dis Siri, note une idée dans Leurenn ». Siri demande l'idée, la relit et en fait un
   post-it, sans ouvrir l'app, même iPhone verrouillé. Aussi dans Spotlight, l'app Raccourcis et sur le bouton Action
   (Réglages › Bouton Action › Raccourci › Noter une idée).
+- **Discussions avec l'IA** : onglet « Demander », puis « Discussions ». Photos, appareil photo, PDF, Word et fichiers
+  texte joints, réponses écrites au fur et à mesure, schémas, graphiques, tableaux et code dessinés, recherche sur le Web
+  avec ses sources, réflexion approfondie, vos bibliothèques consultées, dictée et lecture à voix haute. Arrêter,
+  refaire avec un autre modèle, corriger une question, repartir d'une réponse. L'historique se cherche, s'épingle, se
+  renomme et se partage ; une suppression s'annule. Il faut votre clé API Claude ; les discussions restent sur l'iPhone.
 - **Questions à vos bibliothèques** : posez une question dans l'onglet « Demander », au clavier ou en la dictant. Le Mac
   cherche dans vos bibliothèques, rédige la réponse avec l'IA choisie dans ses réglages, et l'iPhone l'affiche avec les
   passages qui l'appuient, dont vous pouvez ouvrir le document. Une question de suivi reprend la conversation. Vous pouvez
@@ -112,6 +117,7 @@ APP_IDENTIFIER = un.identifiant.a.vous
 | Dossier | Rôle |
 |---|---|
 | `App/AI` | API Claude, clé dans le trousseau, réponses rédigées depuis l'iPhone |
+| `App/Chat` | discussions avec l'IA : historique, demandes, pièces jointes |
 | `App/Library` | copie des bibliothèques : index SQLite, recherche par les mots et par le sens, mise à jour |
 | `App/Wrist` | ce que l'iPhone répond à la montre |
 | `App/Stage` | la scène : ce que l'iPhone pilote, diaporama local, vibrations |
@@ -128,8 +134,8 @@ APP_IDENTIFIER = un.identifiant.a.vous
 | `Widgets` | carte de l'écran verrouillé et Dynamic Island |
 | `Watch` | app Apple Watch : micro, écran, vibrations |
 | `Wrist` | commun à l'iPhone et à la montre : messages et son compressé |
-| `Tests` | API Claude, copie des bibliothèques, montre, format des fichiers, carnet et sa fusion, idées, questions, écoute, Markdown, bilan, chronomètre, diaporama, QR code |
-| `../Sources` | fichiers communs avec le Mac : `RemoteLink`, `NoteFormat`, `Slides`, `AnswerText`, `Ear`, `Hearing`, `VaultFiles`, `NoteSync`, `RehearsalStats`, `ClaudeWire`, `Prompts` |
+| `Tests` | API Claude, discussions, copie des bibliothèques, montre, format des fichiers, carnet et sa fusion, idées, questions, écoute, Markdown, bilan, chronomètre, diaporama, QR code |
+| `../Sources` | fichiers communs avec le Mac : `RemoteLink`, `NoteFormat`, `Slides`, `AnswerText`, `Ear`, `Hearing`, `VaultFiles`, `NoteSync`, `RehearsalStats`, `ClaudeWire`, `Prompts`, `ChatTalk`, `AnswerBlocks`, `Diagram`, `DataChart`, `ViewState` |
 
 Les textes sont en français dans le code, l'anglais est dans `Shared/en.lproj/Localizable.strings` et, pour la montre, `Watch/en.lproj/Localizable.strings`.
 

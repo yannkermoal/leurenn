@@ -4,83 +4,7 @@ import PDFKit
 
 // Discussions avec l'IA : leur contenu, leur enregistrement sur ce Mac et l'arrivée des réponses.
 
-/// Pièce jointe d'un message, rangée dans le dossier de sa discussion.
-struct ChatAttachment: Codable, Equatable, Identifiable {
-    enum Kind: String, Codable { case image, document }
-    var id = UUID()
-    var kind: Kind
-    /// Le nom d'origine, tel qu'il s'affiche.
-    var name: String
-    /// Le fichier dans le dossier : l'image prête à l'envoi, ou le texte lu dans le document.
-    var file: String
-    var letters: Int?
-}
-
-/// Source citée par une réponse, numérotée dans l'ordre : un passage d'un document, ou une page Web.
-struct ChatSource: Codable, Equatable {
-    var title: String
-    var place: String
-    var path: String?
-    var page: Int?
-    var url: URL?
-}
-
-struct ChatMessage: Codable, Equatable, Identifiable {
-    enum Role: String, Codable { case user, assistant }
-    var id = UUID()
-    var role: Role
-    /// Pour une réponse : le texte reçu, avec les numéros de ses sources (`ClaudeRender.marker`).
-    var text: String
-    var date = Date()
-    var attachments: [ChatAttachment] = []
-    var sources: [ChatSource] = []
-    /// Modèle qui a répondu.
-    var author: String?
-    var note: String?
-}
-
-struct ChatTalk: Codable, Equatable, Identifiable {
-    var id = UUID()
-    var title = ""
-    /// Titre donné par la personne ou par l'IA : il ne change plus tout seul.
-    var titled = false
-    var created = Date()
-    var updated = Date()
-    var pinned = false
-    var options = ChatOptions()
-    var messages: [ChatMessage] = []
-
-    var shownTitle: String { title.isEmpty ? String(localized: "Nouvelle discussion") : title }
-
-    /// La discussion en Markdown, à copier ou à enregistrer.
-    var markdown: String {
-        "# \(shownTitle)\n\n" + messages.map { message in
-            let who = message.role == .user ? String(localized: "Vous") : message.author ?? "IA"
-            let files = message.attachments.map { "*[\($0.name)]*\n\n" }.joined()
-            return "**\(who)**\n\n\(files)\(message.plain)\(message.sourceList)"
-        }.joined(separator: "\n\n---\n\n") + "\n"
-    }
-}
-
-extension ChatMessage {
-    /// Le texte sans les numéros de sources ; la météo y devient une phrase.
-    var plain: String { role == .user ? text : ClaudeRender.copyText(ClaudeRender.unmarked(text)) }
-    fileprivate var sourceList: String {
-        sources.isEmpty ? "" : "\n\n" + sources.enumerated().map { "\($0.offset + 1). \($0.element.title) — \($0.element.url?.absoluteString ?? $0.element.place)" }.joined(separator: "\n")
-    }
-}
-
-/// Réglages d'une discussion ; ceux de la dernière servent à la suivante.
-struct ChatOptions: Codable, Equatable {
-    /// Voir `ChatEngine.id`.
-    var engine: String?
-    /// Recherche sur le Web (Claude).
-    var web = true
-    /// Réponse plus réfléchie, plus lente (Claude).
-    var deep = false
-    /// Documents : nil (aucun), « all » ou l'identifiant d'une bibliothèque.
-    var library: String?
-
+extension ChatOptions {
     private static let key = "chatOptions"
     static var last: ChatOptions {
         get {
@@ -344,7 +268,7 @@ final class ChatStore: ObservableObject {
             Toast.show(icon: "exclamationmark.triangle.fill", title: String(localized: "Pièce jointe non enregistrée"), message: error.localizedDescription)
             return nil
         }
-        if talk.title.isEmpty { talk.title = Self.firstTitle(text.isEmpty ? uploads[0].name : text) }
+        if talk.title.isEmpty { talk.title = ChatPrompt.firstTitle(text.isEmpty ? uploads[0].name : text) }
         talk.options = options
         talk.messages.append(ChatMessage(role: .user, text: text, attachments: attachments))
         talk.updated = Date()
@@ -354,14 +278,6 @@ final class ChatStore: ObservableObject {
         save(talk.id)
         answer(talk.id)
         return talk.id
-    }
-
-    /// Les premiers mots de la question, en attendant mieux.
-    static func firstTitle(_ text: String) -> String {
-        let line = text.components(separatedBy: .newlines).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? text
-        guard line.count > 48 else { return line.trimmingCharacters(in: .whitespaces) }
-        let cut = line.prefix(48)
-        return (cut.lastIndex(of: " ").map { String(cut[..<$0]) } ?? String(cut)) + "…"
     }
 
     /// Remplace la dernière question (corrigée) : sa réponse est refaite.
@@ -490,7 +406,7 @@ final class ChatStore: ObservableObject {
             switch state {
             case .done:
                 // Renommée entre-temps par la personne : son titre reste.
-                if let title = ChatWire.cleanTitle(answer.plainText), self.talk(id)?.titled == false {
+                if let title = ChatPrompt.cleanTitle(answer.plainText), self.talk(id)?.titled == false {
                     self.change(id) { $0.title = title; $0.titled = true }
                 }
                 self.titling[id] = nil
@@ -523,7 +439,7 @@ final class ChatStore: ObservableObject {
                 talk.messages[0].attachments = [ChatAttachment(kind: .image, name: upload.name, file: file)]
             } catch { return nil }
         }
-        talk.title = Self.firstTitle(talk.messages[0].text)
+        talk.title = ChatPrompt.firstTitle(talk.messages[0].text)
         talks.insert(talk, at: 0)
         save(talk.id)
         return talk.id

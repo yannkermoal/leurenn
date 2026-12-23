@@ -72,85 +72,24 @@ struct ChatEngine: Identifiable, Equatable {
 }
 
 enum ChatWire {
-    /// Un message prêt à partir.
-    struct Part {
-        var user: Bool
-        var text: String
-        var images: [(name: String, data: String, mediaType: String)] = []
-    }
-
-    /// Bornes de ce qui repart à chaque message : au-delà, les plus anciens restent dans l'historique sans être renvoyés.
-    static func textLimit(_ maker: ChatEngine.Maker) -> Int { maker == .local ? 24_000 : 160_000 }
-    static let imageBytes = 14_000_000
-    static let imageCount = 20
-
-    /// Les messages d'une discussion, du plus ancien au plus récent, dans la limite de ce qui se renvoie. Lit les pièces jointes.
+    typealias Part = ChatPart
+    static func textLimit(_ maker: ChatEngine.Maker) -> Int { maker == .local ? 24_000 : ChatPart.textLimit }
     static func parts(_ messages: [ChatMessage], folder: URL, maker: ChatEngine.Maker) -> [Part] {
-        var out: [Part] = [], letters = 0, bytes = 0, count = 0
-        for message in messages.reversed() {
-            var part = Part(user: message.role == .user, text: message.role == .user ? message.text : ClaudeRender.unmarked(message.text))
-            var before = ""
-            for item in message.attachments {
-                let file = folder.appendingPathComponent(item.file)
-                switch item.kind {
-                case .document:
-                    let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-                    before += "Document joint « \(item.name) » :\n\"\"\"\n\(text)\n\"\"\"\n\n"
-                case .image:
-                    if count < imageCount, let data = try? Data(contentsOf: file), bytes + data.count * 4 / 3 <= imageBytes {
-                        count += 1
-                        bytes += data.count * 4 / 3
-                        part.images.append((item.name, data.base64EncodedString(), item.file.hasSuffix(".jpg") ? "image/jpeg" : "image/png"))
-                    } else {
-                        before += "(Image « \(item.name) » envoyée plus tôt dans la discussion, plus jointe.)\n"
-                    }
-                }
-            }
-            part.text = (before + part.text).trimmingCharacters(in: .whitespacesAndNewlines)
-            letters += part.text.count
-            if !out.isEmpty, letters > textLimit(maker) { break }
-            // Une question restée sans réponse, puis une autre : un seul message, les modèles attendent une alternance.
-            if let next = out.last, next.user == part.user {
-                out[out.count - 1].text = part.text + "\n\n" + next.text
-                out[out.count - 1].images = part.images + next.images
-            } else {
-                out.append(part)
-            }
-        }
-        out.reverse()
-        if let first = out.first, !first.user { out.removeFirst() }
-        return out
+        ChatPart.read(messages, folder: folder, textLimit: textLimit(maker))
     }
 
     // MARK: Consigne
 
     static func system(maker: ChatEngine.Maker, web: Bool, passages: Bool) -> String {
-        var text = """
-        Tu es l'assistant de discussion de Leurenn, une app Mac. Réponds dans la langue du dernier message de la \
-        personne ; dans le doute, en français. Va droit au but : quelques phrases pour une question simple, une réponse \
-        complète et structurée quand le sujet le demande. Mets en forme en Markdown (titres courts, listes, gras, tableaux, \
-        blocs de code avec leur langage) quand cela aide à lire, pas pour une réponse courte. N'écris pas de LaTeX : note les \
-        formules en texte simple. Regarde vraiment les images jointes et appuie-toi dessus ; si un détail est illisible, \
-        dis-le plutôt que de l'inventer.
-        """
-        text += web
-            ? " Tu peux chercher sur le Web : fais-le pour un fait récent, qui change souvent ou dont tu n'es pas sûr, et réponds sans chercher quand tes connaissances suffisent. N'annonce pas ta recherche."
-            : " Tu n'as pas accès au Web : pour un fait récent ou dont tu n'es pas sûr, dis-le en une phrase."
+        var text = ChatPrompt.base(app: "une app Mac", web: web)
         if passages {
-            text += " Des passages des documents de la personne accompagnent son message : s'ils y répondent, appuie-toi d'abord sur eux et cite-les ; sinon n'en parle pas."
+            text += ChatPrompt.passagesRule
             if maker != .claude { text += ClaudeAnswer.numberingRule }
         }
         text = text.inAppLanguage + ClaudeAnswer.visualRule(weather: true)
-        text += "\n\nNous sommes le \(today)."
+        text += "\n\nNous sommes le \(ChatPrompt.today)."
         if !ChatConfig.instructions.isEmpty { text += "\n\nConsignes de la personne, valables dans toutes ses discussions :\n" + ChatConfig.instructions }
         return text
-    }
-
-    private static var today: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "EEEE d MMMM yyyy"
-        return f.string(from: Date())
     }
 
     // MARK: Requêtes
@@ -247,15 +186,8 @@ enum ChatWire {
     /// La demande de titre part au même fournisseur que la discussion ; chez Claude, au modèle le moins cher.
     static func titleRequest(_ engine: ChatEngine, question: String, answer: String) throws -> URLRequest {
         let model = engine.maker == .claude ? ChatEngine(id: ClaudeConfig.models.first { $0.id.contains("haiku") }?.id ?? engine.id) : engine
-        let ask = "Premier message :\n\(question.prefix(1500))\n\nDébut de la réponse :\n\(ClaudeRender.unmarked(answer).prefix(800))"
-        return try request(model, parts: [Part(user: true, text: ask)],
-                           system: "Donne un titre de 2 à 6 mots à cette discussion, dans la langue du premier message. Réponds seulement par le titre : pas de guillemets, pas de point final, pas de Markdown.",
+        return try request(model, parts: [Part(user: true, text: ChatPrompt.titleQuestion(question, answer))],
+                           system: ChatPrompt.titleRule,
                            short: true)
-    }
-
-    static func cleanTitle(_ raw: String) -> String? {
-        let line = raw.components(separatedBy: "\n").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t#*\"«»“”.`")) }.first { !$0.isEmpty }
-        guard let line, line.count <= 80 else { return nil }
-        return line
     }
 }

@@ -6,7 +6,7 @@ import Security
 @MainActor
 @Observable
 final class PhoneAI {
-    static let shared = PhoneAI(store: .keychain)
+    static let shared = PhoneAI(store: .current)
 
     private(set) var hasKey = false
     var model: String { didSet { settings.set(model, forKey: "claudeModel") } }
@@ -51,6 +51,17 @@ final class PhoneAI {
         var read: () -> String?
         /// nil : l'efface.
         var save: (String?) -> Bool
+
+        static let current: KeyStore = {
+            #if DEBUG
+            // Essais face à la fausse IA : une fausse clé, en mémoire. Le trousseau n'est ni lu ni touché.
+            if ClaudeClient.home.host() == "127.0.0.1", let fake = ProcessInfo.processInfo.environment["FAUSSE_CLE"] {
+                var key: String? = fake
+                return KeyStore { key } save: { key = $0; return true }
+            }
+            #endif
+            return keychain
+        }()
 
         static let keychain: KeyStore = {
             let item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "TouchPresent.claude", kSecAttrAccount: "api-key"]

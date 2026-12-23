@@ -42,7 +42,7 @@ private struct ChatSidebar: View {
     @FocusState private var searching: Bool
 
     var body: some View {
-        let sections = ChatModel.sections(model.store.found(model.query))
+        let sections = ChatHistory.sections(model.store.found(model.query))
         let order = sections.flatMap(\.talks).map(\.id)
         VStack(alignment: .leading, spacing: 10) {
             HStack {

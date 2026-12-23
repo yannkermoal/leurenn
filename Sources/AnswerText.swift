@@ -41,10 +41,11 @@ struct VaultLibrary: Codable, Equatable, Hashable, Identifiable {
 enum ClaudeRender {
     enum Block {
         case prose(AttributedString), code(String)
-        #if os(macOS)
-        case visual(Visual, String), table(AnswerTable), weather(WeatherQuery)
+        case visual(Visual, String), table(AnswerTable)
         /// Dessin dont le texte arrive encore.
         case pending(String)
+        #if os(macOS)
+        case weather(WeatherQuery)
         #endif
     }
 
@@ -59,9 +60,7 @@ enum ClaudeRender {
         let parts = raw.components(separatedBy: "```")
         for (i, part) in parts.enumerated() {
             if i % 2 == 1 {
-                #if os(macOS)
                 if let drawn = drawn(part, arriving: streaming && i == parts.count - 1) { result.append(drawn); continue }
-                #endif
                 // Bloc de code : la première ligne peut nommer le langage.
                 var lines = part.components(separatedBy: "\n")
                 if let first = lines.first, !first.contains(" "), lines.count > 1 { lines.removeFirst() }
@@ -78,11 +77,7 @@ enum ClaudeRender {
                    case .prose(let previous) = result[last] {
                     result[last] = .prose(previous + prose(text))
                 } else {
-                    #if os(macOS)
                     result += tables(in: text)
-                    #else
-                    result.append(.prose(prose(text)))
-                    #endif
                 }
             }
         }

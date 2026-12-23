@@ -32,16 +32,12 @@ final class PhoneDesk {
     func answer(_ request: VaultRequest, _ update: (VaultAnswer) -> Void) async {
         update(VaultAnswer(state: .searching))
         guard let client = ai.client else { return update(VaultAnswer(state: .failed, message: Self.noKey)) }
-        let hits = await passages(for: request)
+        let found = await material(for: request), hits = found.map(\.hit)
         guard !hits.isEmpty || !request.history.isEmpty else {
             return update(VaultAnswer(state: .done, message: shelf.isEmpty ? String(localized: "Aucune bibliothèque sur cet iPhone. Reliez votre Mac une fois pour les copier.") : nil))
         }
         var turns = request.history.map { ClaudeClient.Turn(question: $0.question, answer: $0.answer.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        var texts: [ClaudeClient.Passage] = []
-        for (rank, hit) in hits.enumerated() {
-            texts.append(ClaudeClient.Passage(title: hit.fullTitle, text: rank < 3 ? await shelf.index.widened(hit) : hit.body))
-        }
-        turns.append(ClaudeClient.Turn(question: request.text, passages: texts))
+        turns.append(ClaudeClient.Turn(question: request.text, passages: found.map(\.passage)))
         var last = ClaudeDraft()
         do {
             for try await draft in client.stream(system: LibraryPrompt.instructions.inAppLanguage, turns: turns) {
@@ -61,6 +57,21 @@ final class PhoneDesk {
         let shown = cited.isEmpty ? (over ? Array(hits.prefix(3)) : []) : cited
         return VaultAnswer(state: state, text: draft.marked, sources: shown.enumerated().map { $1.source($0 + 1) },
                            cited: !cited.isEmpty, message: draft.note, author: draft.author)
+    }
+
+    /// Un passage retrouvé, et ce que Claude en lit.
+    struct Material {
+        var hit: ShelfHit
+        var passage: ClaudeClient.Passage
+    }
+
+    /// Les passages de la question ; les trois meilleurs partent avec leurs voisins.
+    func material(for request: VaultRequest) async -> [Material] {
+        var found: [Material] = []
+        for (rank, hit) in await passages(for: request).enumerated() {
+            found.append(Material(hit: hit, passage: .init(title: hit.fullTitle, text: rank < 3 ? await shelf.index.widened(hit) : hit.body)))
+        }
+        return found
     }
 
     /// Les passages de la question. « Et pour les écoles ? » ne dit pas de quoi elle parle : la suite d'une conversation

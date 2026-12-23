@@ -82,10 +82,12 @@ struct DataChart {
 
     var bars: [Series] { series.filter { !$0.isLine } }
     /// Des noms trop longs pour tenir côte à côte se lisent mieux en lignes ; une courbe reste horizontale dans le temps.
-    var laidOnSide: Bool {
+    var laidOnSide: Bool { laidOnSide(room: 1) }
+    /// `room` : part de la largeur habituelle dont dispose le dessin (l'iPhone en a la moitié).
+    func laidOnSide(room: CGFloat) -> Bool {
         guard bars.count == series.count else { return false }
         return horizontal || categories.count > 2 && categories.count <= 24
-            && categories.contains { InkLabel($0, points: 11, width: 900).size.width > 560 / CGFloat(categories.count) }
+            && categories.contains { InkLabel($0, points: 11, width: 900).size.width > 560 * room / CGFloat(categories.count) }
     }
 
     /// Les barres partent toujours de zéro : une échelle coupée mentirait sur les écarts.
@@ -103,6 +105,7 @@ struct DataChart {
 struct DataChartFigure: View {
     let chart: DataChart
     var plotHeight: CGFloat = 230
+    var room: CGFloat = 1
     @ViewState private var hovered: Int?
 
     private struct Mark: Identifiable { let id: String; let series: Int; let place: Int; let value: Double }
@@ -112,7 +115,7 @@ struct DataChartFigure: View {
     }
 
     var body: some View {
-        let side = chart.laidOnSide
+        let side = chart.laidOnSide(room: room)
         VStack(alignment: .leading, spacing: 10) {
             if chart.series.count > 1 { legend }
             if !chart.yTitle.isEmpty, !(chart.series.count == 1 && chart.yTitle == chart.title) {
@@ -125,7 +128,7 @@ struct DataChartFigure: View {
                     VStack(alignment: .trailing, spacing: 0) {
                         ForEach(chart.categories.indices, id: \.self) { i in
                             Text(chart.categories[i]).font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.8)).lineLimit(2)
-                                .multilineTextAlignment(.trailing).frame(maxWidth: 200, minHeight: band, maxHeight: band, alignment: .trailing)
+                                .multilineTextAlignment(.trailing).frame(maxWidth: room < 1 ? 104 : 200, minHeight: band, maxHeight: band, alignment: .trailing)
                         }
                     }
                     .fixedSize(horizontal: true, vertical: false)
@@ -153,7 +156,7 @@ struct DataChartFigure: View {
     private func plot(_ side: Bool) -> some View {
         let bars = chart.series.indices.filter { !chart.series[$0].isLine }
         // Une barre fait 24 points au plus ; les barres d'un même groupe se touchent presque.
-        let slot = (side ? 32 : 600 / CGFloat(max(1, chart.categories.count)))
+        let slot = (side ? 32 : 600 * room / CGFloat(max(1, chart.categories.count)))
         let width = min(24, max(2, side ? 20 : slot * 0.72 / CGFloat(max(1, bars.count)) - 2))
         let labelled = valuesOnBars
         return Chart {
@@ -186,16 +189,26 @@ struct DataChartFigure: View {
             }
         }
         .chartLegend(.hidden)
-        .modifier(Axes(chart: chart, side: side, hideValues: labelled && !bars.isEmpty))
+        .modifier(Axes(chart: chart, side: side, room: room, hideValues: labelled && !bars.isEmpty))
         .chartOverlay { proxy in
             GeometryReader { geometry in
+                #if os(macOS)
                 let area = geometry[proxy.plotAreaFrame]
+                #else
+                let area = proxy.plotFrame.map { geometry[$0] } ?? .zero
+                #endif
+                let place = { (point: CGPoint) -> Int? in
+                    guard area.contains(point) else { return nil }
+                    let share = side ? (point.y - area.minY) / area.height : (point.x - area.minX) / area.width
+                    return min(chart.categories.count - 1, max(0, Int(share * CGFloat(chart.categories.count))))
+                }
                 Rectangle().fill(.clear).contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        guard case .active(let point) = phase, area.contains(point) else { hovered = nil; return }
-                        let share = side ? (point.y - area.minY) / area.height : (point.x - area.minX) / area.width
-                        hovered = min(chart.categories.count - 1, max(0, Int(share * CGFloat(chart.categories.count))))
-                    }
+                    #if os(macOS)
+                    .onContinuousHover { phase in if case .active(let point) = phase { hovered = place(point) } else { hovered = nil } }
+                    #else
+                    // Un appui montre les valeurs, un second les cache.
+                    .onTapGesture { point in hovered = place(point) == hovered ? nil : place(point) }
+                    #endif
                 if let hovered {
                     let step = (side ? area.height : area.width) / CGFloat(chart.categories.count)
                     let middle = (CGFloat(hovered) + 0.5) * step
@@ -237,6 +250,7 @@ struct DataChartFigure: View {
     private struct Axes: ViewModifier {
         let chart: DataChart
         let side: Bool
+        let room: CGFloat
         /// Chaque barre porte déjà sa valeur : l'échelle n'ajouterait rien.
         let hideValues: Bool
 
@@ -244,7 +258,7 @@ struct DataChartFigure: View {
         private var step: Int {
             if side { return 1 }
             let widest = chart.categories.map { InkLabel($0, points: 10.5, width: 900).size.width }.max() ?? 0
-            return max(1, Int(ceil((widest + 10) * CGFloat(chart.categories.count) / 620)))
+            return max(1, Int(ceil((widest + 10) * CGFloat(chart.categories.count) / (620 * room))))
         }
 
         func body(content: Content) -> some View {
@@ -305,9 +319,12 @@ struct PieChart {
 
 struct PieFigure: View {
     let chart: PieChart
+    /// La légende passe sous le dessin.
+    var isNarrow = false
 
     var body: some View {
-        HStack(spacing: 28) {
+        let layout = isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(spacing: 28))
+        layout {
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2), outer = size.width / 2 - 2, inner = outer * 0.6
                 var start = -Double.pi / 2
@@ -326,6 +343,7 @@ struct PieFigure: View {
                 }
             }
             .frame(width: 168, height: 168)
+            .frame(maxWidth: isNarrow ? .infinity : nil)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(Array(chart.slices.enumerated()), id: \.offset) { i, slice in
                     GridRow {
@@ -340,7 +358,7 @@ struct PieFigure: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
+            if !isNarrow { Spacer(minLength: 0) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -402,16 +420,28 @@ struct AnswerTableView: View {
     /// Entier, sans défilement de côté (diapos).
     var whole = false
     @ViewState private var over = false
+    #if os(macOS)
+    private static let column: CGFloat = 160
+    #else
+    private static let column: CGFloat = 116
+    #endif
 
     var body: some View {
         // Peu de colonnes : elles se partagent la largeur ; beaucoup : le tableau défile de côté.
+        #if os(macOS)
         let wide = table.head.count > 5 && !whole
+        #else
+        // Des cellules courtes tiennent à quatre de front.
+        let isShort = table.head.count <= 4 && ([table.head] + table.rows).allSatisfy { $0.allSatisfy { $0.characters.count <= 9 } }
+        let wide = table.head.count > 2 && !whole && !isShort
+        #endif
         Group {
-            if wide { ScrollView(.horizontal) { grid(160).padding(.bottom, 8) } } else { grid(nil) }
+            if wide { ScrollView(.horizontal) { grid(Self.column).padding(.bottom, 8) } } else { grid(nil) }
         }
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.surface.opacity(0.6)))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+        #if os(macOS)
         .overlay(alignment: .topTrailing) {
             if over {
                 Button { LauncherAction.copy(table.plain, title: String(localized: "Tableau copié")) } label: {
@@ -422,6 +452,7 @@ struct AnswerTableView: View {
             }
         }
         .onHover { over = $0 }
+        #endif
     }
 
     private func grid(_ width: CGFloat?) -> some View {

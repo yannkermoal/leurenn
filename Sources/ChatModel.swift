@@ -89,7 +89,7 @@ final class ChatModel: ObservableObject {
 
     /// La discussion au-dessus (-1) ou au-dessous (+1) dans la liste.
     func move(_ step: Int) {
-        let list = Self.sections(store.found(query)).flatMap(\.talks).map(\.id)
+        let list = ChatHistory.sections(store.found(query)).flatMap(\.talks).map(\.id)
         guard !list.isEmpty else { return }
         guard let at = current.flatMap(list.firstIndex(of:)) else { open(list[0]); return }
         if list.indices.contains(at + step) { open(list[at + step]) }
@@ -276,31 +276,6 @@ final class ChatModel: ObservableObject {
             }
         }
         .sorted { $0.date > $1.date }
-    }
-
-    // MARK: Historique par date
-
-    static func sections(_ talks: [ChatTalk], now: Date = Date(), calendar: Calendar = .current) -> [(title: String, talks: [ChatTalk])] {
-        var out: [(title: String, talks: [ChatTalk])] = []
-        let pinned = talks.filter(\.pinned)
-        if !pinned.isEmpty { out.append((String(localized: "Épinglées"), pinned)) }
-        let month = DateFormatter()
-        month.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "fr_FR")
-        month.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-        let today = calendar.startOfDay(for: now)
-        for talk in talks where !talk.pinned {
-            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: talk.updated), to: today).day ?? 0
-            let title: String
-            switch days {
-            case ...0: title = String(localized: "Aujourd'hui")
-            case 1: title = String(localized: "Hier")
-            case 2...7: title = String(localized: "7 derniers jours")
-            case 8...30: title = String(localized: "30 derniers jours")
-            default: title = month.string(from: talk.updated).prefix(1).uppercased() + month.string(from: talk.updated).dropFirst()
-            }
-            if out.last?.title == title { out[out.count - 1].talks.append(talk) } else { out.append((title, [talk])) }
-        }
-        return out
     }
 }
 

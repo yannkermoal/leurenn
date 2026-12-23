@@ -36,6 +36,7 @@ struct SettingsView: View {
                     }
                 }
                 AISettings()
+                ChatSettings()
                 ShelfSettings()
                 Section {
                     LabeledContent("Dossier") {
@@ -173,6 +174,36 @@ private struct AISettings: View {
             } catch { problem = error.localizedDescription }
             isChecking = false
         }
+    }
+}
+
+/// Les discussions avec l'IA.
+private struct ChatSettings: View {
+    @Environment(Talks.self) private var talks
+    @AppStorage(Talks.enabledKey) private var isOn = true
+    @AppStorage(Talks.instructionsKey) private var instructions = ""
+    @State private var asks = false
+
+    var body: some View {
+        Section {
+            Toggle("Discuter avec l'IA", isOn: $isOn)
+            if isOn {
+                TextField("Vos consignes : « Je suis architecte, réponds court »", text: $instructions, axis: .vertical).lineLimit(1...6)
+                if !talks.talks.isEmpty {
+                    Button("Supprimer toutes les discussions…", role: .destructive) { asks = true }
+                        .confirmationDialog("Supprimer toutes les discussions ?", isPresented: $asks, titleVisibility: .visible) {
+                            Button("Tout supprimer", role: .destructive) { talks.deleteAll() }
+                        } message: {
+                            Text("Leurs images et leurs documents joints partent avec elles. C'est définitif.")
+                        }
+                }
+            }
+        } header: {
+            Text("Discussions")
+        } footer: {
+            Text("Les discussions restent sur cet iPhone. À chaque message, la discussion et ses pièces jointes partent chez Anthropic, avec votre clé. Une recherche sur le Web coûte environ 1 centime de plus.")
+        }
+        .task { await talks.load() }
     }
 }
 

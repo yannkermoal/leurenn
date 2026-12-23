@@ -23,11 +23,11 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>L’appareil photo sert à lire le QR code affiché par votre Mac.</string>
+	<string>L’appareil photo sert à lire le QR code affiché par votre Mac et à photographier ce que vous montrez à l’IA.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>L’iPhone pilote vos diapos en parlant directement à votre Mac, sur le même réseau.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Le micro sert au mode écoute et aux répétitions. La parole est transcrite sur l’iPhone, rien n’est enregistré.</string>
+	<string>Le micro sert au mode écoute, aux répétitions et à la dictée. La parole est transcrite sur l’iPhone, rien n’est enregistré.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

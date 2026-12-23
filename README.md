@@ -520,7 +520,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift`, `CaptionTranslation.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct et leur traduction |
 | `Diagram.swift`, `DataChart.swift`, `SlideFigure.swift` | schémas, graphiques et tableaux, dans les réponses et sur les diapos |
 | `ListeningMode.swift`, `Suggestions.swift` | mode écoute : fenêtre, questions entendues, réponses proposées |
-| `RemoteLink.swift`, `NoteFormat.swift`, `Slides.swift`, `AnswerText.swift`, `TaskInfo.swift`, `TaskEntry.swift` | communs avec l'app iPhone : liaison chiffrée, format des post-it et des tâches, dates, projets et phrases des tâches, diapos, texte des réponses |
+| `RemoteLink.swift`, `NoteFormat.swift`, `Slides.swift`, `AnswerText.swift`, `TaskInfo.swift`, `TaskEntry.swift`, `ChatTalk.swift`, `AnswerBlocks.swift` | communs avec l'app iPhone : liaison chiffrée, format des post-it et des tâches, dates, projets et phrases des tâches, diapos, texte des réponses, discussions |
 | `Ear.swift`, `Hearing.swift`, `VaultFiles.swift`, `NoteSync.swift`, `RehearsalStats.swift` | communs aussi : transcription continue, repérage des questions, documents, fusion des carnets, bilan de répétition |
 | `PhoneRoutes.swift`, `PhoneQuestions.swift`, `PhoneNotebook.swift` | ce que le Mac répond à l'iPhone : documents, questions, écoute, carnet |
 | `RemoteControl.swift`, `ScreenRecorder.swift`, `ScreenShare.swift` | télécommande iPhone et questions du public, enregistrement vidéo, mode Démo au partage d'écran |

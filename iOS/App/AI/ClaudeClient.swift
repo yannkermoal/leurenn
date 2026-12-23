@@ -6,6 +6,8 @@ struct ClaudeClient: Sendable {
         var message: String
         /// Pas de réseau, ou l'API est injoignable : le Mac peut prendre le relais.
         var isOffline = false
+        /// L'outil de recherche sur le Web est coupé pour cette clé, ou absent de ce modèle.
+        var refusesWeb = false
         var errorDescription: String? { message }
     }
 
@@ -37,16 +39,22 @@ struct ClaudeClient: Sendable {
 
     /// La réponse, morceau par morceau.
     func stream(system: String, turns: [Turn], maxTokens: Int = 8000) -> AsyncThrowingStream<ClaudeDraft, any Error> {
+        stream { try request(system: system, turns: turns, maxTokens: maxTokens) }
+    }
+
+    func stream(_ make: @escaping @Sendable () throws -> URLRequest) -> AsyncThrowingStream<ClaudeDraft, any Error> {
         AsyncThrowingStream { output in
             let task = Task {
                 do {
-                    let request = try request(system: system, turns: turns, maxTokens: maxTokens)
+                    let request = try make()
                     let (bytes, response) = try await reach { try await session.bytes(for: request) }
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     guard status == 200 else {
                         var body = ""
                         for try await line in bytes.lines { body += line }
-                        throw Failure(message: ClaudeWire.errorMessage(status: status, body: body))
+                        let told = body.lowercased()
+                        throw Failure(message: ClaudeWire.errorMessage(status: status, body: body),
+                                      refusesWeb: status == 400 && (told.contains("web search") || told.contains("web_search")))
                     }
                     var draft = ClaudeDraft()
                     for try await line in bytes.lines where line.hasPrefix("data:") {
@@ -115,11 +123,16 @@ struct ClaudeClient: Sendable {
             messages.append(["role": "user", "content": content])
             if let answer = turn.answer { messages.append(["role": "assistant", "content": [["type": "text", "text": answer]]]) }
         }
-        var body: [String: Any] = ["model": model, "max_tokens": maxTokens, "stream": true, "output_config": ["effort": "low"],
-                                   "system": system, "messages": messages]
+        return try post(["model": model, "max_tokens": maxTokens, "stream": true, "output_config": ["effort": "low"],
+                         "system": system, "messages": messages], timeout: 60)
+    }
+
+    /// Une demande à Claude, signée.
+    func post(_ body: [String: Any], timeout: TimeInterval) throws -> URLRequest {
+        var body = body
         var request = URLRequest(url: server.appending(path: "v1/messages"))
         request.httpMethod = "POST"
-        request.timeoutInterval = 60
+        request.timeoutInterval = timeout
         sign(&request)
         // Refus par excès de prudence : un modèle voisin reprend la question. Haiku n'a pas de relais.
         if !model.hasPrefix("claude-haiku") {
@@ -137,10 +150,30 @@ struct ClaudeDraft: Sendable, Equatable {
     private struct Segment: Equatable {
         var text = ""
         var sources: [Int] = []
+        /// Rangs dans `pages`.
+        var pages: [Int] = []
+    }
+
+    /// Une page Web citée.
+    struct Page: Equatable, Sendable {
+        var url: URL
+        var title: String
+        var host: String { (url.host() ?? url.absoluteString).replacing(#/^www\./#, with: "") }
+    }
+
+    /// Ce que fait Claude quand il n'écrit pas.
+    enum Stage: Equatable, Sendable {
+        case thinking
+        /// La recherche en cours sur le Web ; vide tant qu'elle n'est pas formulée.
+        case searching(String)
     }
 
     private var segments: [Segment] = []
     private var blocks: [Int: Int] = [:]
+    private var queries: [Int: String] = [:]
+    private var hasSearched = false
+    private(set) var pages: [Page] = []
+    private(set) var stage: Stage?
     private(set) var author: String?
     private(set) var note: String?
     private(set) var failure: String?
@@ -155,10 +188,13 @@ struct ClaudeDraft: Sendable, Equatable {
     /// Le texte seul.
     var plain: String { segments.map(\.text).joined() }
 
-    /// Le texte et les numéros de ses sources, tels que l'app les affiche.
+    /// Le texte et les numéros de ses sources, tels que l'app les affiche : les passages d'abord, puis les pages Web.
     var marked: String {
         let numbers = Dictionary(uniqueKeysWithValues: cited.enumerated().map { ($1, $0 + 1) })
-        return segments.map { segment in segment.text + segment.sources.compactMap { numbers[$0].map(ClaudeRender.marker) }.joined() }.joined()
+        return segments.map { segment in
+            segment.text + segment.sources.compactMap { numbers[$0].map(ClaudeRender.marker) }.joined()
+                + segment.pages.map { ClaudeRender.marker(numbers.count + $0 + 1) }.joined()
+        }.joined()
     }
 
     /// Vrai si l'évènement change quelque chose à montrer.
@@ -170,8 +206,24 @@ struct ClaudeDraft: Sendable, Equatable {
             guard let index = event["index"] as? Int, let block = event["content_block"] as? [String: Any] else { return false }
             switch block["type"] as? String {
             case "text":
-                segments.append(Segment(text: block["text"] as? String ?? ""))
+                // Après une recherche, la réponse commence un nouveau paragraphe.
+                let gap = hasSearched && !plain.isEmpty && !plain.hasSuffix("\n") ? "\n\n" : ""
+                hasSearched = false
+                stage = nil
+                segments.append(Segment(text: gap + (block["text"] as? String ?? "")))
                 blocks[index] = segments.count - 1
+            case "thinking", "redacted_thinking": stage = .thinking
+            case "server_tool_use":
+                guard block["name"] as? String == "web_search" else { return false }
+                queries[index] = ""
+                stage = .searching((block["input"] as? [String: Any])?["query"] as? String ?? "")
+            case "web_search_tool_result":
+                stage = nil
+                hasSearched = true
+                // Limite de recherches atteinte : Claude conclut avec ce qu'il a. Le reste est une panne.
+                if let code = (block["content"] as? [String: Any])?["error_code"] as? String, code != "max_uses_exceeded" {
+                    note = String(localized: "La recherche sur le Web n'a pas abouti (\(code)).")
+                }
             case "fallback":
                 guard let to = (block["to"] as? [String: Any])?["model"] as? String else { return false }
                 author = ClaudeWire.name(to)
@@ -179,13 +231,30 @@ struct ClaudeDraft: Sendable, Equatable {
             default: return false
             }
         case "content_block_delta":
+            if let index = event["index"] as? Int, let begun = queries[index] {
+                let json = begun + ((event["delta"] as? [String: Any])?["partial_json"] as? String ?? "")
+                queries[index] = json
+                guard let query = ((try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any])?["query"] as? String else { return false }
+                stage = .searching(query)
+                return true
+            }
             guard let place = (event["index"] as? Int).flatMap({ blocks[$0] }), let delta = event["delta"] as? [String: Any] else { return false }
             switch delta["type"] as? String {
             case "text_delta": segments[place].text += delta["text"] as? String ?? ""
             case "citations_delta":
-                guard let source = (delta["citation"] as? [String: Any])?["search_result_index"] as? Int,
-                      !segments[place].sources.contains(source) else { return false }
-                segments[place].sources.append(source)
+                let citation = delta["citation"] as? [String: Any]
+                if let source = citation?["search_result_index"] as? Int {
+                    guard !segments[place].sources.contains(source) else { return false }
+                    segments[place].sources.append(source)
+                } else {
+                    guard citation?["type"] as? String == "web_search_result_location", let url = (citation?["url"] as? String).flatMap(URL.init(string:)),
+                          ["http", "https"].contains(url.scheme?.lowercased()) else { return false }
+                    let title = (citation?["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let page = pages.firstIndex { $0.url == url } ?? pages.count
+                    if page == pages.count { pages.append(Page(url: url, title: title.isEmpty ? url.absoluteString : title)) }
+                    guard !segments[place].pages.contains(page) else { return false }
+                    segments[place].pages.append(page)
+                }
             default: return false
             }
         case "message_delta":
@@ -195,9 +264,12 @@ struct ClaudeDraft: Sendable, Equatable {
                 let why = (delta?["stop_details"] as? [String: Any])?["explanation"] as? String
                 failure = String(localized: "Claude n'a pas répondu à cette question.") + (why.map { " \($0)" } ?? "")
             case "max_tokens": note = String(localized: "Réponse coupée : elle dépassait la longueur prévue.")
+            case "pause_turn": note = String(localized: "Recherche interrompue avant la fin : la réponse peut être incomplète.")
             default: return false
             }
-        case "message_stop": isDone = true
+        case "message_stop":
+            stage = nil
+            isDone = true
         case "error":
             let message = (event["error"] as? [String: Any])?["message"] as? String
             failure = message.map { String(localized: "Claude a renvoyé une erreur : \($0)") } ?? String(localized: "Claude a renvoyé une erreur.")

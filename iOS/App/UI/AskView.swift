@@ -30,7 +30,7 @@ struct AskView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Nacre.ink)
-            .navigationTitle("Demander")
+            .askTitle()
             .navigationDestination(for: UUID.self) { AnswerView(id: $0) }
             .navigationDestination(for: VaultFile.self) { DocumentView(file: $0) }
             .safeAreaInset(edge: .bottom, spacing: 0) { if stage.pairing != nil || ai.hasKey { composer } }
@@ -290,16 +290,8 @@ private struct TurnView: View {
                     .foregroundStyle(answer?.state == .failed ? Nacre.amber : Nacre.secondary)
             }
         }
-        ForEach(Array(ClaudeRender.blocks(text: text).enumerated()), id: \.offset) { _, block in
-            switch block {
-            case .prose(let prose):
-                Text(prose).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            case .code(let code):
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Text(code).font(.footnote.monospaced()).textSelection(.enabled).padding(14)
-                }
-                .card(radius: 16)
-            }
+        ForEach(Array(ClaudeRender.blocks(text: text, streaming: !question.isOver).enumerated()), id: \.offset) { _, block in
+            DrawnBlock(block: block)
         }
         if let answer, !text.isEmpty, let message = answer.message {
             Text(message).font(.footnote).foregroundStyle(Nacre.amber)

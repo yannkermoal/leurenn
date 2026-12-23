@@ -10,6 +10,19 @@ extension View {
     }
 }
 
+/// Un bouton réduit à son icône : toute sa place répond au doigt, pas seulement le dessin.
+struct IconButton: ButtonStyle {
+    var width: CGFloat = 42
+    var height: CGFloat = 40
+    var fill = Color.clear
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.labelStyle(.iconOnly).frame(width: width, height: height)
+            .background(fill, in: .capsule).contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 /// Le liseré irisé du Mac : un trait d'un pixel dont le reflet court le long du bord, à vitesse constante.
 /// Dessiné et animé par Core Animation ; fixe si « Réduire les animations » est activé.
 struct IridescentRim: UIViewRepresentable {

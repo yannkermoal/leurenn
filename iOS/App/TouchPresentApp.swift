@@ -16,6 +16,7 @@ struct TouchPresentApp: App {
                 .environment(Rehearsal.shared)
                 .environment(Shelf.shared)
                 .environment(PhoneAI.shared)
+                .environment(Talks.shared)
                 .environment(Router.shared)
                 .preferredColorScheme(.dark)
                 .tint(Nacre.glow)

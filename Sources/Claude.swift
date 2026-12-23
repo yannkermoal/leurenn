@@ -595,25 +595,13 @@ final class ClaudeAnswer: ObservableObject {
     sans inventer ce que tu ne vois pas.
     """
 
-    /// Comment écrire un dessin que l'app sait lire (réponses et diapos).
-    static let mermaidRule = """
-        un dessin est un seul bloc ```mermaid, de type flowchart, sequenceDiagram, stateDiagram-v2, mindmap, timeline, pie ou xychart-beta, \
-        sans style ni couleur, avec 15 éléments au plus et des étiquettes courtes en français, entre guillemets dès \
-        qu'elles contiennent une ponctuation. Pour xychart-beta : title "…", x-axis ["…", "…"], y-axis "unité", puis \
-        bar "nom de la série" [1, 2] ou line "nom de la série" [1, 2]. Ne mets dans un graphique que des chiffres que tu \
-        connais ou que le texte donné contient.
-        """
+    static let mermaidRule = ChatPrompt.mermaidRule
 
     /// Ce que l'app sait dessiner. Les chiffres de la météo ne passent jamais par l'IA : elle nomme la ville, l'app fait le reste.
     static func visualRule(weather: Bool) -> String {
         var rule = ""
         if ClaudeConfig.drawsVisuals {
-            rule += """
-             L'app dessine tes schémas et graphiques. Quand un dessin se comprend mieux qu'un texte (architecture, étapes, \
-            échanges entre systèmes, états, chronologie, répartition, évolution chiffrée), ou quand on te le demande, ajoute \
-            un dessin : \(mermaidRule) Pour comparer plusieurs choses selon plusieurs critères, fais un tableau Markdown. \
-            N'annonce pas le dessin et ne redis pas en texte tout ce qu'il montre.
-            """
+            rule += ChatPrompt.drawingRule
         }
         if weather, WeatherStore.enabled {
             rule += """
@@ -1329,60 +1317,6 @@ extension ClaudeRender {
             for page in segment.web { raw += marker(answer.cited.count + page + 1) }
         }
         return raw
-    }
-
-    // MARK: Schémas, tableaux et météo
-
-    private static func language(_ part: String) -> String {
-        part.prefix { !$0.isNewline }.trimmingCharacters(in: .whitespaces).lowercased()
-    }
-    private static let weatherNames: Set<String> = ["meteo", "météo", "weather"]
-    static func unmarked(_ text: String) -> String {
-        text.replacingOccurrences(of: "\u{E000}[0-9]+\u{E001}", with: "", options: .regularExpression)
-    }
-
-    /// Cartes météo d'une réponse, dans l'ordre.
-    static func weatherQueries(in raw: String) -> [WeatherQuery] {
-        raw.components(separatedBy: "```").enumerated().filter { $0.offset % 2 == 1 && weatherNames.contains(language($0.element)) }
-            .map { WeatherQuery(block: $0.element) }
-    }
-
-    static func copyText(_ raw: String) -> String {
-        var parts = raw.components(separatedBy: "```")
-        for i in parts.indices where i % 2 == 1 {
-            guard weatherNames.contains(language(parts[i])) else { parts[i] = "```" + parts[i] + "```"; continue }
-            let query = WeatherQuery(block: parts[i])
-            parts[i] = WeatherStore.known(query.city).map { report in
-                "\(report.place.name) · \(report.summary(day: query.day))\n\(report.advice(for: query.day)) (\(report.source.title))"
-            } ?? query.city
-        }
-        return parts.joined()
-    }
-
-    /// Le dessin d'un bloc « ``` », ou nil si c'est du code.
-    static func drawn(_ part: String, arriving: Bool) -> Block? {
-        let name = language(part), body = unmarked(String(part.drop { !$0.isNewline }.dropFirst()))
-        if name == "mermaid", ClaudeConfig.drawsVisuals {
-            if arriving { return .pending(String(localized: "Dessin en cours…")) }
-            return Visual.parse(body).map { .visual($0, body.trimmingCharacters(in: .newlines)) }
-        }
-        if weatherNames.contains(name), WeatherStore.enabled {
-            return arriving ? .pending(String(localized: "Lecture de la météo…")) : .weather(WeatherQuery(block: body))
-        }
-        return nil
-    }
-
-    /// Un texte et ses tableaux Markdown, dans l'ordre.
-    static func tables(in text: String) -> [Block] {
-        AnswerTable.split(text).map { piece in
-            guard let rows = piece.table else { return .prose(prose(piece.text)) }
-            let plain = rows.map { $0.map { String(prose(unmarked($0)).characters) }.joined(separator: "\t") }
-            return .table(AnswerTable(head: rows[0].map(cell), rows: rows.dropFirst().map { $0.map(cell) }, sides: piece.sides, plain: plain.joined(separator: "\n")))
-        }
-    }
-
-    private static func cell(_ text: String) -> AttributedString {
-        prose(text.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression))
     }
 }
 

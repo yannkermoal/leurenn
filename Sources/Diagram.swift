@@ -1,8 +1,13 @@
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 // Schémas des réponses de l'IA. L'IA écrit du Mermaid ; il est lu et dessiné ici, sans page Web ni moteur
 // JavaScript : organigrammes, états, cartes mentales, séquences, frises et graphiques (voir DataChart.swift).
+// Fichier commun au Mac et à l'iPhone.
 
 // MARK: - Ce qui se dessine
 
@@ -115,18 +120,24 @@ enum Mermaid {
     }
 }
 
+#if canImport(AppKit)
+typealias InkFont = NSFont
+#else
+typealias InkFont = UIFont
+#endif
+
 /// Un texte déjà découpé en lignes, avec sa place.
 struct InkLabel {
     var lines: [String]
     var size: CGSize
     let points: CGFloat
-    let weight: NSFont.Weight
+    let weight: InkFont.Weight
     static let empty = InkLabel("", points: 12)
 
-    init(_ text: String, points: CGFloat = 12.5, weight: NSFont.Weight = .medium, width: CGFloat = 170) {
+    init(_ text: String, points: CGFloat = 12.5, weight: InkFont.Weight = .medium, width: CGFloat = 170) {
         self.points = points
         self.weight = weight
-        let font = NSFont.systemFont(ofSize: points, weight: weight)
+        let font = InkFont.systemFont(ofSize: points, weight: weight)
         func measure(_ s: String) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font]).width) }
         lines = []
         for paragraph in text.components(separatedBy: "\n") {
@@ -164,7 +175,10 @@ struct InkLabel {
 }
 
 private extension Font.Weight {
-    init(_ weight: NSFont.Weight) { self = weight >= .bold ? .bold : weight >= .semibold ? .semibold : weight >= .medium ? .medium : .regular }
+    init(_ weight: InkFont.Weight) {
+        let w = weight.rawValue
+        self = w >= InkFont.Weight.bold.rawValue ? .bold : w >= InkFont.Weight.semibold.rawValue ? .semibold : w >= InkFont.Weight.medium.rawValue ? .medium : .regular
+    }
 }
 
 /// Encres des schémas, sur fond sombre.
@@ -179,7 +193,7 @@ enum Ink {
         Color(red: Double($0 >> 16) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255)
     }
     static func rim(_ size: CGSize) -> GraphicsContext.Shading {
-        .linearGradient(Gradient(colors: Nacre.spectrum.map { Color(nsColor: $0).opacity(0.6) }),
+        .linearGradient(Gradient(colors: Nacre.spectrumColors.dropLast().map { $0.opacity(0.6) }),
                         startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
     }
 }
@@ -757,11 +771,11 @@ struct FlowLayout {
         case .circle: shape = SwiftUI.Path(ellipseIn: r)
         case .diamond:
             shape.addLines([CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.minX, y: r.midY)])
-            shape.closeSubpath(); fill = Color(nsColor: Nacre.spectrum[1]).opacity(0.20)
+            shape.closeSubpath(); fill = Nacre.spectrumColors[1].opacity(0.20)
         case .hexagon:
             shape.addLines([CGPoint(x: r.minX + 14, y: r.minY), CGPoint(x: r.maxX - 14, y: r.minY), CGPoint(x: r.maxX, y: r.midY),
                             CGPoint(x: r.maxX - 14, y: r.maxY), CGPoint(x: r.minX + 14, y: r.maxY), CGPoint(x: r.minX, y: r.midY)])
-            shape.closeSubpath(); fill = Color(nsColor: Nacre.spectrum[1]).opacity(0.20)
+            shape.closeSubpath(); fill = Nacre.spectrumColors[1].opacity(0.20)
         case .slant:
             shape.addLines([CGPoint(x: r.minX + 12, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX - 12, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)])
             shape.closeSubpath()
@@ -990,7 +1004,7 @@ struct SequenceLayout {
                 guard r.minY <= limit else { continue }
                 let shape = Path(roundedRect: r, cornerRadius: 7, style: .continuous)
                 context.fill(shape, with: .color(Color(red: 0.24, green: 0.21, blue: 0.13)))
-                context.stroke(shape, with: .color(Color(nsColor: Nacre.spectrum[3]).opacity(0.4)), lineWidth: 1)
+                context.stroke(shape, with: .color(Nacre.spectrumColors[3].opacity(0.4)), lineWidth: 1)
                 label.draw(context, at: CGPoint(x: r.midX, y: r.midY), color: Ink.text)
             case .split(let y, let a, let b, let label):
                 guard y < limit else { continue }
@@ -1031,20 +1045,22 @@ struct TimelineChart {
 private struct TimelineFigure: View {
     let chart: TimelineChart
     var step = Int.max
+    /// Largeur des dates.
+    var dates: CGFloat = 112
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(chart.entries.enumerated()), id: \.offset) { i, entry in
                 if let section = entry.section, i == 0 || chart.entries[i - 1].section != section {
                     Text(section).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
-                        .padding(.leading, 142).padding(.top, i == 0 ? 0 : 10).padding(.bottom, 6).opacity(i < step ? 1 : 0)
+                        .padding(.leading, dates + 30).padding(.top, i == 0 ? 0 : 10).padding(.bottom, 6).opacity(i < step ? 1 : 0)
                 }
                 HStack(alignment: .top, spacing: 0) {
                     Text(entry.when).font(.system(size: 12.5, weight: .semibold, design: .rounded)).foregroundStyle(Ink.text)
-                        .multilineTextAlignment(.trailing).frame(width: 112, alignment: .trailing)
+                        .multilineTextAlignment(.trailing).frame(width: dates, alignment: .trailing)
                     ZStack(alignment: .top) {
                         Rectangle().fill(i == chart.entries.count - 1 ? Color.clear : Color.white.opacity(0.18)).frame(width: 1.5).padding(.top, 8)
-                        Circle().fill(LinearGradient(colors: [Color(nsColor: Nacre.spectrum[0]), Color(nsColor: Nacre.spectrum[1])], startPoint: .top, endPoint: .bottom))
+                        Circle().fill(LinearGradient(colors: [Nacre.spectrumColors[0], Nacre.spectrumColors[1]], startPoint: .top, endPoint: .bottom))
                             .frame(width: 9, height: 9).padding(.top, 4)
                     }
                     .frame(width: 30)
@@ -1068,8 +1084,12 @@ private struct TimelineFigure: View {
 /// Le dessin seul, sans cadre ni boutons : c'est aussi l'image copiée ou épinglée.
 struct VisualFigure: View {
     let visual: Visual
-    var width: CGFloat = VisualCard.width
+    var width: CGFloat = VisualFigure.standard
     var step = Int.max
+
+    /// Place disponible dans le lanceur du Mac ; un iPhone tenu droit en a la moitié.
+    static let standard: CGFloat = 684
+    private var isNarrow: Bool { width < 480 }
 
     var body: some View {
         switch visual {
@@ -1079,9 +1099,9 @@ struct VisualFigure: View {
         case .sequence(let chart):
             let layout = SequenceLayout(chart)
             fitted(layout.size) { context in layout.draw(context, step: step) }
-        case .chart(let chart): DataChartFigure(chart: chart).frame(width: width)
-        case .pie(let chart): PieFigure(chart: chart).frame(width: width, alignment: .leading)
-        case .timeline(let chart): TimelineFigure(chart: chart, step: step).frame(width: width, alignment: .leading)
+        case .chart(let chart): DataChartFigure(chart: chart, room: isNarrow ? width / Self.standard : 1).frame(width: width)
+        case .pie(let chart): PieFigure(chart: chart, isNarrow: isNarrow).frame(width: width, alignment: .leading)
+        case .timeline(let chart): TimelineFigure(chart: chart, step: step, dates: isNarrow ? 78 : 112).frame(width: width, alignment: .leading)
         }
     }
 
@@ -1099,12 +1119,13 @@ struct VisualFigure: View {
     }
 }
 
+#if os(macOS)
 /// Un schéma dans une réponse : son titre, le dessin, et de quoi l'emporter.
 struct VisualCard: View {
     let visual: Visual
     let code: String
     /// Place disponible dans le lanceur.
-    static let width: CGFloat = 684
+    static let width = VisualFigure.standard
     var width: CGFloat = VisualCard.width
 
     var body: some View {
@@ -1137,6 +1158,8 @@ struct VisualCard: View {
     }
 }
 
+#endif
+
 enum VisualExport {
     /// Le schéma en image, sur son fond sombre, deux fois plus fin que l'écran.
     @MainActor static func image(_ visual: Visual) -> CGImage? {
@@ -1145,7 +1168,7 @@ enum VisualExport {
         // Entier, sans barre de défilement ni réduction.
         case .flow(let c): width = FlowLayout(c).size.width
         case .sequence(let c): width = SequenceLayout(c).size.width
-        default: width = VisualCard.width
+        default: width = VisualFigure.standard
         }
         let page = VStack(alignment: .leading, spacing: 14) {
             if !visual.title.isEmpty { Text(visual.title).font(.system(size: 15, weight: .semibold)).foregroundColor(.white) }
@@ -1157,16 +1180,17 @@ enum VisualExport {
         return renderer.cgImage
     }
 
+    /// Une diapo toute faite : le titre du schéma et son code, dans un nouveau post-it.
+    static func slide(_ visual: Visual, _ code: String) -> String {
+        "## \(visual.title.isEmpty ? visual.kind : visual.title)\n\n```mermaid\n\(code.trimmingCharacters(in: .newlines))\n```\n"
+    }
+
+    #if os(macOS)
     @MainActor static func copyImage(_ visual: Visual) {
         guard let image = image(visual) else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2))])
         Toast.show(icon: "photo.on.rectangle", title: String(localized: "Image copiée"), message: visual.title.isEmpty ? visual.kind : visual.title, autoHide: 2.5)
-    }
-
-    /// Une diapo toute faite : le titre du schéma et son code, dans un nouveau post-it.
-    static func slide(_ visual: Visual, _ code: String) -> String {
-        "## \(visual.title.isEmpty ? visual.kind : visual.title)\n\n```mermaid\n\(code.trimmingCharacters(in: .newlines))\n```\n"
     }
 
     @MainActor static func note(_ visual: Visual, _ code: String) {
@@ -1185,4 +1209,5 @@ enum VisualExport {
         LauncherController.shared.hide()
         PinnedCapture.pin(image, at: CGRect(x: screen.midX - fitted.width / 2, y: screen.midY - fitted.height / 2, width: fitted.width, height: fitted.height))
     }
+    #endif
 }
