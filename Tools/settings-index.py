@@ -12,7 +12,7 @@ read = lambda name: open(os.path.join(root, name), encoding="utf-8").read().spli
 panes = ["general", "updates", "launcher", "clipboard", "keys", "cursor", "drawing", "effects", "notes", "dictation",
          "meetings", "tracking", "focus", "categories", "projects", "privacy"]
 views = {"LibrariesSettings": "libraries", "AISettings": "ai", "ShortcutsEditor": "shortcuts", "WeatherSettings": "launcher",
-         "LanguageSetting": "general", "LinkSettings": "general", "CaptionTranslationSetting": "effects"}
+         "LanguageSetting": "general", "LinkSettings": "general", "CaptionTranslationSetting": "effects", "ListeningSettings": "effects"}
 inner = {"LanguageSetting": "Langue", "LinkSettings": "iPhone", "CaptionTranslationSetting": "Sous-titres en direct"}
 control = re.compile(r'\b(?:Toggle|Picker|Button|LabeledContent|DatePicker|field)\((?:String\(localized: )?"((?:[^"\\]|\\.)+)"')
 skip = {"Annuler", "Effacer", "Enregistrer", "Modifier", "Supprimer", "Importer", "Arrêter", "Rouvrir", "Ouvrir", "Rechercher…", "Changer…", "Tester", "Relancer maintenant", "Installer et relancer", "Tous les raccourcis…", "Modifier les raccourcis…", "Ouvrir les réglages du Mac"}

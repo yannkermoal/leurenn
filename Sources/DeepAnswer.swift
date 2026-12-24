@@ -55,10 +55,11 @@ enum AnswerAI {
     /// Remplace l'appel réseau dans les essais hors ligne : (consigne, message) → texte.
     static var override: ((String, String) async throws -> String)?
 
-    static func complete(system: String, prompt: String, maxTokens: Int = 4000) async throws -> String {
+    /// `model` : un autre modèle Claude que celui des réponses, quand c'est Claude qui rédige.
+    static func complete(system: String, prompt: String, maxTokens: Int = 4000, model: String? = nil) async throws -> String {
         if let override { return try await override(system, prompt) }
         switch ClaudeConfig.provider {
-        case .claude: return try await OnlineAI.complete(system: system, prompt: prompt, maxTokens: maxTokens, using: .claude)
+        case .claude: return try await OnlineAI.complete(system: system, prompt: prompt, maxTokens: maxTokens, using: .claude, model: model)
         case .gemini: return try await OnlineAI.complete(system: system, prompt: prompt, maxTokens: maxTokens, using: .gemini)
         case .local: return try await local(system: system, prompt: prompt)
         }

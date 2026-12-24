@@ -63,6 +63,8 @@ final class ListeningMode: ObservableObject {
     /// Réponses demandées toutes seules pendant une écoute : au-delà, un clic. Une écoute oubliée ne vide pas un crédit.
     static let budget = 60
     private var spent = 0
+    /// Demandées toutes seules, et comptées tant que l'IA est susceptible de les rédiger.
+    private var charged: Set<UUID> = []
     private var contexts: [UUID: String] = [:]
     private var watches: [AnyCancellable] = []
 
@@ -105,6 +107,7 @@ final class ListeningMode: ObservableObject {
         add(suggestion, context)
         guard automatic, spent < Self.budget else { return }
         spent += 1
+        charged.insert(suggestion.id)
         answer(suggestion.id)
     }
 
@@ -129,7 +132,9 @@ final class ListeningMode: ObservableObject {
         let request = SuggestionRequest(id: id, question: suggestion.question, context: contexts[id] ?? "", library: library, fresh: fresh)
         Task {
             await SuggestionDesk.shared.prepare(request) { [weak self] value in
-                guard let self, let index = self.suggestions.firstIndex(where: { $0.id == id }) else { return }
+                guard let self else { return }
+                if value.isOver, self.charged.remove(id) != nil, value.saved != nil { self.spent -= 1 }
+                guard let index = self.suggestions.firstIndex(where: { $0.id == id }) else { return }
                 if value.state == .dismissed { self.dismiss(id); return }
                 var value = value
                 value.date = self.suggestions[index].date
@@ -216,6 +221,8 @@ struct ListeningView: View {
     @ObservedObject var mode: ListeningMode
     @ObservedObject private var listener = PrompterListener.shared
     @ObservedObject private var libraries = LibraryStore.shared
+    @AppStorage(AnswerThrift.key) private var thrift = AnswerThrift.off.rawValue
+    @AppStorage(ListeningModel.key) private var model = ""
     let close: () -> Void
     @ViewState private var opened: Set<UUID> = []
 
@@ -268,6 +275,14 @@ struct ListeningView: View {
             }
             Divider()
             Toggle("Répondre dès qu'une question est entendue", isOn: $mode.automatic)
+            Picker("Économiser l'IA", selection: $thrift) {
+                ForEach(AnswerThrift.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.menu)
+            if SuggestionDesk.usesClaude {
+                Picker("Modèle de l'écoute", selection: $model) { ListeningModelChoices() }.pickerStyle(.menu)
+            }
+            Divider()
             Button("Effacer les réponses") { mode.clear() }.disabled(mode.suggestions.isEmpty)
         } label: {
             Image(systemName: mode.hearing.symbol).font(.system(size: 11.5, weight: .semibold))
@@ -283,7 +298,9 @@ struct ListeningView: View {
             Spacer()
             Image(systemName: mode.isOn ? "waveform" : "ear").font(.system(size: 30, weight: .light)).foregroundStyle(Nacre.glow)
             Text(mode.isOn ? "En attente d'une question" : "L'écoute est en pause").font(.system(size: 15, weight: .semibold, design: .rounded))
-            Text("Chaque question entendue s'affiche ici avec une réponse à dire, tirée de vos bibliothèques. Rien n'est enregistré : seules la question et les dernières phrases partent à votre IA.")
+            Text(thrift == AnswerThrift.off.rawValue
+                 ? "Chaque question entendue s'affiche ici avec une réponse à dire, tirée de vos bibliothèques. Rien n'est enregistré : seules la question et les dernières phrases partent à votre IA."
+                 : "Chaque question entendue s'affiche ici avec une réponse à dire, tirée de vos bibliothèques. La conversation n'est pas enregistrée. Seules les réponses appuyées sur vos documents restent en mémoire sur ce Mac.")
                 .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
@@ -443,12 +460,22 @@ private struct SuggestionRow: View {
                 }
                 .disabled(isKept)
             }
-            if suggestion.prepared || suggestion.state == .failed {
-                Button(suggestion.prepared ? "Autre réponse" : "Réessayer") { mode.answer(suggestion.id, fresh: true) }
+            if suggestion.saved == .extract {
+                Button("Rédiger la réponse") { mode.answer(suggestion.id, fresh: true) }
+            } else if suggestion.prepared || suggestion.saved != nil || suggestion.state == .failed {
+                Button(suggestion.state == .failed ? "Réessayer" : "Autre réponse") { mode.answer(suggestion.id, fresh: true) }
             }
             Button("Retirer") { mode.dismiss(suggestion.id) }
         }
         .buttonStyle(NacreButtonStyle())
         .controlSize(.small)
+    }
+}
+
+/// Les modèles Claude proposés pour l'écoute.
+struct ListeningModelChoices: View {
+    var body: some View {
+        Text("Le même que pour les autres réponses").tag("")
+        ForEach(ClaudeConfig.models) { model in Text(verbatim: "\(model.name) — \(model.note)").tag(model.id) }
     }
 }

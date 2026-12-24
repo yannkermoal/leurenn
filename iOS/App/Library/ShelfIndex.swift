@@ -224,6 +224,12 @@ actor ShelfIndex {
         return scores.indices.sorted { scores[$0] > scores[$1] }.prefix(limit).map { matrix.ids[$0] }
     }
 
+    /// Le sens d'une question, pour retrouver celles qui lui ressemblent.
+    func sense(of text: String) async -> TextSense? {
+        guard let meaning, await meaning.isReady, let vector = await meaning.vector(of: text) else { return nil }
+        return TextSense(model: meaning.model, vector: vector)
+    }
+
     // MARK: Chercher
 
     /// Les mots d'une demande qui valent la peine d'être cherchés.

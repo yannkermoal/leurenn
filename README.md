@@ -83,6 +83,9 @@ Vos réglages, vos clés et vos notes sont conservés, et les dossiers « Touch 
   préparée dans le prompteur sort aussitôt, sans appel à l'IA. ↩ répond à ce qui vient d'être dit, Espace met en pause.
   La fenêtre reste hors du partage d'écran. Rien n'est enregistré : la parole est transcrite sur le Mac, seules la
   question et les dernières phrases partent à votre IA. Prévenez les personnes présentes.
+  Au choix, l'app économise l'IA : une question déjà posée retrouve sa réponse, même dite autrement, puis un extrait
+  de vos documents peut suffire. Éteint par défaut ; allumé, seules les réponses
+  appuyées sur vos documents sont gardées, sur l'appareil. Le modèle de l'écoute se choisit à part (Haiku, par exemple).
 - **Questions du public** : un second QR code (Q sur les diapos, ou le lanceur) ouvre une page où la salle pose
   ses questions, anonymement, et vote pour celles des autres. Vous les voyez sur la télécommande, les plus votées
   en tête, et les marquez « répondu ». Cette page ne peut pas piloter les diapos.
@@ -520,6 +523,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Slideshow.swift`, `Rehearsal.swift`, `LiveCaptions.swift`, `CaptionTranslation.swift` | diaporama depuis un post-it, coach de répétition, sous-titres en direct et leur traduction |
 | `Diagram.swift`, `DataChart.swift`, `SlideFigure.swift` | schémas, graphiques et tableaux, dans les réponses et sur les diapos |
 | `ListeningMode.swift`, `Suggestions.swift` | mode écoute : fenêtre, questions entendues, réponses proposées |
+| `AnswerMemory.swift` | réponses gardées d'une écoute à l'autre, extraits, choix du modèle (commun avec l'iPhone) |
 | `RemoteLink.swift`, `NoteFormat.swift`, `Slides.swift`, `AnswerText.swift`, `TaskInfo.swift`, `TaskEntry.swift`, `ChatTalk.swift`, `AnswerBlocks.swift` | communs avec l'app iPhone : liaison chiffrée, format des post-it et des tâches, dates, projets et phrases des tâches, diapos, texte des réponses, discussions |
 | `Ear.swift`, `Hearing.swift`, `VaultFiles.swift`, `NoteSync.swift`, `RehearsalStats.swift` | communs aussi : transcription continue, repérage des questions, documents, fusion des carnets, bilan de répétition |
 | `PhoneRoutes.swift`, `PhoneQuestions.swift`, `PhoneNotebook.swift` | ce que le Mac répond à l'iPhone : documents, questions, écoute, carnet |

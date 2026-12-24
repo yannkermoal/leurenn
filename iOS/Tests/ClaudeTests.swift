@@ -7,6 +7,8 @@ final class FakeClaude: URLProtocol, @unchecked Sendable {
     struct Reply: Sendable {
         var status = 200
         var body = ""
+        /// Ce que répond Haiku, quand on ne lui demande qu'un numéro.
+        var judge: String?
     }
 
     nonisolated(unsafe) private static var replies: [String: Reply] = [:]
@@ -38,7 +40,9 @@ final class FakeClaude: URLProtocol, @unchecked Sendable {
         }
         let reply = Self.lock.withLock {
             Self.requests[name, default: []].append((request, body))
-            return Self.replies[name] ?? Reply(status: 500)
+            var reply = Self.replies[name] ?? Reply(status: 500)
+            if let judge = reply.judge, body.range(of: Data("claude-haiku".utf8)) != nil { reply.body = judge }
+            return reply
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))

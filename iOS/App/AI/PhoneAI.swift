@@ -27,7 +27,11 @@ final class PhoneAI {
     }
 
     /// nil : aucune clé.
-    var client: ClaudeClient? { hasKey ? store.read().map { ClaudeClient(key: $0, model: model, session: session) } : nil }
+    var client: ClaudeClient? { client(model) }
+    /// Celui qui rédige pendant l'écoute, s'il a été choisi à part.
+    var listener: ClaudeClient? { client(settings.string(forKey: ListeningModel.key).flatMap { $0.isEmpty ? nil : ClaudeWire.offered($0) } ?? model) }
+
+    func client(_ model: String) -> ClaudeClient? { hasKey ? store.read().map { ClaudeClient(key: $0, model: model, session: session) } : nil }
 
     /// Vérifie la clé auprès d'Anthropic, puis la range dans le trousseau. Une clé refusée n'est pas gardée.
     func use(_ raw: String) async throws {

@@ -64,6 +64,8 @@ final class Listening {
     private var proposed: Set<UUID> = []
     private var lastText = Date.now
     private var spent = 0
+    /// Demandées toutes seules, et comptées tant que l'IA est susceptible de les rédiger.
+    private var charged: Set<UUID> = []
     private var work: Task<Void, Never>?
 
     /// L'iPhone, quand il sait répondre.
@@ -166,6 +168,7 @@ final class Listening {
         add(suggestion, SuggestionRequest(id: suggestion.id, question: question, context: spotter.context, library: library?.id))
         guard automatic, spent < Self.budget else { return }
         spent += 1
+        charged.insert(suggestion.id)
         ask(suggestion.id)
     }
 
@@ -255,6 +258,7 @@ final class Listening {
     /// Entre-temps, la question a pu être retirée ou reposée.
     private func receive(_ new: Suggestion, for id: UUID, _ request: SuggestionRequest) {
         guard requests[id]?.id == request.id else { return }
+        if new.isOver, charged.remove(id) != nil, new.saved != nil { spent -= 1 }
         if new.state == .dismissed, !proposed.contains(id) { return dismiss(id) }
         update(id) { old in
             let date = old.date

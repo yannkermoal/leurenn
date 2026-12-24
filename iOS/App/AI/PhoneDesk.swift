@@ -3,18 +3,23 @@ import Foundation
 /// L'iPhone répond lui-même : il cherche dans sa copie des bibliothèques et fait rédiger la réponse par Claude.
 @MainActor
 final class PhoneDesk {
-    static let shared = PhoneDesk(ai: .shared, shelf: .shared) { PairingStore.load() != nil }
+    static let shared = PhoneDesk(ai: .shared, shelf: .shared, memory: .shared) { PairingStore.load() != nil }
 
     private let ai: PhoneAI
     private let shelf: Shelf
+    /// Les réponses déjà données pendant une écoute.
+    private let memory: AnswerMemory
+    private let settings: UserDefaults
     private let isPaired: () -> Bool
     /// Ce qui a déjà été répondu : « Et pour les autres ? » se comprend mieux avec.
     private var answered: [(date: Date, question: String, answer: String)] = []
     static let passageCount = 8
 
-    init(ai: PhoneAI, shelf: Shelf, isPaired: @escaping () -> Bool) {
+    init(ai: PhoneAI, shelf: Shelf, memory: AnswerMemory, settings: UserDefaults = .standard, isPaired: @escaping () -> Bool) {
         self.ai = ai
         self.shelf = shelf
+        self.memory = memory
+        self.settings = settings
         self.isPaired = isPaired
     }
 
@@ -99,9 +104,20 @@ final class PhoneDesk {
         }
         value.state = .searching
         update(value)
-        guard let client = ai.client else {
+        guard let client = ai.listener else {
             value.state = .failed
             value.message = Self.noKey
+            return update(value)
+        }
+        let thrift = settings.string(forKey: AnswerThrift.key).flatMap(AnswerThrift.init) ?? .off
+        if request.fresh { memory.retract(request) } else if thrift != .off, let known = await recall(request) {
+            value.question = known.question
+            value.answer = known.answer
+            value.sources = [known.source]
+            value.saved = .memory
+            value.message = known.told
+            value.state = .done
+            keep(known.question, known.answer)
             return update(value)
         }
         let around = String(request.context.suffix(300))
@@ -109,6 +125,21 @@ final class PhoneDesk {
         if !around.isEmpty {
             let near = await shelf.index.search(around, in: request.library, limit: 3), known = Set(hits.map(\.id))
             hits += near.filter { !known.contains($0.id) }
+        }
+        if thrift == .extracts, !request.fresh {
+            let telling = hits.filter { DocumentExtract.fits(request.question, $0.fullTitle + "\n" + $0.body) }.prefix(2)
+            if !telling.isEmpty {
+                value.sources = telling.enumerated().map { rank, hit in
+                    var source = hit.source(rank + 1)
+                    source.text = DocumentExtract.window(hit.body, for: request.question)
+                    return source
+                }
+                value.saved = .extract
+                value.message = DocumentExtract.told
+                value.state = .done
+                memory.note(request, nil)
+                return update(value)
+            }
         }
         value.sources = hits.prefix(3).enumerated().map { $1.source($0 + 1) }
         value.state = .writing
@@ -127,7 +158,8 @@ final class PhoneDesk {
             value.answer = card.answer
             value.sources = Int(card.source).map { [hits[$0 - 1].source(1)] } ?? []
             value.state = .done
-            answered = (answered.filter { SpeechText.fold($0.question) != SpeechText.fold(card.question) } + [(.now, card.question, card.answer)]).suffix(3)
+            keep(card.question, card.answer)
+            if thrift != .off, let number = Int(card.source) { await remember(card, request, hits[number - 1]) }
         } catch {
             value.state = .failed
             value.message = error.localizedDescription
@@ -135,5 +167,38 @@ final class PhoneDesk {
         update(value)
     }
 
+    private func keep(_ question: String, _ answer: String) {
+        answered = (answered.filter { SpeechText.fold($0.question) != SpeechText.fold(question) } + [(.now, question, answer)]).suffix(3)
+    }
+
+    // MARK: La mémoire
+
+    private func recall(_ request: SuggestionRequest) async -> RememberedAnswer? {
+        guard !memory.answers.isEmpty else { return nil }
+        let judge = ai.client(ListeningModel.judge)
+        return await memory.recall(request, sense: await shelf.index.sense(of: request.question)) { system, prompt in
+            guard let judge else { return nil }
+            return await within(4) { try? await judge.complete(system: system, prompt: prompt, maxTokens: 600) }
+        } now: { await self.prints(for: $0.question, in: $0.library) }
+    }
+
+    /// Seule une réponse appuyée sur un de vos documents est gardée : lui peut dire plus tard si elle est toujours vraie.
+    private func remember(_ card: PrompterCard, _ request: SuggestionRequest, _ hit: ShelfHit) async {
+        let proof = AnswerMemory.print(of: hit.body)
+        memory.remember(RememberedAnswer(question: card.question, heard: QuestionShape(request.question).isWhole ? [request.question] : [],
+                                         answer: card.answer, source: hit.source(1), library: request.library, proof: proof,
+                                         around: await prints(for: card.question, in: request.library) + [proof],
+                                         sense: await shelf.index.sense(of: card.question)))
+    }
+
+    /// Ce que les documents disent aujourd'hui sur cette question.
+    private func prints(for question: String, in library: UUID?) async -> [String] {
+        await shelf.index.search(question, in: library, limit: 6).map { AnswerMemory.print(of: $0.body) }
+    }
+
     private static var noKey: String { String(localized: "Ajoutez votre clé API Claude dans Réglages › IA.") }
+}
+
+extension AnswerMemory {
+    static let shared = AnswerMemory(file: .applicationSupportDirectory.appending(path: "Bibliotheques/reponses-ecoute.json"))
 }

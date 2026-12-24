@@ -36,6 +36,7 @@ struct SettingsView: View {
                     }
                 }
                 AISettings()
+                ListeningSettings(memory: .shared)
                 ChatSettings()
                 ShelfSettings()
                 Section {
@@ -173,6 +174,29 @@ private struct AISettings: View {
                 key = ""
             } catch { problem = error.localizedDescription }
             isChecking = false
+        }
+    }
+}
+
+/// Ce que coûte une écoute, quand l'iPhone répond lui-même.
+private struct ListeningSettings: View {
+    @Environment(PhoneAI.self) private var ai
+    @ObservedObject var memory: AnswerMemory
+
+    var body: some View {
+        if ai.hasKey {
+            Section {
+                ThriftChoices().pickerStyle(.navigationLink)
+                if !memory.answers.isEmpty || memory.spared > 0 {
+                    LabeledContent("Réponses en mémoire", value: memory.answers.count.formatted())
+                    LabeledContent("Rédactions évitées", value: memory.spared.formatted())
+                    Button("Vider la mémoire", role: .destructive) { memory.clear() }.disabled(memory.answers.isEmpty)
+                }
+            } header: {
+                Text("Écoute")
+            } footer: {
+                Text("Mémoire : une question déjà posée retrouve sa réponse, même dite autrement. Au besoin, Haiku vérifie que c'est bien la même. Elle est oubliée si vos documents ont changé. Extraits : le passage s'affiche tel quel, l'IA ne rédige que si vous le demandez. La mémoire reste sur cet iPhone. Haiku suffit souvent pour l'écoute : c'est le plus rapide et de loin le moins cher.")
+            }
         }
     }
 }

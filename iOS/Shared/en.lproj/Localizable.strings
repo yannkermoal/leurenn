@@ -507,3 +507,17 @@
 "Pièce jointe non enregistrée : %@" = "Attachment not saved: %@";
 "La recherche sur le Web est désactivée pour cette clé, dans la Console Claude." = "Web search is turned off for this key in the Claude Console.";
 "Dix pièces jointes au plus par message." = "Ten attachments at most per message.";
+"Non, l'IA rédige tout" = "No, the AI writes every answer";
+"Garder les réponses en mémoire" = "Remember past answers";
+"Mémoire, puis extraits de vos documents" = "Past answers, then excerpts from your documents";
+"Extrait de vos documents, sans IA." = "Excerpt from your documents, no AI used.";
+"Réponse gardée du %@, sans nouvel appel à l'IA." = "Answer remembered from %@, no new AI request.";
+"Économiser l'IA" = "Save on AI";
+"Modèle de l'écoute" = "Listening model";
+"Le même que pour les autres réponses" = "Same as for other answers";
+"Rédiger la réponse" = "Write the answer";
+"Réponses en mémoire" = "Answers remembered";
+"Rédactions évitées" = "AI answers avoided";
+"Vider la mémoire" = "Clear remembered answers";
+"La conversation n'est pas enregistrée : seules les réponses appuyées sur vos documents restent en mémoire sur l'iPhone. La question, les dernières phrases et quelques passages partent à Claude, avec votre clé, quand il doit rédiger. Prévenez les personnes présentes." = "The conversation is not recorded: only answers backed by your documents are remembered on this iPhone. The question, the last few sentences and some passages go to Claude, with your key, when it has to write. Let the people around you know.";
+"Mémoire : une question déjà posée retrouve sa réponse, même dite autrement. Au besoin, Haiku vérifie que c'est bien la même. Elle est oubliée si vos documents ont changé. Extraits : le passage s'affiche tel quel, l'IA ne rédige que si vous le demandez. La mémoire reste sur cet iPhone. Haiku suffit souvent pour l'écoute : c'est le plus rapide et de loin le moins cher." = "Past answers: a question already asked gets its answer back, even when worded differently. If needed, Haiku checks that it really is the same one. The answer is forgotten if your documents have changed. Excerpts: the passage is shown as is, and the AI only writes when you ask. Remembered answers stay on this iPhone. Haiku is often enough for listening: it is the fastest and by far the cheapest.";

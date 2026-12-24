@@ -1004,6 +1004,7 @@ private struct SettingsDetail: View {
             Text("Espace : pause ou reprise · ↑ ↓ : vitesse · molette : à la main · ⌘E : modifier le texte. ✦ : l'IA anticipe les questions du public à partir de vos notes, cherche chaque réponse dans vos bibliothèques et note le document qui l'appuie ; sans passage qui réponde, elle répond d'elle-même et le signale « (à vérifier) ». ⇥ pendant la présentation : tapez quelques mots de la question posée, la réponse préparée la plus proche s'affiche ; ↩ (ou ⌘↩ pour la question exacte) en demande une nouvelle à vos bibliothèques et à l'IA. Les questions du public (QR code) y arrivent en tête ; avec le réglage « Préparer d'avance », leur réponse est préparée dès qu'elles arrivent (un appel à l'IA par question, 12 au plus). Écoute (bouton oreille ou ⌘L) : le son de l'ordinateur (une vidéo, les participants d'une visio) est transcrit dans la langue de la dictée, sur ce Mac quand la langue le permet, sans rien enregistrer ; chaque question entendue affiche la réponse préparée la plus proche, et ↩ en demande une nouvelle. Votre micro n'est pas écouté. L'IA est Claude, ou Gemini à défaut (Réglages › IA) : elle ne reçoit que vos notes et les passages retenus. Certaines apps de visio récentes capturent l'écran autrement et peuvent montrer la fenêtre : faites un essai avant de présenter.")
         }
             .settingsAnchor("Prompteur")
+        ListeningSettings(memory: SuggestionDesk.shared.memory)
         Section {
             Toggle("Dévoiler les schémas pas à pas", isOn: Binding(
                 get: { SlideShow.reveals },
@@ -2089,6 +2090,32 @@ final class LocalModels: ObservableObject {
                 await MainActor.run { self.names = []; self.ok = false; self.status = error.localizedDescription }
             }
         }
+    }
+}
+
+/// Ce que coûte une écoute : quand l'IA rédige, et avec quel modèle.
+private struct ListeningSettings: View {
+    @ObservedObject var memory: AnswerMemory
+    @AppStorage(AnswerThrift.key) private var thrift = AnswerThrift.off.rawValue
+    @AppStorage(ListeningModel.key) private var model = ""
+
+    var body: some View {
+        Section {
+            Picker("Économiser l'IA", selection: $thrift) {
+                ForEach(AnswerThrift.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
+            if SuggestionDesk.usesClaude { Picker("Modèle de l'écoute", selection: $model) { ListeningModelChoices() } }
+            if !memory.answers.isEmpty || memory.spared > 0 {
+                LabeledContent("Réponses en mémoire", value: "\(memory.answers.count)")
+                LabeledContent("Rédactions évitées", value: "\(memory.spared)")
+                Button("Vider la mémoire") { memory.clear() }.disabled(memory.answers.isEmpty)
+            }
+        } header: {
+            Text("Écoute")
+        } footer: {
+            Text("Mémoire : une question déjà posée retrouve sa réponse, même dite autrement. Au besoin, une petite demande à l'IA (Haiku, avec Claude) vérifie que c'est bien la même question. La réponse est oubliée si vos documents ont changé. Extraits : le passage qui en parle s'affiche tel quel, et l'IA ne rédige que si vous le demandez. La mémoire ne garde que des réponses appuyées sur vos documents ; elle reste sur ce Mac. Haiku suffit souvent pour l'écoute : c'est le plus rapide et de loin le moins cher.")
+        }
+            .settingsAnchor("Écoute")
     }
 }
 

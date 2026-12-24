@@ -205,7 +205,12 @@ struct Suggestion: Codable, Equatable, Identifiable {
     var sources: [VaultAnswer.Source] = []
     /// La réponse vient des questions préparées dans le prompteur : aucune IA n'a été appelée.
     var prepared = false
+    /// Trouvée sans faire rédiger l'IA (nil : elle a rédigé). Optionnel : une version plus ancienne ne l'envoie pas.
+    var saved: Saved?
     var message: String?
+
+    /// `memory` : la réponse d'une question déjà posée. `extract` : le passage lui-même.
+    enum Saved: String, Codable { case memory, extract }
 
     var isOver: Bool { state == .done || state == .failed || state == .dismissed }
 }

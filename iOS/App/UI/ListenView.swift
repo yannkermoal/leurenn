@@ -7,6 +7,7 @@ struct ListenView: View {
     @Environment(Vault.self) private var vault
     @Environment(PhoneAI.self) private var ai
     @State private var showsScanner = false
+    @AppStorage(AnswerThrift.key) private var thrift = AnswerThrift.off.rawValue
 
     var body: some View {
         @Bindable var listening = listening
@@ -49,7 +50,9 @@ struct ListenView: View {
                 } else if stage.pairing != nil, !listening.isOn {
                     ListeningPlace().padding(.top, 10)
                 }
-                Text(ai.hasKey && listening.place != .mac
+                Text(ai.hasKey && listening.place != .mac && thrift != AnswerThrift.off.rawValue
+                     ? "La conversation n'est pas enregistrée : seules les réponses appuyées sur vos documents restent en mémoire sur l'iPhone. La question, les dernières phrases et quelques passages partent à Claude, avec votre clé, quand il doit rédiger. Prévenez les personnes présentes."
+                     : ai.hasKey && listening.place != .mac
                      ? "Rien n'est enregistré. La parole devient du texte sur l'iPhone ; seules la question, les dernières phrases et quelques passages de vos documents partent à Claude, avec votre clé. Prévenez les personnes présentes."
                      : "Rien n'est enregistré. La parole devient du texte sur l'appareil qui écoute ; seules la question et les dernières phrases partent à l'IA réglée sur votre Mac. Prévenez les personnes présentes.")
                     .font(.footnote).foregroundStyle(Nacre.secondary).multilineTextAlignment(.center).padding(.top, 10)
@@ -95,6 +98,7 @@ private struct ListeningPlace: View {
 private struct ListeningOptions: View {
     @Environment(Listening.self) private var listening
     @Environment(Vault.self) private var vault
+    @Environment(PhoneAI.self) private var ai
 
     var body: some View {
         @Bindable var listening = listening
@@ -106,6 +110,29 @@ private struct ListeningOptions: View {
                     ForEach(vault.libraries) { Text($0.name).tag(Optional($0)) }
                 }
                 .pickerStyle(.menu)
+            }
+            if ai.hasKey { ThriftChoices().pickerStyle(.menu) }
+        }
+    }
+}
+
+/// Quand l'IA rédige pendant une écoute, et avec quel modèle.
+struct ThriftChoices: View {
+    @AppStorage(AnswerThrift.key) private var thrift = AnswerThrift.off.rawValue
+    @AppStorage(ListeningModel.key) private var model = ""
+
+    var body: some View {
+        Picker("Économiser l'IA", selection: $thrift) {
+            ForEach(AnswerThrift.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+        }
+        Picker("Modèle de l'écoute", selection: $model) {
+            Text("Le même que pour les autres réponses").tag("")
+            ForEach(ClaudeWire.models) { model in
+                VStack(alignment: .leading) {
+                    Text(model.name)
+                    Text(model.note).font(.footnote).foregroundStyle(Nacre.secondary)
+                }
+                .tag(model.id)
             }
         }
     }
@@ -238,7 +265,7 @@ struct SuggestionCard: View {
                 Text(message).font(.subheadline).foregroundStyle(suggestion.state == .failed ? Nacre.amber : Nacre.secondary)
             }
             origin
-            if !isCompact, suggestion.state == .failed || suggestion.prepared || (!suggestion.answer.isEmpty && (isLatest || isKept)) { actions }
+            if !isCompact, suggestion.state == .failed || suggestion.prepared || suggestion.saved != nil || (!suggestion.answer.isEmpty && (isLatest || isKept)) { actions }
         }
     }
 
@@ -281,8 +308,11 @@ struct SuggestionCard: View {
 
     @ViewBuilder private var actions: some View {
         HStack(spacing: 10) {
-            if suggestion.state == .failed || suggestion.prepared {
-                Button(suggestion.prepared ? "Autre réponse" : "Réessayer") { listening.answer(suggestion.id, fresh: suggestion.prepared) }
+            if suggestion.saved == .extract {
+                Button("Rédiger la réponse") { listening.answer(suggestion.id, fresh: true) }
+            } else if suggestion.state == .failed || suggestion.prepared || suggestion.saved != nil {
+                let isOther = suggestion.prepared || suggestion.saved != nil
+                Button(isOther ? "Autre réponse" : "Réessayer") { listening.answer(suggestion.id, fresh: isOther) }
             }
             if !suggestion.answer.isEmpty, isLatest || isKept {
                 Button(isKept ? "Dans le carnet" : "Garder en post-it") {

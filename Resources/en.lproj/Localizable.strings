@@ -2170,3 +2170,17 @@
 "Une fenêtre pour échanger longuement avec Claude, Gemini ou un modèle local : images, documents, schémas, recherche Web. Le modèle se choisit sous chaque message et les clés sont celles de cette page. L'historique reste sur ce Mac ; à chaque message, la discussion repart au modèle choisi, avec ses images récentes. Un titre court est demandé au même fournisseur après la première réponse." = "A window for longer conversations with Claude, Gemini or a local model: images, documents, diagrams, web search. Choose the model below each message; the keys are the ones on this page. Your history stays on this Mac; with each message, the chat is sent again to the chosen model, with its recent images. A short title is requested from the same provider after the first answer.";
 "Gemini a refusé de répondre à ce message." = "Gemini declined to answer this message.";
 "Aucune IA réglée" = "No AI set up";
+"Non, l'IA rédige tout" = "No, the AI writes every answer";
+"Garder les réponses en mémoire" = "Remember past answers";
+"Mémoire, puis extraits de vos documents" = "Past answers, then excerpts from your documents";
+"Extrait de vos documents, sans IA." = "Excerpt from your documents, no AI used.";
+"Réponse gardée du %@, sans nouvel appel à l'IA." = "Answer remembered from %@, no new AI request.";
+"Économiser l'IA" = "Save on AI";
+"Modèle de l'écoute" = "Listening model";
+"Le même que pour les autres réponses" = "Same as for other answers";
+"Rédiger la réponse" = "Write the answer";
+"Réponses en mémoire" = "Answers remembered";
+"Rédactions évitées" = "AI answers avoided";
+"Vider la mémoire" = "Clear remembered answers";
+"Chaque question entendue s'affiche ici avec une réponse à dire, tirée de vos bibliothèques. La conversation n'est pas enregistrée. Seules les réponses appuyées sur vos documents restent en mémoire sur ce Mac." = "Each question heard appears here with an answer to say, drawn from your libraries. The conversation is not recorded. Only answers backed by your documents are remembered on this Mac.";
+"Mémoire : une question déjà posée retrouve sa réponse, même dite autrement. Au besoin, une petite demande à l'IA (Haiku, avec Claude) vérifie que c'est bien la même question. La réponse est oubliée si vos documents ont changé. Extraits : le passage qui en parle s'affiche tel quel, et l'IA ne rédige que si vous le demandez. La mémoire ne garde que des réponses appuyées sur vos documents ; elle reste sur ce Mac. Haiku suffit souvent pour l'écoute : c'est le plus rapide et de loin le moins cher." = "Past answers: a question already asked gets its answer back, even when worded differently. If needed, a small AI request (Haiku, with Claude) checks that it really is the same question. The answer is forgotten if your documents have changed. Excerpts: the passage about it is shown as is, and the AI only writes when you ask. Only answers backed by your documents are remembered, on this Mac. Haiku is often enough for listening: it is the fastest and by far the cheapest.";

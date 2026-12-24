@@ -10,6 +10,8 @@ final class SuggestionDesk {
     private static let kept = 40
     /// Ce qui a déjà été répondu : « Et pour les autres ? » se comprend mieux avec.
     private var answered: [(date: Date, question: String, answer: String)] = []
+    /// Les réponses données, d'une écoute à l'autre (Réglages › Présentation › Écoute).
+    let memory = AnswerMemory(file: LibraryStore.folder.appendingPathComponent("reponses-ecoute.json"))
 
     /// Où en est la réponse à une question de l'iPhone. La première demande la lance, les suivantes (même numéro) suivent
     /// son avancée : un iPhone qui perd le Wi-Fi redemande sans payer deux fois la même réponse.
@@ -41,7 +43,35 @@ final class SuggestionDesk {
         }
         value.state = .searching
         update(value)
-        let hits = await Self.passages(for: request)
+        let thrift = AnswerThrift.current
+        // Les deux cherchent en même temps : une question nouvelle n'attend pas la mémoire pour rien.
+        async let found = Self.passages(for: request)
+        if request.fresh { memory.retract(request) } else if thrift != .off, let known = await recall(request) {
+            value.question = known.question
+            value.answer = known.answer
+            value.sources = [known.source]
+            value.saved = .memory
+            value.message = known.told
+            value.state = .done
+            keep(known.question, known.answer)
+            return update(value)
+        }
+        let hits = await found
+        if thrift == .extracts, !request.fresh {
+            let telling = hits.filter { DocumentExtract.fits(request.question, $0.fullTitle + "\n" + LibraryStore.shared.body(of: $0)) }.prefix(2)
+            if !telling.isEmpty {
+                value.sources = PhoneQuestions.sources(Array(telling)).map { source in
+                    var source = source
+                    source.text = DocumentExtract.window(source.text, for: request.question)
+                    return source
+                }
+                value.saved = .extract
+                value.message = DocumentExtract.told
+                value.state = .done
+                memory.note(request, nil)
+                return update(value)
+            }
+        }
         value.sources = PhoneQuestions.sources(Array(hits.prefix(3)))
         guard Self.canWrite else {
             value.message = hits.isEmpty ? String(localized: "Rien dans vos bibliothèques sur ce sujet.")
@@ -63,13 +93,53 @@ final class SuggestionDesk {
             value.answer = card.answer
             value.sources = Int(card.source).map { PhoneQuestions.sources([hits[$0 - 1]]) } ?? []
             value.state = .done
-            // La même question reposée remplace sa réponse, sans prendre la place des autres.
-            answered = (answered.filter { SpeechText.fold($0.question) != SpeechText.fold(card.question) } + [(Date(), card.question, card.answer)]).suffix(3)
+            keep(card.question, card.answer)
+            if thrift != .off, let number = Int(card.source) { remember(card, request, hits[number - 1], value.sources[0]) }
         } catch {
             value.state = .failed
             value.message = error.localizedDescription
         }
         update(value)
+    }
+
+    /// La même question reposée remplace sa réponse, sans prendre la place des autres.
+    private func keep(_ question: String, _ answer: String) {
+        answered = (answered.filter { SpeechText.fold($0.question) != SpeechText.fold(question) } + [(Date(), question, answer)]).suffix(3)
+    }
+
+    // MARK: La mémoire
+
+    private func recall(_ request: SuggestionRequest) async -> RememberedAnswer? {
+        guard !memory.answers.isEmpty else { return nil }
+        let sense = await Self.sense(of: request.question)
+        return await memory.recall(request, sense: sense) { system, prompt in
+            guard Self.canWrite else { return nil }
+            return await within(4) { try? await Self.write(system: system, prompt: prompt, maxTokens: 600, model: ListeningModel.judge) }
+        } now: { await Self.prints(for: $0.question, in: $0.library) }
+    }
+
+    /// Seule une réponse appuyée sur un de vos documents est gardée : lui peut dire plus tard si elle est toujours vraie.
+    private func remember(_ card: PrompterCard, _ request: SuggestionRequest, _ hit: PassageHit, _ source: VaultAnswer.Source) {
+        let proof = AnswerMemory.print(of: LibraryStore.shared.body(of: hit))
+        Task {
+            async let around = Self.prints(for: card.question, in: request.library)
+            async let sense = Self.sense(of: card.question)
+            memory.remember(RememberedAnswer(question: card.question, heard: QuestionShape(request.question).isWhole ? [request.question] : [],
+                                             answer: card.answer, source: source, library: request.library, proof: proof,
+                                             around: await around + [proof], sense: await sense))
+        }
+    }
+
+    /// Ce que vos documents disent aujourd'hui sur cette question.
+    private static func prints(for question: String, in library: UUID?) async -> [String] {
+        await PrompterKnowledge.passages(for: question, count: 6, in: library ?? PrompterKnowledge.library)
+            .map { AnswerMemory.print(of: LibraryStore.shared.body(of: $0)) }
+    }
+
+    /// Le vecteur de la question, celui qui sert déjà à chercher dans vos documents ; sans lui, la mémoire compare les mots.
+    private static func sense(of text: String) async -> TextSense? {
+        guard EmbeddingConfig.ready, let vector = try? await VectorStore.shared.queryVector(text), !vector.isEmpty else { return nil }
+        return TextSense(model: EmbeddingConfig.modelKey, vector: vector)
     }
 
     // MARK: Chercher
@@ -91,10 +161,15 @@ final class SuggestionDesk {
     static var canWrite: Bool { ClaudeConfig.ready || OnlineAI.available }
 
     /// L'IA choisie pour les réponses, modèle local compris ; à défaut, celle qui prépare les questions du prompteur.
-    private static func write(system: String, prompt: String) async throws -> String {
-        if OnlineAI.override == nil, ClaudeConfig.ready { return try await AnswerAI.complete(system: system, prompt: prompt, maxTokens: 1200) }
-        return try await OnlineAI.complete(system: system, prompt: prompt, maxTokens: 1200)
+    private static func write(system: String, prompt: String, maxTokens: Int = 1200, model: String? = ListeningModel.chosen) async throws -> String {
+        if OnlineAI.override == nil, ClaudeConfig.ready {
+            return try await AnswerAI.complete(system: system, prompt: prompt, maxTokens: maxTokens, model: model)
+        }
+        return try await OnlineAI.complete(system: system, prompt: prompt, maxTokens: maxTokens, model: model)
     }
+
+    /// Claude rédige : le choix du modèle a un sens.
+    static var usesClaude: Bool { ClaudeConfig.ready ? ClaudeConfig.provider == .claude : ClaudeConfig.visionProvider == .claude }
 
     private func prompt(_ request: SuggestionRequest, _ hits: [PassageHit]) -> String {
         var shown: String?

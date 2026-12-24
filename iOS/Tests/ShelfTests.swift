@@ -3,7 +3,7 @@ import Testing
 @testable import TouchPresent
 
 /// Un « sens » d'essai : trois idées, reconnues à leurs mots.
-private struct FakeMeaning: Meaning {
+struct FakeMeaning: Meaning {
     let model = "essai"
     var isReady: Bool { true }
     func vector(of text: String) async -> [Float]? {
@@ -105,9 +105,10 @@ struct ShelfTests {
         let shelf = Shelf(file: file, meaning: nil) { nil }
         await shelf.load()
         let (session, name) = FakeClaude.session(reply)
-        let ai = PhoneAI(store: .init(read: { "sk-ant-essai" }, save: { _ in true }), settings: try #require(UserDefaults(suiteName: UUID().uuidString)), session: session)
+        let settings = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let ai = PhoneAI(store: .init(read: { "sk-ant-essai" }, save: { _ in true }), settings: settings, session: session)
         ai.answersHere = answersHere
-        return (PhoneDesk(ai: ai, shelf: shelf) { true }, { FakeClaude.sent(name) })
+        return (PhoneDesk(ai: ai, shelf: shelf, memory: AnswerMemory(file: file.appendingPathExtension("memoire"), settings: settings), settings: settings) { true }, { FakeClaude.sent(name) })
     }
 
     private static let priced = FakeClaude.Reply(body: FakeClaude.stream([FakeClaude.start] + FakeClaude.text("Quarante euros par mois.", citing: [0]) + FakeClaude.end))

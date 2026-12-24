@@ -1344,12 +1344,12 @@ enum OnlineAI {
     }
 
     static func complete(system: String, prompt: String, maxTokens: Int = 4000,
-                         using chosen: ClaudeConfig.VisionProvider? = nil) async throws -> String {
+                         using chosen: ClaudeConfig.VisionProvider? = nil, model: String? = nil) async throws -> String {
         if let override { return try await override(system, prompt) }
         guard let provider = chosen ?? ClaudeConfig.visionProvider else {
             throw Failure(message: String(localized: "Aucune clé API : ajoutez une clé Claude ou Gemini dans Réglages › IA."))
         }
-        let request = provider == .claude ? try claudeRequest(system: system, prompt: prompt, maxTokens: maxTokens)
+        let request = provider == .claude ? try claudeRequest(system: system, prompt: prompt, maxTokens: maxTokens, model: model)
             : try geminiRequest(system: system, prompt: prompt, maxTokens: maxTokens)
         let data: Data, response: URLResponse
         do { (data, response) = try await URLSession.shared.data(for: request) } catch {
@@ -1378,10 +1378,10 @@ enum OnlineAI {
         return trimmed
     }
 
-    private static func claudeRequest(system: String, prompt: String, maxTokens: Int) throws -> URLRequest {
+    private static func claudeRequest(system: String, prompt: String, maxTokens: Int, model: String?) throws -> URLRequest {
         guard let key = KeyVault.read(.claude) else { throw Failure(message: String(localized: "Clé Claude illisible dans le trousseau.")) }
         let body: [String: Any] = [
-            "model": ClaudeConfig.model,
+            "model": model ?? ClaudeConfig.model,
             "max_tokens": maxTokens,
             "fallbacks": "default",
             "output_config": ["effort": "low"],
