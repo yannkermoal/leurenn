@@ -138,7 +138,7 @@ private struct QuestionRow: View {
             .contentShape(.rect(cornerRadius: 20))
         }
         .buttonStyle(.plain)
-        .contextMenu { Button("Supprimer", systemImage: "trash", role: .destructive) { vault.delete(question.id) } }
+        .contextMenu { Button("Supprimer", systemImage: "trash", role: .destructive) { vault.delete(question.id) }.tint(.red) }
     }
 
     private func detail(_ question: VaultQuestion) -> String {
@@ -234,6 +234,7 @@ struct AnswerView: View {
                     dismiss()
                     vault.delete(id)
                 }
+                .tint(.red)
             }
         }
     }

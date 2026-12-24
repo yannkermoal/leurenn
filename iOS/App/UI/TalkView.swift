@@ -73,12 +73,13 @@ struct TalkView: View {
             Button(talk.pinned ? "Désépingler" : "Épingler", systemImage: talk.pinned ? "pin.slash" : "pin") { talks.togglePin(id) }
             Button("Renommer", systemImage: "pencil") { renaming = talk }
             Button("Copier la discussion", systemImage: "doc.on.doc") { UIPasteboard.general.string = talk.markdown }
-            ShareLink(item: TalkFile(talk: talk), preview: SharePreview(talk.shownTitle))
+            ShareLink(item: TalkFile(talk: talk), preview: TalkFile.preview(talk))
             Divider()
             Button("Supprimer", systemImage: "trash", role: .destructive) {
                 dismiss()
                 talks.delete(id)
             }
+            .tint(.red)
         }
     }
 

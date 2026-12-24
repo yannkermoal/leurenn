@@ -28,7 +28,7 @@ struct DocumentsView: View {
                             ForEach(documents.recents.prefix(20)) { kept in
                                 NavigationLink(value: kept.file) { FileRow(file: kept.file, showsFolder: true) }
                                     .contextMenu {
-                                        Button("Retirer de l'iPhone", systemImage: "trash", role: .destructive) { documents.forget(kept.file) }
+                                        Button("Retirer de l'iPhone", systemImage: "trash", role: .destructive) { documents.forget(kept.file) }.tint(.red)
                                     }
                             }
                             Text("Lisibles même loin du Mac, avec leur mise en page.").font(.footnote).foregroundStyle(Nacre.secondary)

@@ -95,8 +95,8 @@ struct ChatView: View {
                             .contextMenu {
                                 pin(talk)
                                 Button("Renommer", systemImage: "pencil") { renaming = talk }
-                                ShareLink(item: TalkFile(talk: talk), preview: SharePreview(talk.shownTitle))
-                                Button("Supprimer", systemImage: "trash", role: .destructive) { talks.delete(talk.id) }
+                                ShareLink(item: TalkFile(talk: talk), preview: TalkFile.preview(talk))
+                                Button("Supprimer", systemImage: "trash", role: .destructive) { talks.delete(talk.id) }.tint(.red)
                             }
                     }
                 }
@@ -199,6 +199,11 @@ private struct TalkRow: View {
 /// Une discussion en Markdown, à partager.
 struct TalkFile: Transferable {
     let talk: ChatTalk
+
+    /// Sans image, la feuille de partage montre une icône vide : on y met celle de l'app.
+    static func preview(_ talk: ChatTalk) -> SharePreview<Image, Never> {
+        SharePreview(talk.shownTitle, image: Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()))
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { file in

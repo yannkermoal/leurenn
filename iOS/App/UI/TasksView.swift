@@ -191,7 +191,7 @@ struct TaskRow: View {
             }
         }
         if ai.hasKey { Button("Découper en étapes", systemImage: "sparkles") { Task { await split() } } }
-        Button("Supprimer", systemImage: "trash", role: .destructive) { Task { await notebook.remove(item) } }
+        Button("Supprimer", systemImage: "trash", role: .destructive) { Task { await notebook.remove(item) } }.tint(.red)
     }
 
     private func plan(_ days: Int?) { Task { await notebook.plan(item, inDays: days) } }

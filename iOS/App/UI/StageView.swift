@@ -74,7 +74,7 @@ struct StageView: View {
                         rehearsal.start(index: stage.page.map { $0.index - 1 }, title: stage.page?.title ?? "")
                     }
                 }
-                Button("Quitter la scène", systemImage: "xmark", role: .destructive) { asksLeave = true }
+                Button("Quitter la scène", systemImage: "xmark", role: .destructive) { asksLeave = true }.tint(.red)
             } label: {
                 Label("Plus", systemImage: "ellipsis").labelStyle(.iconOnly)
             }

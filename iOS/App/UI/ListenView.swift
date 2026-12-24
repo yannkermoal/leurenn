@@ -22,7 +22,7 @@ struct ListenView: View {
                     Menu("Réglages de l'écoute", systemImage: "slider.horizontal.3") {
                         ListeningOptions()
                         Divider()
-                        Button("Effacer les réponses", systemImage: "trash", role: .destructive) { listening.clear() }
+                        Button("Effacer les réponses", systemImage: "trash", role: .destructive) { listening.clear() }.tint(.red)
                             .disabled(listening.suggestions.isEmpty)
                     }
                 }
@@ -214,7 +214,7 @@ struct SuggestionCard: View {
         .card(active: isLatest && suggestion.state != .failed, radius: 22)
         .contextMenu {
             if !suggestion.answer.isEmpty { ShareLink(item: suggestion.question + "\n\n" + suggestion.answer) }
-            Button("Retirer", systemImage: "trash", role: .destructive) { listening.dismiss(suggestion.id) }
+            Button("Retirer", systemImage: "trash", role: .destructive) { listening.dismiss(suggestion.id) }.tint(.red)
         }
     }
 
