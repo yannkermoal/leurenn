@@ -50,7 +50,7 @@ struct RootView: View {
             }
         }
         // L'écran s'éteindrait sur scène ou en pleine réunion, et le micro avec.
-        .onChange(of: stage.isOpen || listening.isOn || rehearsal.state != .off, initial: true) { _, isBusy in
+        .onChange(of: stage.isOpen || listening.isOn || rehearsal.state != .off || VoiceTalk.shared.isOn, initial: true) { _, isBusy in
             UIApplication.shared.isIdleTimerDisabled = isBusy
         }
         // La répétition suit les diapos, scène réduite comprise.

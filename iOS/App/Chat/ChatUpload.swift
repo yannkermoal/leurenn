@@ -13,10 +13,14 @@ struct ChatUpload: Identifiable, Equatable, Sendable {
     var name: String
     var data: Data
     var fileExtension: String
+    /// Le PDF entier, quand il est assez court pour que l'IA en voie aussi les images.
+    var whole: Data?
 
     static func == (a: ChatUpload, b: ChatUpload) -> Bool { a.id == b.id }
 
     static let documentLimit = 60_000
+    /// Au-delà, seul le texte d'un PDF part : chaque page montrée coûte autant qu'une photo.
+    static let paperPages = 20, paperBytes = 6_000_000
     /// Côté long d'une image : au-delà, l'API la réduit de toute façon.
     static let side = 1568
 
@@ -53,12 +57,15 @@ struct ChatUpload: Identifiable, Equatable, Sendable {
             return .failure(Refusal(message: String(localized: "« \(name) » est illisible ou trop lourd.")))
         }
         if type?.conforms(to: .image) == true { return image(data, name: name) }
-        var text: String?
+        var text: String?, whole: Data?
         switch url.pathExtension.lowercased() {
         case "pdf":
-            text = PDFDocument(data: data)?.string
+            let paper = PDFDocument(data: data)
+            text = paper?.string
+            if let paper, !paper.isEncrypted, paper.pageCount <= paperPages, data.count <= paperBytes { whole = data }
+            if whole != nil, text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false { text = String(localized: "(PDF scanné)") }
             if text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
-                return .failure(Refusal(message: String(localized: "« \(name) » ne contient pas de texte : c'est un PDF scanné. Joignez-en une photo.")))
+                return .failure(Refusal(message: String(localized: "« \(name) » ne contient pas de texte : c'est un long PDF scanné. Joignez-en quelques pages en photo.")))
             }
         case "docx": text = WordText.read(data)
         case "rtf": text = (try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil))?.string
@@ -66,7 +73,7 @@ struct ChatUpload: Identifiable, Equatable, Sendable {
         }
         guard var text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .failure(other) }
         if text.count > documentLimit { text = String(text.prefix(documentLimit)) + "\n[… la suite du document n'est pas jointe]" }
-        return .success(ChatUpload(kind: .document, name: name, data: Data(text.utf8), fileExtension: "txt"))
+        return .success(ChatUpload(kind: .document, name: name, data: Data(text.utf8), fileExtension: "txt", whole: whole))
     }
 }
 

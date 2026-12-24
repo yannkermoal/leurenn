@@ -9,6 +9,14 @@ final class FakeClaude: URLProtocol, @unchecked Sendable {
         var body = ""
         /// Ce que répond Haiku, quand on ne lui demande qu'un numéro.
         var judge: String?
+        /// Les réponses suivantes, dans l'ordre ; la dernière se répète.
+        var next: [Reply] = []
+        /// Un fichier créé par Claude : son nom et son contenu.
+        var file: (name: String, text: String)?
+
+        init(status: Int = 200, body: String = "", judge: String? = nil, next: [Reply] = [], file: (name: String, text: String)? = nil) {
+            (self.status, self.body, self.judge, self.next, self.file) = (status, body, judge, next, file)
+        }
     }
 
     nonisolated(unsafe) private static var replies: [String: Reply] = [:]
@@ -41,7 +49,14 @@ final class FakeClaude: URLProtocol, @unchecked Sendable {
         let reply = Self.lock.withLock {
             Self.requests[name, default: []].append((request, body))
             var reply = Self.replies[name] ?? Reply(status: 500)
-            if let judge = reply.judge, body.range(of: Data("claude-haiku".utf8)) != nil { reply.body = judge }
+            if let file = reply.file, request.url!.path.contains("/files/") {
+                return Reply(body: request.url!.path.hasSuffix("/content") ? file.text : #"{"filename":"\#(file.name)"}"#)
+            }
+            if body.range(of: Data("claude-haiku".utf8)) != nil { if let judge = reply.judge { reply.body = judge } } else if var next = reply.next.first {
+                (next.judge, next.file) = (reply.judge, reply.file)
+                next.next = Array(reply.next.dropFirst())
+                Self.replies[name] = next
+            }
             return reply
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)

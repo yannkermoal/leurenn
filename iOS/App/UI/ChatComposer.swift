@@ -10,6 +10,8 @@ struct ChatComposer: View {
     @Bindable var draft: ChatDraft
     var isAnswering = false
     let send: () -> Void
+    /// Ouvre la conversation à voix haute.
+    var talk: () -> Void = {}
     var stop: () -> Void = {}
 
     @State private var dictation = Dictation()
@@ -33,6 +35,9 @@ struct ChatComposer: View {
             }
             if !draft.uploads.isEmpty || isReading { uploads }
             if let problem = dictation.problem ?? draft.problem { Text(problem).font(.footnote).foregroundStyle(Nacre.amber) }
+            if draft.passes {
+                Label("Discussion éphémère : rien ne sera gardé sur cet iPhone", systemImage: "eye.slash").font(.footnote.weight(.medium)).foregroundStyle(Nacre.secondary)
+            }
             TextField(dictation.isOn ? "Je vous écoute…" : "Votre message", text: $draft.text, axis: .vertical)
                 .lineLimit(1...7).focused($isWriting).frame(minHeight: 34)
             HStack(spacing: 8) {
@@ -40,7 +45,12 @@ struct ChatComposer: View {
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { chips } }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 if dictation.isAvailable { microphone }
-                if isAnswering { round("stop.fill", "Arrêter la réponse", action: stop) } else {
+                if isAnswering { round("stop.fill", "Arrêter la réponse", action: stop) } else if draft.isEmpty, !isReading, !draft.isEditing, !dictation.isOn, dictation.isAvailable {
+                    round("waveform", "Parler avec l'IA") {
+                        isWriting = false
+                        talk()
+                    }
+                } else {
                     round("arrow.up", "Envoyer", isOff: draft.isEmpty || isReading) {
                         dictation.stop()
                         isWriting = false
@@ -60,6 +70,7 @@ struct ChatComposer: View {
         .fullScreenCover(isPresented: $takesPhoto) {
             Camera { data in if let data { read { [ChatUpload.image(data, name: String(localized: "Photo"))] } } }.ignoresSafeArea()
         }
+        .onChange(of: draft.text) { old, _ in if !dictation.isOn { _ = draft.fold(from: old) } }
         .onChange(of: draft.isEditing) { if draft.isEditing { isWriting = true } }
         .onDisappear { dictation.stop() }
         // Demandé au retour dans l'app et après une copie, pas à chaque dessin : la réponse vient d'un autre processus.
@@ -87,11 +98,9 @@ struct ChatComposer: View {
                     }
                 }
             }
-            Picker("Modèle", systemImage: "cpu", selection: Binding { draft.options.engine.map { ClaudeWire.offered($0) } ?? ai.model } set: { draft.options.engine = $0 }) {
-                ForEach(ClaudeWire.models) { model in
-                    Text(model.name)
-                    Text(model.note)
-                }
+            Picker("Style de réponse", systemImage: "textformat", selection: $draft.options.style) {
+                Text("Normal").tag(String?.none)
+                ForEach(ChatStyle.allCases) { Text($0.name).tag(String?.some($0.rawValue)) }
             }
             .pickerStyle(.menu)
         }
@@ -146,9 +155,29 @@ struct ChatComposer: View {
 
     // MARK: Réglages du message
 
+    private var model: String { draft.options.engine.map { ClaudeWire.offered($0) } ?? ai.model }
+
     @ViewBuilder private var chips: some View {
-        chip("Web", "globe", isOn: draft.options.web, hint: "Chercher sur le Web") { draft.options.web.toggle() }
-        chip("Réflexion", "brain", isOn: draft.options.deep, hint: "Réponse plus réfléchie, plus lente") { draft.options.deep.toggle() }
+        Menu {
+            // Des cases plutôt qu'un sélecteur : lui seul ne met pas l'explication sous le nom.
+            ForEach(ClaudeWire.models) { choice in
+                Toggle(isOn: Binding { model == choice.id } set: { _ in draft.options.engine = choice.id }) {
+                    Text(choice.name)
+                    Text(choice.note)
+                }
+            }
+        } label: {
+            ChipLabel(title: ClaudeWire.name(model), icon: "cpu", isOn: false)
+        }
+        .accessibilityLabel("Modèle").accessibilityValue(ClaudeWire.name(model))
+        if let style = draft.options.style.flatMap(ChatStyle.init) {
+            chip(style.name, "textformat", isOn: true, hint: "Revenir au style normal") { draft.options.style = nil }
+        }
+        chip(String(localized: "Web"), "globe", isOn: draft.options.web, hint: "Chercher sur le Web") { draft.options.web.toggle() }
+        chip(String(localized: "Réflexion"), "brain", isOn: draft.options.deep, hint: "Réponse plus réfléchie, plus lente") { draft.options.deep.toggle() }
+        chip(String(localized: "Fichiers"), "doc.badge.gearshape", isOn: draft.options.files == true, hint: "Créer des fichiers Excel, Word, PowerPoint ou PDF, et calculer") {
+            draft.options.files = draft.options.files == true ? nil : true
+        }
         if !shelf.isEmpty {
             Menu {
                 Picker("Documents", selection: $draft.options.library) {
@@ -168,8 +197,8 @@ struct ChatComposer: View {
         return shelf.libraries.first { $0.id.uuidString == chosen }?.name ?? String(localized: "Mes documents")
     }
 
-    private func chip(_ title: LocalizedStringResource, _ icon: String, isOn: Bool, hint: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { ChipLabel(title: String(localized: title), icon: icon, isOn: isOn) }
+    private func chip(_ title: String, _ icon: String, isOn: Bool, hint: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { ChipLabel(title: title, icon: icon, isOn: isOn) }
             .buttonStyle(.plain).accessibilityLabel(hint).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

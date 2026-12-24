@@ -46,31 +46,50 @@ struct ChatView: View {
     @State private var renaming: ChatTalk?
     @State private var showsPictures = false
     @State private var showsSettings = false
+    @State private var newProject: ChatProject?
+    @State private var talksAloud = false
 
     var body: some View {
         @Bindable var talks = talks
+        let draft = talks.draft(for: nil)
         NavigationStack(path: $path) {
             Group {
-                if talks.talks.isEmpty { ScrollView { welcome } } else { history }
+                if talks.kept.isEmpty, talks.projects.isEmpty { ScrollView { welcome } } else { history }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Nacre.ink)
             .askTitle()
             .toolbar {
-                if talks.talks.contains(where: { $0.messages.contains { !$0.attachments.isEmpty || $0.text.contains("```mermaid") } }) {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Images et schémas", systemImage: "photo.on.rectangle") { showsPictures = true } }
+                if ai.hasKey {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Discussion éphémère", systemImage: draft.passes ? "eye.slash.fill" : "eye.slash") { withAnimation(.snappy) { draft.passes.toggle() } }
+                            .accessibilityAddTraits(draft.passes ? .isSelected : [])
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Autres actions", systemImage: "ellipsis") {
+                            Button("Nouveau projet", systemImage: "folder.badge.plus") { newProject = ChatProject() }
+                            Button("Images et créations", systemImage: "photo.on.rectangle") { showsPictures = true }
+                        }
+                    }
                 }
             }
             .navigationDestination(for: UUID.self) { id in TalkView(id: id) { path.append($0) } }
+            .navigationDestination(for: ChatProject.self) { project in ProjectView(id: project.id) { path.append($0) } }
             .navigationDestination(for: VaultFile.self) { DocumentView(file: $0) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     if let deleted = talks.deleted { undo(deleted) }
-                    if ai.hasKey { ChatComposer(draft: talks.draft(for: nil), send: send) } else { keyless }
+                    if ai.hasKey { ChatComposer(draft: draft, send: send, talk: { talksAloud = true }) } else { keyless }
                 }
             }
         }
         .task { await talks.load() }
+        // On revient à la liste : une discussion éphémère s'efface.
+        .onChange(of: path.count) { if path.isEmpty { talks.forgetPassing() } }
+        .fullScreenCover(isPresented: $talksAloud) {
+            VoiceView(id: nil, options: draft.options, passes: draft.passes) { if let made = $0 { leave(draft, for: made) } }
+        }
+        .sheet(item: $newProject) { ProjectEditor(project: $0) }
         .sheet(isPresented: $showsPictures) { PicturesView { showsPictures = false; path.append($0) } }
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .renaming($renaming)
@@ -84,32 +103,32 @@ struct ChatView: View {
     private var history: some View {
         let found = talks.found(query)
         return List {
+            if query.isEmpty, !talks.projects.isEmpty {
+                Section("Projets") {
+                    ForEach(talks.projects) { project in
+                        Button { path.append(project) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "folder").foregroundStyle(Nacre.secondary)
+                                Text(project.name).font(.body.weight(.medium)).lineLimit(1)
+                                Spacer(minLength: 0)
+                                Text(verbatim: "\(talks.talks(in: project.id).count)").foregroundStyle(Nacre.secondary).monospacedDigit()
+                            }
+                            .frame(minHeight: 40).contentShape(.rect)
+                        }
+                        .listRowBackground(Color.clear).listRowSeparatorTint(.white.opacity(0.08))
+                    }
+                }
+            }
             ForEach(ChatHistory.sections(found), id: \.title) { section in
                 Section(section.title) {
-                    ForEach(section.talks) { talk in
-                        Button { path.append(talk.id) } label: { TalkRow(talk: talk) }
-                            .listRowBackground(Color.clear)
-                            .listRowSeparatorTint(.white.opacity(0.08))
-                            .swipeActions(edge: .leading) { pin(talk).tint(Nacre.glow) }
-                            .swipeActions { Button("Supprimer", systemImage: "trash", role: .destructive) { talks.delete(talk.id) }.tint(.red) }
-                            .contextMenu {
-                                pin(talk)
-                                Button("Renommer", systemImage: "pencil") { renaming = talk }
-                                ShareLink(item: TalkFile(talk: talk), preview: TalkFile.preview(talk))
-                                Button("Supprimer", systemImage: "trash", role: .destructive) { talks.delete(talk.id) }.tint(.red)
-                            }
-                    }
+                    ForEach(section.talks) { talk in TalkButton(talk: talk, renaming: $renaming) { path.append(talk.id) } }
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .searchable(text: $query, prompt: "Chercher dans les discussions")
-        .overlay { if found.isEmpty { ContentUnavailableView.search(text: query) } }
-    }
-
-    private func pin(_ talk: ChatTalk) -> some View {
-        Button(talk.pinned ? "Désépingler" : "Épingler", systemImage: talk.pinned ? "pin.slash" : "pin") { talks.togglePin(talk.id) }
+        .overlay { if found.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) } }
     }
 
     private var welcome: some View {
@@ -122,8 +141,8 @@ struct ChatView: View {
             VStack(spacing: 10) {
                 idea("photo", String(localized: "Explique-moi cette image"))
                 idea("point.3.connected.trianglepath.dotted", String(localized: "Dessine le schéma d'une architecture Web classique"))
+                idea("macwindow", String(localized: "Crée un petit jeu pour patienter"))
                 idea("tablecells", String(localized: "Compare trois idées dans un tableau"))
-                idea("mic", String(localized: "Aide-moi à préparer ma présentation"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,14 +185,19 @@ struct ChatView: View {
 
     private func send() {
         let draft = talks.draft(for: nil)
-        guard let id = talks.send(draft.text, uploads: draft.uploads, options: draft.options) else { return }
+        guard let id = talks.send(draft.text, uploads: draft.uploads, options: draft.options, passes: draft.passes) else { return }
+        leave(draft, for: id)
+    }
+
+    private func leave(_ draft: ChatDraft, for id: UUID) {
         draft.clear()
         draft.options.library = nil
+        draft.passes = false
         path.append(id)
     }
 }
 
-private struct TalkRow: View {
+struct TalkRow: View {
     @Environment(Talks.self) private var talks
     let talk: ChatTalk
 
@@ -236,7 +260,7 @@ private struct Renaming: ViewModifier {
     }
 }
 
-/// Toutes les images envoyées et tous les schémas reçus.
+/// Toutes les images envoyées, tous les schémas et toutes les créations reçus.
 struct PicturesView: View {
     @Environment(Talks.self) private var talks
     @Environment(\.dismiss) private var dismiss
@@ -252,26 +276,29 @@ struct PicturesView: View {
         var date: Date
         var file: URL?
         var visual: Visual?
+        var creation: Creation?
     }
+    @State private var opened: Picture?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                     ForEach(pictures) { picture in
-                        Button { shown = picture.file ?? picture.visual.flatMap(Drawing.file) } label: { PictureCell(picture: picture) }
+                        Button { if picture.creation != nil { opened = picture } else { shown = picture.file ?? picture.visual.flatMap(Drawing.file) } } label: { PictureCell(picture: picture) }
                             .buttonStyle(.plain)
                             .contextMenu { Button("Ouvrir la discussion", systemImage: "bubble.left.and.bubble.right") { open(picture.talk) } }
                     }
                 }
                 .padding(16)
             }
-            .overlay { if isReady, pictures.isEmpty { ContentUnavailableView("Aucune image pour l'instant", systemImage: "photo.on.rectangle") } }
+            .overlay { if isReady, pictures.isEmpty { ContentUnavailableView("Aucune image ni création pour l'instant", systemImage: "photo.on.rectangle") } }
             .background(Nacre.ink)
-            .navigationTitle("Images et schémas").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Images et créations").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { dismiss() } } }
         }
         .quickLookPreview($shown)
+        .fullScreenCover(item: $opened) { picture in if let creation = picture.creation { CreationView(creation: creation).environment(\.talkID, picture.talk) } }
         .task {
             pictures = Self.all(talks)
             isReady = true
@@ -281,13 +308,17 @@ struct PicturesView: View {
     /// Une discussion reprise dans une autre partage ses images : chacune n'apparaît qu'une fois.
     static func all(_ store: Talks) -> [Picture] {
         var seen = Set<String>()
-        return store.talks.flatMap { talk in
+        return store.kept.flatMap { talk in
             talk.messages.flatMap { message -> [Picture] in
                 let sent = message.attachments.filter { $0.kind == .image && seen.insert($0.file).inserted }.map {
                     Picture(id: $0.id.uuidString, name: $0.name, talk: talk.id, date: message.date, file: store.url($0, in: talk.id))
                 }
-                guard message.role == .assistant, message.text.contains("```mermaid") else { return sent }
-                return sent + ChatText.blocks(message.text).enumerated().compactMap { place, block in
+                guard message.role == .assistant, message.text.contains("```") else { return sent }
+                // La dernière version d'une création remplace les précédentes.
+                let made = Creation.all(in: message.text).filter { Creation.versions(of: $0, in: talk.messages).last == $0 && seen.insert($0.code).inserted }.map {
+                    Picture(id: "\(message.id)-\($0.id)", name: $0.title, talk: talk.id, date: message.date, creation: $0)
+                }
+                return sent + made + ChatText.blocks(message.text).enumerated().compactMap { place, block in
                     guard case .drawn(.visual(let visual, let code)) = block, seen.insert(code).inserted else { return nil }
                     return Picture(id: "\(message.id)-\(place)", name: visual.title.isEmpty ? visual.kind : visual.title, talk: talk.id, date: message.date, visual: visual)
                 }
@@ -307,7 +338,7 @@ private struct PictureCell: View {
                 .overlay {
                     if let file = picture.file { Thumbnail(url: file, side: 170) } else if let drawn {
                         Image(uiImage: drawn).resizable().scaledToFit().padding(6)
-                    }
+                    } else if let creation = picture.creation { Image(systemName: creation.icon).font(.system(size: 38, weight: .light)).foregroundStyle(Nacre.cyan) }
                 }
                 .clipShape(.rect(cornerRadius: 14, style: .continuous))
             Text(picture.name).font(.footnote.weight(.medium)).lineLimit(1)

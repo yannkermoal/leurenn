@@ -5,10 +5,15 @@ import SwiftUI
 struct AnswerBlocks: View {
     let raw: String
     var streaming = false
+    /// Faux dans une création : un document ne s'ouvre pas dans lui-même.
+    var opensCreations = true
 
     var body: some View {
+        let blocks = ChatText.blocks(raw, streaming: streaming)
+        // Un nombre impair de repères : le dernier bloc est encore en train de s'écrire.
+        let writing = streaming && raw.components(separatedBy: "```").count.isMultiple(of: 2) ? blocks.count - 1 : nil
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(ChatText.blocks(raw, streaming: streaming).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(blocks.enumerated()), id: \.offset) { place, block in
                 switch block {
                 case .heading(let level, let text):
                     words(text).font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
@@ -26,7 +31,12 @@ struct AnswerBlocks: View {
                     words(text).foregroundStyle(.white.opacity(0.75)).padding(.leading, 14)
                         .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.25)).frame(width: 2.5) }
                 case .rule: Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.vertical, 4)
-                case .code(let language, let code): CodeCard(language: language, code: code)
+                case .code(let language, let code):
+                    if place == writing, opensCreations, ["html", "svg", "markdown", "md"].contains(language.lowercased()) {
+                        CreationPending(lines: code.split(separator: "\n").count)
+                    } else if place != writing, opensCreations, let creation = Creation(language: language, code: code) {
+                        CreationCard(creation: creation)
+                    } else { CodeCard(language: language, code: code) }
                 case .drawn(let drawn): DrawnBlock(block: drawn)
                 }
             }
@@ -90,7 +100,7 @@ private struct CodeCard: View {
             .padding(.leading, 14)
             .background(.white.opacity(0.05))
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(verbatim: code).font(.footnote.monospaced()).lineSpacing(2).textSelection(.enabled).fixedSize().padding(14)
+                Text(CodePaint.paint(code, language: language)).font(.footnote.monospaced()).lineSpacing(2).textSelection(.enabled).fixedSize().padding(14)
             }
         }
         .card(radius: 16)

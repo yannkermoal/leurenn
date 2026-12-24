@@ -12,6 +12,18 @@ struct ChatAttachment: Codable, Equatable, Identifiable {
     /// Le fichier dans le dossier : l'image prête à l'envoi, ou le texte lu dans le document.
     var file: String
     var letters: Int?
+    /// Le PDF lui-même, sur l'iPhone : l'IA en voit aussi les images. `file` en garde le texte.
+    var whole: String?
+
+    var files: [String] { [file] + (whole.map { [$0] } ?? []) }
+}
+
+/// Une étape avant la réponse : recherche, page lue, calcul.
+struct ChatStep: Codable, Equatable {
+    enum Kind: String, Codable { case search, page, code }
+    var kind: Kind
+    var title: String
+    var detail: String?
 }
 
 /// Source citée par une réponse, numérotée dans l'ordre : un passage d'un document, ou une page Web.
@@ -38,6 +50,18 @@ struct ChatMessage: Codable, Equatable, Identifiable {
     /// Modèle qui a répondu.
     var author: String?
     var note: String?
+    /// Résumé de la réflexion, sa durée, et ce que l'IA a fait avant de répondre (iPhone).
+    var thought: String?
+    var seconds: Int?
+    var steps: [ChatStep]?
+}
+
+/// Une suite mise de côté : l'ancienne version d'une question ou d'une réponse, et tout ce qui venait après.
+struct ChatBranch: Codable, Equatable, Identifiable {
+    var id = UUID()
+    /// Le message qui la précède ; nil : elle commence la discussion.
+    var parent: UUID?
+    var tail: [ChatMessage]
 }
 
 struct ChatTalk: Codable, Equatable, Identifiable {
@@ -50,6 +74,10 @@ struct ChatTalk: Codable, Equatable, Identifiable {
     var pinned = false
     var options = ChatOptions()
     var messages: [ChatMessage] = []
+    /// Les autres versions, le projet, et la machine où Claude garde les fichiers de cette discussion (iPhone).
+    var branches: [ChatBranch]?
+    var project: UUID?
+    var container: String?
 
     var shownTitle: String { title.isEmpty ? String(localized: "Nouvelle discussion") : title }
 
@@ -81,6 +109,10 @@ struct ChatOptions: Codable, Equatable {
     var deep = false
     /// Documents : nil (aucun), « all » ou l'identifiant d'une bibliothèque.
     var library: String?
+    /// Voir `ChatStyle` (iPhone).
+    var style: String?
+    /// Créer des fichiers et calculer, sur une machine d'Anthropic (iPhone).
+    var files: Bool?
 }
 
 /// Un message prêt à partir.
@@ -88,6 +120,8 @@ struct ChatPart {
     var user: Bool
     var text: String
     var images: [(name: String, data: String, mediaType: String)] = []
+    /// Des PDF entiers, en base64.
+    var papers: [(name: String, data: String)] = []
 
     /// Bornes de ce qui repart à chaque message : au-delà, les plus anciens restent dans l'historique sans être renvoyés.
     static let textLimit = 160_000
@@ -103,7 +137,14 @@ struct ChatPart {
             for item in message.attachments {
                 let file = folder.appendingPathComponent(item.file)
                 switch item.kind {
+                case .document where message.role == .assistant:
+                    part.text += "\n\n(Fichier « \(item.name) » créé et remis à la personne.)"
                 case .document:
+                    if let whole = item.whole, let data = try? Data(contentsOf: folder.appendingPathComponent(whole)), bytes + data.count * 4 / 3 <= imageBytes {
+                        bytes += data.count * 4 / 3
+                        part.papers.append((item.name, data.base64EncodedString()))
+                        continue
+                    }
                     let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
                     before += "Document joint « \(item.name) » :\n\"\"\"\n\(text)\n\"\"\"\n\n"
                 case .image:
@@ -123,6 +164,7 @@ struct ChatPart {
             if let next = out.last, next.user == part.user {
                 out[out.count - 1].text = part.text + "\n\n" + next.text
                 out[out.count - 1].images = part.images + next.images
+                out[out.count - 1].papers = part.papers + next.papers
             } else {
                 out.append(part)
             }

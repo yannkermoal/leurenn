@@ -17,7 +17,8 @@ struct IconButton: ButtonStyle {
     var fill = Color.clear
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.labelStyle(.iconOnly).frame(width: width, height: height)
+        // Un rond ne grandit pas avec le texte : son dessin non plus, au-delà de ce qu'il peut contenir.
+        configuration.label.labelStyle(.iconOnly).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: width, height: height)
             .background(fill, in: .capsule).contentShape(.rect)
             .opacity(configuration.isPressed ? 0.6 : 1)
     }

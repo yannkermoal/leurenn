@@ -17,6 +17,8 @@ struct TalkView: View {
     @State private var height: CGFloat = 0
     @State private var isFar = false
     @State private var place = ScrollPosition(edge: .bottom)
+    @State private var talksAloud = false
+    @AppStorage(Haptics.key) private var vibrates = true
 
     var body: some View {
         let talk = talks.talk(id), messages = talk?.messages ?? [], last = messages.lastIndex { $0.role == .user } ?? 0
@@ -38,15 +40,21 @@ struct TalkView: View {
         .scrollPosition($place)
         .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY > 160 } action: { isFar = $1 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
-            // La hauteur arrive après la première mise en page, qui grandit d'autant : on se remet à la fin.
+            // La hauteur arrive après la première mise en page, et change avec le clavier : qui était à la fin y reste.
             let isFirst = height == 0
             height = new
-            if isFirst { Task { place.scrollTo(edge: .bottom) } }
+            guard isFirst || !isFar else { return }
+            Task {
+                if !isFirst { try? await Task.sleep(for: .milliseconds(80)) }
+                withAnimation(isFirst ? nil : .easeOut(duration: 0.2)) { goToEnd() }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Nacre.ink)
+        .environment(\.talkID, id)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: talks.live[id] != nil) { was, now in vibrates && was && !now }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ChatComposer(draft: talks.draft(for: id), isAnswering: talks.live[id] != nil, send: send) { talks.stop(id) }
+            ChatComposer(draft: talks.draft(for: id), isAnswering: talks.live[id] != nil, send: send, talk: { reader.stop(); talksAloud = true }) { talks.stop(id) }
                 // Par-dessus, jamais dans la barre : sa hauteur changerait la place des messages, donc ce bouton, sans fin.
                 .overlay(alignment: .top) {
                     if isFar {
@@ -62,16 +70,25 @@ struct TalkView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { if let talk { menu(talk) } } }
         .renaming($renaming)
+        .fullScreenCover(isPresented: $talksAloud, onDismiss: { place.scrollTo(edge: .bottom) }) { VoiceView(id: id, options: talks.draft(for: id).options) { _ in } }
         .sheet(item: $selecting) { SelectableText(text: $0.plain) }
         .onDisappear { reader.stop() }
         .onChange(of: reader.isSpeaking) { if !reader.isSpeaking { speaking = nil } }
         .onChange(of: talk == nil) { if talk == nil { dismiss() } }
     }
 
+    /// Redemander la place déjà demandée ne ferait rien : on alterne deux façons de dire la même.
+    private func goToEnd() {
+        if place.edge == .bottom { place.scrollTo(id: "dernier", anchor: .bottom) } else { place.scrollTo(edge: .bottom) }
+    }
+
     private func menu(_ talk: ChatTalk) -> some View {
         Menu("Autres actions", systemImage: "ellipsis") {
-            Button(talk.pinned ? "Désépingler" : "Épingler", systemImage: talk.pinned ? "pin.slash" : "pin") { talks.togglePin(id) }
-            Button("Renommer", systemImage: "pencil") { renaming = talk }
+            if !talks.isPassing(id) {
+                Button(talk.pinned ? "Désépingler" : "Épingler", systemImage: talk.pinned ? "pin.slash" : "pin") { talks.togglePin(id) }
+                Button("Renommer", systemImage: "pencil") { renaming = talk }
+                ProjectPicker(talk: talk)
+            }
             Button("Copier la discussion", systemImage: "doc.on.doc") { UIPasteboard.general.string = talk.markdown }
             ShareLink(item: TalkFile(talk: talk), preview: TalkFile.preview(talk))
             Divider()
@@ -85,11 +102,15 @@ struct TalkView: View {
 
     @ViewBuilder private func row(_ message: ChatMessage, isLast: Bool) -> some View {
         if message.role == .user {
-            let isEditable = talks.live[id] == nil && message.id == talks.talk(id)?.messages.last { $0.role == .user }?.id
-            UserMessage(message: message, talk: id, edit: isEditable ? { edit(message) } : nil)
+            VStack(alignment: .trailing, spacing: 2) {
+                UserMessage(message: message, talk: id, edit: talks.live[id] == nil ? { edit(message) } : nil)
+                Versions(talk: id, message: message.id)
+            }
         } else {
             VStack(alignment: .leading, spacing: 14) {
+                if message.thought != nil || message.steps != nil { Pondering(thought: message.thought, seconds: message.seconds, steps: message.steps ?? []) }
                 AnswerBlocks(raw: message.text)
+                ForEach(message.attachments) { MadeFile(item: $0, talk: id) }
                 if let note = message.note { Text(note).font(.footnote).foregroundStyle(Nacre.amber) }
                 actions(message, isLast: isLast)
                 if !message.sources.isEmpty { Sources(sources: message.sources) }
@@ -100,6 +121,7 @@ struct TalkView: View {
 
     private func actions(_ message: ChatMessage, isLast: Bool) -> some View {
         HStack(spacing: 2) {
+            Versions(talk: id, message: message.id)
             CopyButton { message.plain }
             tool(speaking == message.id ? "Arrêter la lecture" : "Écouter", speaking == message.id ? "stop.fill" : "speaker.wave.2") {
                 let wasThis = speaking == message.id
@@ -157,13 +179,13 @@ struct TalkView: View {
         let draft = talks.draft(for: id)
         draft.text = message.text
         draft.uploads = []
-        draft.isEditing = true
+        draft.editing = message.id
     }
 
     private func send() {
         let draft = talks.draft(for: id)
         reader.stop()
-        if draft.isEditing { talks.resend(id, text: draft.text, options: draft.options) } else {
+        if let message = draft.editing { talks.resend(id, message: message, text: draft.text, options: draft.options) } else {
             guard talks.send(draft.text, uploads: draft.uploads, options: draft.options, in: id) != nil else { return }
         }
         draft.clear()
@@ -182,14 +204,12 @@ private struct LiveAnswer: View {
     var body: some View {
         if let draft = talks.live[id] {
             let text = draft.marked
+            let isBusy = text.isEmpty || draft.stage != nil
             VStack(alignment: .leading, spacing: 14) {
-                if !text.isEmpty { AnswerBlocks(raw: text, streaming: true) }
-                if text.isEmpty || draft.stage != nil {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        Text(status(draft)).font(.subheadline).foregroundStyle(Nacre.secondary).lineLimit(2)
-                    }
+                if isBusy || !draft.thought.isEmpty || !draft.steps.isEmpty {
+                    Pondering(thought: draft.thought.isEmpty ? nil : draft.thought, seconds: Int(draft.pondered.rounded()), steps: draft.steps, status: isBusy ? status(draft) : nil)
                 }
+                if !text.isEmpty { AnswerBlocks(raw: text, streaming: true) }
             }
             .accessibilityElement(children: .contain).accessibilityLabel("Réponse en cours")
         }
@@ -199,9 +219,140 @@ private struct LiveAnswer: View {
         switch draft.stage {
         case .searching(let query): return query.isEmpty ? String(localized: "Recherche sur le Web…") : String(localized: "Recherche sur le Web : « \(query) »")
         case .thinking: return String(localized: "Réflexion…")
+        case .reading(let page): return page.isEmpty ? String(localized: "Lecture d'une page…") : String(localized: "Lecture de \(page)…")
+        case .working: return draft.steps.last.map { $0.title + "…" } ?? String(localized: "Calcul…")
+        case .collecting: return String(localized: "Réception des fichiers…")
         case nil:
             guard draft.author == nil, talks.talk(id)?.options.library != nil else { return String(localized: "Réflexion…") }
             return String(localized: "Recherche dans vos documents…")
+        }
+    }
+}
+
+/// Ce que l'IA a fait avant de répondre, replié : sa réflexion, ses recherches, les pages lues, ses calculs.
+private struct Pondering: View {
+    let thought: String?
+    var seconds: Int?
+    var steps: [ChatStep] = []
+    /// Ce qui se passe en ce moment ; nil : la réponse s'écrit, ou elle est finie.
+    var status: String?
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(.snappy(duration: 0.25)) { isOpen.toggle() } } label: {
+                HStack(spacing: 10) {
+                    if status != nil { ProgressView().controlSize(.small) } else { Image(systemName: "sparkle").font(.footnote.weight(.semibold)) }
+                    Text(status ?? summary).lineLimit(2).multilineTextAlignment(.leading)
+                    if hasMore { Image(systemName: "chevron.right").font(.caption.weight(.bold)).rotationEffect(.degrees(isOpen ? 90 : 0)) }
+                }
+                .font(.subheadline).foregroundStyle(Nacre.secondary).frame(minHeight: 32).contentShape(.rect)
+            }
+            .buttonStyle(.plain).disabled(!hasMore)
+            .accessibilityHint(hasMore ? (isOpen ? "Replier" : "Voir le détail") : "")
+            if isOpen, hasMore {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let thought { Text(ChatText.inline(thought)).font(.subheadline).lineSpacing(3).foregroundStyle(.white.opacity(0.72)).textSelection(.enabled) }
+                    ForEach(Array(steps.enumerated()), id: \.offset) { _, step in StepRow(step: step) }
+                }
+                .padding(.leading, 16)
+                .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.14)).frame(width: 2) }
+            }
+        }
+    }
+
+    private var hasMore: Bool { thought != nil || !steps.isEmpty }
+
+    /// « Réflexion de 8 s · 2 recherches · 1 page lue ».
+    private var summary: String {
+        func count(_ kind: ChatStep.Kind) -> Int { steps.filter { $0.kind == kind }.count }
+        let searches = count(.search), pages = count(.page), runs = count(.code)
+        var parts: [String] = []
+        if thought != nil { parts.append((seconds ?? 0) > 0 ? String(localized: "Réflexion de \(seconds ?? 0) s") : String(localized: "Réflexion")) }
+        if searches > 0 { parts.append(searches == 1 ? String(localized: "1 recherche") : String(localized: "\(searches) recherches")) }
+        if pages > 0 { parts.append(pages == 1 ? String(localized: "1 page lue") : String(localized: "\(pages) pages lues")) }
+        if runs > 0 { parts.append(runs == 1 ? String(localized: "1 calcul") : String(localized: "\(runs) calculs")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+private struct StepRow: View {
+    let step: ChatStep
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: step.kind == .search ? "magnifyingglass" : step.kind == .page ? "globe" : "terminal").font(.footnote).foregroundStyle(Nacre.secondary).frame(width: 18)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(step.title).font(.subheadline.weight(.medium))
+                if let detail = step.detail {
+                    Text(detail).font(step.kind == .code ? .caption.monospaced() : .footnote).foregroundStyle(Nacre.secondary).lineLimit(12).textSelection(.enabled)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// « ‹ 2/3 › » : passe d'une version d'un message à l'autre.
+private struct Versions: View {
+    @Environment(Talks.self) private var talks
+    let talk: UUID
+    let message: UUID
+
+    var body: some View {
+        if let (number, count) = talks.talk(talk)?.version(of: message) {
+            HStack(spacing: 0) {
+                Button("Version précédente", systemImage: "chevron.left") { talks.turn(talk, message, by: -1) }.disabled(number == 1).opacity(number == 1 ? 0.35 : 1)
+                Text(verbatim: "\(number)/\(count)").font(.footnote.weight(.medium)).monospacedDigit().accessibilityLabel("Version \(number) sur \(count)")
+                Button("Version suivante", systemImage: "chevron.right") { talks.turn(talk, message, by: 1) }.disabled(number == count).opacity(number == count ? 0.35 : 1)
+            }
+            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).buttonStyle(IconButton(width: 34, height: 40))
+            .disabled(talks.live[talk] != nil)
+        }
+    }
+}
+
+/// Un fichier créé par Claude : un appui l'ouvre, puis on le partage ou on l'enregistre.
+private struct MadeFile: View {
+    @Environment(Talks.self) private var talks
+    let item: ChatAttachment
+    let talk: UUID
+    @State private var shown: URL?
+    @State private var file: URL?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button { shown = file } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: icon).font(.title3).foregroundStyle(Nacre.cyan)
+                        .frame(width: 46, height: 46).background(.white.opacity(0.06), in: .rect(cornerRadius: 13, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name).font(.body.weight(.semibold)).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.leading)
+                        Text(size).font(.footnote).foregroundStyle(Nacre.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Ouvrir \(item.name)")
+            if let file { ShareLink(item: file).buttonStyle(IconButton(width: 44, height: 44)).foregroundStyle(.white.opacity(0.85)) }
+        }
+        .padding(12).card(radius: 20)
+        .quickLookPreview($shown)
+        .task { file = talks.export(item, in: talk) }
+    }
+
+    private var size: String {
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: talks.url(item, in: talk).path)[.size] as? Int) ?? 0
+        return bytes.formatted(.byteCount(style: .file))
+    }
+    private var icon: String {
+        switch item.name.split(separator: ".").last?.lowercased() {
+        case "xlsx", "xls", "csv": "tablecells"
+        case "pptx": "play.rectangle"
+        case "png", "jpg", "jpeg", "gif", "svg", "webp": "photo"
+        case "zip": "doc.zipper"
+        default: "doc.text"
         }
     }
 }
@@ -249,7 +400,7 @@ private struct UserMessage: View {
                 .defaultScrollAnchor(.trailing).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
             ForEach(message.attachments.filter { $0.kind == .document }) { item in
-                Button { shown = talks.url(item, in: talk) } label: { DocumentChip(name: item.name, letters: item.letters) }.buttonStyle(.plain)
+                Button { shown = talks.export(item, in: talk) } label: { DocumentChip(name: item.name, letters: item.letters) }.buttonStyle(.plain)
             }
             if !message.text.isEmpty {
                 Text(message.text).lineSpacing(2)

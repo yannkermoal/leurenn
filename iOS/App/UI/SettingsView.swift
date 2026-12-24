@@ -213,7 +213,7 @@ private struct ChatSettings: View {
             Toggle("Discuter avec l'IA", isOn: $isOn)
             if isOn {
                 TextField("Vos consignes : « Je suis architecte, réponds court »", text: $instructions, axis: .vertical).lineLimit(1...6)
-                if !talks.talks.isEmpty {
+                if !talks.kept.isEmpty {
                     Button("Supprimer toutes les discussions…", role: .destructive) { asks = true }
                         .confirmationDialog("Supprimer toutes les discussions ?", isPresented: $asks, titleVisibility: .visible) {
                             Button("Tout supprimer", role: .destructive) { talks.deleteAll() }
@@ -225,7 +225,7 @@ private struct ChatSettings: View {
         } header: {
             Text("Discussions")
         } footer: {
-            Text("Les discussions restent sur cet iPhone. À chaque message, la discussion et ses pièces jointes partent chez Anthropic, avec votre clé. Une recherche sur le Web coûte environ 1 centime de plus.")
+            Text("Les discussions restent sur cet iPhone. À chaque message, la discussion et ses pièces jointes partent chez Anthropic, avec votre clé. Une recherche sur le Web coûte environ 1 centime de plus. Avec « Fichiers », Claude travaille sur une machine d'Anthropic, qui en garde le contenu jusqu'à 30 jours.")
         }
         .task { await talks.load() }
     }

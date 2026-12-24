@@ -189,7 +189,7 @@ struct ListeningPulse: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !isOn || reduceMotion)) { context in
-            let t = isOn && !reduceMotion ? context.date.timeIntervalSinceReferenceDate : 0
+            let t = isOn && !reduceMotion ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600) : 0
             ZStack {
                 ForEach(0..<3) { ring in
                     Circle().strokeBorder(AngularGradient(colors: Nacre.spectrumColors, center: .center, angle: .degrees(t * 40)), lineWidth: 1)
