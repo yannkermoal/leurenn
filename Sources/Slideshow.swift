@@ -65,6 +65,7 @@ final class SlideShow: ObservableObject {
         window.setFrame(screen.frame, display: true)
         AppFront.show(window)
         self.window = window
+        Awake.show("slides", true)
         PrompterController.shared.keepAbove(window.level)
         installMonitors()
         NotificationCenter.default.post(name: .slideShowChanged, object: nil)
@@ -116,6 +117,7 @@ final class SlideShow: ObservableObject {
         removeMonitors()
         window.orderOut(nil)
         self.window = nil
+        Awake.show("slides", false)
         PrompterController.shared.keepAbove(nil)
         NotificationCenter.default.post(name: .slideShowChanged, object: nil)
     }

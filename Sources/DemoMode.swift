@@ -32,6 +32,7 @@ final class DemoMode {
     func start(reason: String? = nil) {
         guard !isOn else { return }
         isOn = true
+        Awake.show("demo", true)
         let s = Settings.shared
         saved = (s.showKeys, s.highlightCursor, s.showClicks)
         if Option.keys.enabled { s.showKeys = true }
@@ -49,6 +50,7 @@ final class DemoMode {
     func stop() {
         guard isOn else { return }
         isOn = false
+        Awake.show("demo", false)
         if let saved {
             let s = Settings.shared
             s.showKeys = saved.keys

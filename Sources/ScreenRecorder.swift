@@ -125,6 +125,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
             DispatchQueue.main.async { self?.fail(error) }
         }
         isRecording = true
+        Awake.show("video", true)
         startedAt = Date()
         showPill()
         NotificationCenter.default.post(name: .screenRecordingChanged, object: nil)
@@ -133,6 +134,7 @@ final class ScreenRecorder: NSObject, ObservableObject, SCStreamOutput, SCStream
     func stop() {
         guard isRecording else { return }
         isRecording = false
+        Awake.show("video", false)
         startedAt = nil
         pill?.orderOut(nil)
         pill = nil

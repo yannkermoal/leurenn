@@ -185,6 +185,15 @@ Vos réglages, vos clés et vos notes sont conservés, et les dossiers « Touch 
   ouvertes récemment, puis les commandes.
 - **Le meilleur résultat garde la tête** : ↩ ouvre l'app ou la commande qui porte les mots tapés ; la ligne de l'IA ou
   du terminal ne passe devant que si rien ne porte ce nom.
+- **Outils de fichiers** : tapez « / » pour les voir tous, puis par exemple « /compresser rapport ». `/compresser` (PDF,
+  images, vidéos), `/fusionner` et `/diviser` (PDF), `/protéger` (mot de passe sur un PDF), `/convertir` (images, vidéos,
+  sons), `/détourer` (une image sans son fond, macOS 14), `/nettoyer` (position, appareil et date d'une photo), `/couper`
+  (un extrait), `/gif`, `/transcrire` (texte ou sous-titres). « je veux compresser une vidéo » marche aussi.
+  Les fichiers viennent de leur nom, de la sélection du Finder, d'un copier ou d'un glisser sur le lanceur. Tout se fait
+  sur ce Mac, l'original n'est jamais modifié, et le travail continue si vous fermez le lanceur. « / » donne aussi les
+  commandes de Leurenn (« /dessiner »). Choix des outils et du dossier des résultats dans Réglages › Lanceur.
+- **Garder le Mac éveillé** : une commande du lanceur, et d'office pendant un diaporama, le mode Démo, un enregistrement
+  d'écran ou le prompteur (réglable).
 - **Alias et raccourcis** : sur n'importe quelle ligne, ⌥ puis « Donner un alias… » (« saf » la met en tête) ou
   « Donner un raccourci… » (la combinaison marche depuis toutes les apps). Liste dans Réglages › Lanceur.
 - **Liens rapides** : « yt lofi » cherche sur YouTube, « wiki lune » sur Wikipédia ; GitHub, Google Maps et Google
@@ -556,6 +565,7 @@ transcription transcribe.cpp, fourni compilé dans `Vendor/transcribe.cpp`.
 | `Dashboard.swift`, `Projects.swift` | Ma journée, historique, projets et facturation |
 | `ProjectLinks.swift`, `ProjectBrief.swift` | ce qui rattache documents, réunions, tâches, post-it et rendez-vous à un projet ; ce que l'IA en lit |
 | `Launcher.swift`, `Calculator.swift`, `Clipboard.swift` | lanceur, calculatrice, presse-papiers, raccourcis par app |
+| `LauncherFiles.swift`, `FileTool.swift`, `FileWork.swift`, `Awake.swift` | outils de fichiers du lanceur (« / »), leur travail, Mac gardé éveillé |
 | `LauncherCustom.swift`, `Quicklinks.swift`, `Emoji.swift`, `Agenda.swift`, `AgendaDraft.swift`, `MeetingPrep.swift` | alias et raccourcis des lignes du lanceur, liens rapides, emoji et symboles, rendez-vous, leur création en toutes lettres et leur fiche |
 | `SettingsWindow.swift`, `SettingsSearch.swift`, `SettingsIndex.swift`, `Updater.swift` | fenêtre de réglages, recherche d'une option (liste écrite par `Tools/settings-index.py`), mises à jour et notes de version |
 | `Localization.swift`, `DockAutoHide.swift`, `AppFront.swift` | langue de l'interface, masquage automatique du dock, fenêtres au premier plan |

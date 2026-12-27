@@ -683,6 +683,20 @@ private struct SettingsDetail: View {
             Text("Calculs : « 12*4,5 », « 150 + 10 % », « 3 h 20 en minutes », « 100 °F en °C », « 150 € en $ », « 22 mars + 45 jours », « jours jusqu'au 25 décembre ». ↩ copie le résultat, ⇧↩ le colle. Les taux de change sont téléchargés une fois par jour depuis la Banque centrale européenne.")
         }
             .settingsAnchor("Recherche")
+        Section {
+            Toggle("Outils PDF", isOn: flag(FileTool.Family.pdf.rawValue))
+            Toggle("Outils pour les images", isOn: flag(FileTool.Family.images.rawValue))
+            Toggle("Outils audio et vidéo", isOn: flag(FileTool.Family.media.rawValue))
+            Picker("Ranger le résultat", selection: Binding(get: { FileWork.besideOriginal }, set: { UserDefaults.standard.set($0, forKey: "toolsBeside") })) {
+                Text("À côté de l'original").tag(true)
+                Text("Dans Téléchargements › Leurenn").tag(false)
+            }
+        } header: {
+            Text("Outils de fichiers")
+        } footer: {
+            Text("Tapez « / » dans le lanceur : « /compresser », « /fusionner », « /transcrire »… puis le nom d'un fichier. Tout se fait sur ce Mac ; l'original n'est jamais modifié.")
+        }
+            .settingsAnchor("Outils de fichiers")
         WeatherSettings()
         Section {
             ForEach(s.appHotkeys.keys.sorted { AppNames.name($0) < AppNames.name($1) }, id: \.self) { id in
@@ -1026,6 +1040,7 @@ private struct SettingsDetail: View {
             .settingsAnchor("Sous-titres en direct")
         Section {
             Toggle("Lancer le mode Démo quand je partage mon écran", isOn: bind(\.demoOnScreenShare))
+            Toggle("Garder le Mac éveillé pendant une présentation", isOn: flag("awakeDuringShows"))
             ForEach(DemoMode.Option.allCases, id: \.rawValue) { option in
                 Toggle(option.title, isOn: Binding(get: { option.enabled },
                                                     set: { UserDefaults.standard.set($0, forKey: option.rawValue)

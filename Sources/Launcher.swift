@@ -32,6 +32,8 @@ struct LauncherItem: Identifiable {
     var lastUsed: Date?
     /// Alias donné par l'utilisateur, ou mot-clé d'un lien rapide : le taper met la ligne en tête.
     var alias: String?
+    /// Avancement d'un travail (0 à 1), en fin trait sous la ligne.
+    var progress: Double?
     let run: () -> Void
 
     /// Type affiché à droite : `kind` reste l'identifiant français (comparé dans le code), traduit seulement à l'affichage.
@@ -237,6 +239,10 @@ enum LauncherSources {
             },
             cmd("clipboard", String(localized: "Historique du presse-papiers"), "doc.on.clipboard.fill", .orange, Shortcut.clipboard.keysOrNil, ["copier", "coller", "clipboard"],
                 keepsOpen: true) { model.enterClipboard() },
+            cmd("tools", String(localized: "Outils : PDF, images, audio et vidéo"), "wrench.and.screwdriver.fill", .teal, "/",
+                ["outils", "fichiers", "tools", "files", "pdf", "convertir", "compresser"], keepsOpen: true) { model.enterTools() },
+            cmd("awake", Awake.isForced ? String(localized: "Laisser le Mac se mettre en veille") : String(localized: "Garder le Mac éveillé"), "cup.and.saucer.fill", .brown, nil,
+                ["veille", "éveillé", "caféine", "awake", "caffeine", "sleep", "amphetamine"]) { Awake.toggle() },
             cmd("servers", String(localized: "Serveurs localhost"), "server.rack", .green, nil,
                 ["localhost", "port", "ports", "serveur", "dev", "server", "next", "vite", "docker", "écoute", "lsof"],
                 keepsOpen: true) { model.enterServers() },
@@ -426,9 +432,9 @@ enum LauncherFavorites {
 // MARK: - Modèle
 
 final class LauncherModel: ObservableObject {
-    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, tasks, project, attach, prep, alias, hotkey }
+    enum Mode { case search, clipboard, terminal, library, vision, processes, monitor, servers, emoji, agenda, tasks, project, attach, prep, tool, alias, hotkey }
     /// Modes où ⎋ et ⌫ (champ vide) ramènent au niveau d'avant.
-    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .tasks, .project, .attach, .prep]
+    static let lists: Set<Mode> = [.clipboard, .processes, .monitor, .servers, .emoji, .agenda, .tasks, .project, .attach, .prep, .tool]
 
     @Published var query = "" {
         didSet {
@@ -462,6 +468,12 @@ final class LauncherModel: ObservableObject {
                 query = text
                 return
             }
+            // « /compresser » + espace : l'outil s'ouvre, la suite cherche le fichier.
+            if mode == .search, let asked = slashTool(query) {
+                enterTool(asked.tool, typed: asked.rest)
+                return
+            }
+            if mode == .tool { toolTyped() }
             if mode == .search, query.hasSuffix(" "), !query.dropLast().contains(" "),
                let lib = LibraryStore.shared.enabled.first(where: { $0.keyword == query.dropLast().lowercased() }) {
                 enterLibrary(lib.id, query: "", prefix: true)
@@ -527,6 +539,13 @@ final class LauncherModel: ObservableObject {
     static let defaultVisionQuestion = String(localized: "Explique ce que montre cette capture.")
     static let visionSuggestions = [String(localized: "Explique ce que montre cette capture."), String(localized: "Retranscris le texte de la capture."),
                                     String(localized: "Trouve l'erreur et propose une correction."), String(localized: "Résume en trois points.")]
+    /// Mode « Outil » : celui qui est ouvert (nil : la liste des outils), les fichiers arrivés avant d'en choisir un,
+    /// ceux que l'on propose, et la sélection du Finder à l'ouverture du lanceur.
+    @Published private(set) var session: ToolSession?
+    var offered: [URL] = []
+    var picks: [URL] = []
+    private var pickedFor: String?
+    private(set) var finderFiles: [URL] = []
     /// Recherche par le sens : en attente du vecteur de la question, ou mêlée aux mots.
     enum Semantic { case off, pending, merged, failed }
     @Published private(set) var semantic: Semantic = .off
@@ -569,6 +588,9 @@ final class LauncherModel: ObservableObject {
         stopAnswer()
         if mode != .vision { shot = nil }
         trail = []
+        session = nil
+        offered = []
+        readFinder()
         self.mode = mode
         query = ""
         selection = 0
@@ -593,12 +615,13 @@ final class LauncherModel: ObservableObject {
     }
 
     private func rebuildIndex() {
-        index = (everythingButApps() + apps).map(Self.decorate)
+        index = (everything() + apps).map(Self.decorate)
         update()
     }
 
-    private func everythingButApps() -> [LauncherItem] {
-        LauncherSources.commands(self) + SystemCommands.items + WindowManager.launcherItems + VideoStudio.launcherItems
+    /// Tout ce que le lanceur propose, sauf les apps.
+    func everything() -> [LauncherItem] {
+        LauncherSources.commands(self) + toolItems() + SystemCommands.items + WindowManager.launcherItems + VideoStudio.launcherItems
             + ProjectStore.shared.active.map(projectItem) + SnippetStore.shared.launcherItems + QuicklinkStore.shared.launcherItems(self) + LauncherSources.systemSettings + LauncherSources.folders()
     }
 
@@ -611,7 +634,7 @@ final class LauncherModel: ObservableObject {
     }
 
     /// Une ligne par son identifiant, pour un raccourci global (le lanceur n'a peut-être jamais été ouvert).
-    func item(_ id: String) -> LauncherItem? { (everythingButApps() + apps).first { $0.id == id } }
+    func item(_ id: String) -> LauncherItem? { (everything() + apps).first { $0.id == id } }
 
     /// Remplace le texte du champ, le curseur à la fin.
     func fill(_ text: String) {
@@ -630,6 +653,90 @@ final class LauncherModel: ObservableObject {
         query = ""
         selection = 0
         update()
+    }
+
+    // MARK: Outils
+
+    /// La liste des outils (ou ceux qui conviennent aux fichiers reçus).
+    func enterTools() { push(); openTool(nil) }
+
+    /// `typed` : la suite d'une commande « /outil … » ; elle ne revient pas au retour.
+    func enter(_ session: ToolSession, typed: String? = nil) {
+        if case .done = session.phase { FileJobs.forget(session) }
+        if typed == nil || mode == .tool { push() }
+        openTool(session, typed: typed ?? "")
+    }
+
+    private func openTool(_ session: ToolSession?, typed: String = "") {
+        self.session = session
+        mode = .tool
+        picks = []
+        pickedFor = nil
+        query = typed
+        selection = 0
+        if let session { readDetails(session) }
+        update()
+    }
+
+    /// Le Finder est devant : ce qui y est choisi est proposé, si macOS l'a déjà permis.
+    private func readFinder() {
+        finderFiles = []
+        guard FinderSelection.isFront else { return }
+        FinderSelection.read(ask: false) { [weak self] urls, _ in
+            guard let self, !urls.isEmpty else { return }
+            self.finderFiles = urls
+            if self.mode == .tool, let session = self.session, session.isPicking, session.files.isEmpty, self.query.isEmpty {
+                let files = session.tool.usable(urls)
+                guard !files.isEmpty else { return }
+                self.add(files, to: session)
+                session.automatic = true
+            } else if self.mode == .search, self.query.isEmpty { self.update() }
+        }
+    }
+
+    /// Fichiers que l'outil accepte : ceux dont le nom contient la saisie, sinon ceux des deux dernières semaines.
+    private func schedulePicks(_ session: ToolSession) {
+        let text = query.trimmingCharacters(in: .whitespaces), key = session.id.uuidString + text
+        guard pickedFor != key else { return }
+        pickedFor = key
+        fileWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.findFiles(text, for: session.tool) { urls in
+                guard let self, self.mode == .tool, self.session === session, self.query.trimmingCharacters(in: .whitespaces) == text, self.picks != urls else { return }
+                self.picks = urls
+                self.update()
+            }
+        }
+        fileWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (text.isEmpty ? 0 : 0.15), execute: work)
+    }
+
+    private func findFiles(_ text: String, for tool: FileTool, _ done: @escaping ([URL]) -> Void) {
+        fileQuery?.stop()
+        let trees: [FileTool.Kind: String] = [.pdf: "com.adobe.pdf", .image: "public.image", .video: "public.movie", .audio: "public.audio"]
+        let kinds = tool.accepted.compactMap { trees[$0] }.map { "kMDItemContentTypeTree == \"\($0)\"" }.joined(separator: " || ")
+        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "*", with: "\\*")
+        let name = text.isEmpty ? "kMDItemFSContentChangeDate >= $time.now(-1209600)" : "kMDItemFSName == \"*\(escaped)*\"cd"
+        guard !kinds.isEmpty, let predicate = NSPredicate(fromMetadataQueryString: "(\(kinds)) && \(name)") else { return }
+        let query = NSMetadataQuery()
+        query.predicate = predicate
+        query.searchScopes = [NSMetadataQueryUserHomeScope]
+        query.sortDescriptors = [NSSortDescriptor(key: "kMDItemFSContentChangeDate", ascending: false)]
+        var token: Any?
+        token = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { _ in
+            query.stop()
+            if let token { NotificationCenter.default.removeObserver(token) }
+            var found: [URL] = []
+            for i in 0..<min(query.resultCount, 400) where found.count < 12 {
+                guard let path = (query.result(at: i) as? NSMetadataItem)?.value(forAttribute: NSMetadataItemPathKey) as? String,
+                      !path.contains("/Library/"), !path.contains("/."), !path.contains(".app/"), !path.contains("/node_modules/") else { continue }
+                let url = URL(fileURLWithPath: path)
+                if tool.accepts(url) { found.append(url) }
+            }
+            done(found)
+        }
+        fileQuery = query
+        query.start()
     }
 
     func enterEmoji() { push(); openEmoji() }
@@ -1187,19 +1294,28 @@ final class LauncherModel: ObservableObject {
         let itemID: String?
         let library: UUID?
         let project: String?
+        let session: ToolSession?
     }
     /// Niveaux traversés depuis l'ouverture du lanceur ; vide : on revient à la recherche, champ vide.
     private var trail: [Level] = []
 
     private func push() {
         trail.append(Level(mode: mode, query: query, itemID: flat.indices.contains(selection) ? flat[selection].id : nil,
-                           library: libraryFilter, project: page?.project.id))
+                           library: libraryFilter, project: page?.project.id, session: session))
     }
 
     /// Retour d'un seul niveau (flèche de l'en-tête, Échap, ⌫ sur un champ vide), avec le texte tapé et la ligne
     /// choisie avant d'entrer : Moniteur → Processus → retour ramène au Moniteur. La réponse en cours s'arrête,
     /// le filtre de bibliothèque et la capture sont oubliés.
     func leave() {
+        // On choisissait un fichier de plus : retour à l'outil, pas à l'écran d'avant.
+        if mode == .tool, let session, session.isPicking, !session.files.isEmpty {
+            session.phase = .ready
+            query = ""
+            selection = 0
+            update()
+            return
+        }
         stopAnswer()
         shot = nil
         libraryFilter = nil
@@ -1223,9 +1339,11 @@ final class LauncherModel: ObservableObject {
         case .project: openProject(level?.project)
         case .attach: openAttach()
         case .prep: openPrep(prep?.event)
+        case .tool: openTool(level?.session)
         case .search, .vision, .alias, .hotkey, nil: mode = .search
         }
         target = nil
+        if mode != .tool { session = nil; offered = [] }
         query = level?.query ?? ""
         selection = 0
         update()
@@ -1565,6 +1683,12 @@ final class LauncherModel: ObservableObject {
             selection = min(selection, max(0, emojis.count - 1))
             return
         }
+        if mode == .tool {
+            sections = toolSections(q)
+            selection = min(selection, max(0, flat.count - 1))
+            if let session, session.isPicking { schedulePicks(session) }
+            return
+        }
         if mode == .tasks {
             sections = taskSections(q)
             selection = min(selection, max(0, flat.count - 1))
@@ -1648,6 +1772,7 @@ final class LauncherModel: ObservableObject {
                 result.append(LauncherSection(title: pressing.count > 3 ? String(localized: "À faire aujourd'hui · 3 sur \(pressing.count)") : String(localized: "À faire aujourd'hui"),
                                               items: pressing.prefix(3).map { LauncherTasks.row($0) { TodoPanelController.shared.show(.today) } }))
             }
+            result += toolSuggestions()
             var shown = Set<String>()
             func add(_ title: String, _ items: [LauncherItem]) {
                 guard !items.isEmpty else { return }
@@ -1665,6 +1790,9 @@ final class LauncherModel: ObservableObject {
             add(String(localized: "Commandes"), index.filter {
                 $0.kind == "Commande" && !$0.id.hasPrefix("cmd:settings.") && !shown.contains($0.id)
             })
+        } else if let commands = slashSections(query) {
+            files = []
+            result = commands
         } else {
             if let calc = Calculator.evaluate(query) {
                 result.append(LauncherSection(title: String(localized: "Calcul"), items: [LauncherItem(
@@ -1675,7 +1803,7 @@ final class LauncherModel: ObservableObject {
                     Toast.show(icon: "doc.on.doc", title: String(localized: "Copié"), message: calc.copy, autoHide: 2.5)
                 }]))
             }
-            let kindBonus: [String: Double] = ["Projet": 4, "Application": 3, "Commande": 2, "Dossier": 1, "Réglage": 0]
+            let kindBonus: [String: Double] = ["Projet": 4, "Application": 3, "Commande": 2, "Dossier": 1, "Outil": 2, "Réglage": 0]
             let scored = index.compactMap { item -> (LauncherItem, Double, Bool)? in
                 // L'alias tapé en entier passe devant tout le reste.
                 let alias = item.alias.map(Fuzzy.fold)
@@ -1738,6 +1866,8 @@ final class LauncherModel: ObservableObject {
             let results = ranked.isEmpty ? [] : [LauncherSection(title: String(localized: "Résultats"), items: ranked)]
             // Avec une ville, la météo passe devant ; « météo » seul laisse la première place à l'app Météo.
             let weather = WeatherStore.enabled ? WeatherQuery(typed: text) : nil
+            // « je veux compresser une vidéo » : l'outil demandé en toutes lettres.
+            if let tool = FileTool.asked(in: text) { result.append(LauncherSection(title: String(localized: "Outils"), items: [toolItem(tool)])) }
             if let draft, weather == nil { result.append(draftSection(draft)) }
             if let weather, !weather.city.isEmpty { result.append(weatherSection(weather)) }
             if named { result += results }
@@ -1914,6 +2044,7 @@ final class LauncherModel: ObservableObject {
     enum Action { case primary, secondary, alternate }
 
     func perform(_ action: Action) {
+        if mode == .tool { performTool(action); return }
         if mode == .alias { saveAlias(); return }
         if mode == .hotkey { return }
         if mode == .emoji {
@@ -2039,8 +2170,8 @@ final class LauncherModel: ObservableObject {
         let list = flat
         guard list.indices.contains(selection) else { return }
         let item = list[selection]
-        // Une tâche passe : elle n'a pas à remonter dans les suggestions.
-        if item.kind != "Tâche" { LauncherUsage.record(item.id) }
+        // Une tâche ou un travail passe : il n'a pas à remonter dans les suggestions.
+        if item.kind != "Tâche", !item.id.hasPrefix("tooljob:") { LauncherUsage.record(item.id) }
         if let calc = item.calculation, action == .alternate, !calc.copy.isEmpty {
             close()
             _ = Paster.paste(calc.copy)
@@ -2054,6 +2185,8 @@ final class LauncherModel: ObservableObject {
         if !item.keepsOpen { close() }
         DispatchQueue.main.async { item.run() }
     }
+
+    var selectedIsTool: Bool { flat.indices.contains(selection) && flat[selection].id.hasPrefix("filetool:") }
 
     /// La ligne choisie est un lien rapide qui attend un texte : ↩ et ⇥ écrivent son mot-clé.
     var completesLink: Bool {
@@ -2081,6 +2214,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func deleteSelectedClip() {
+        if mode == .tool { removeSelectedToolFile(); return }
         if mode == .tasks { if let task = selectedTask { delete(task) }; return }
         guard mode == .clipboard, clips.indices.contains(selection) else { return }
         ClipboardHistory.shared.delete(clips[selection])
@@ -2161,6 +2295,8 @@ final class LauncherModel: ObservableObject {
             add("capture", String(localized: "Capturer une autre zone"), "camera.viewfinder") { [weak self] in self?.captureForAI() }
         case .terminal, .monitor, .alias, .hotkey:
             break
+        case .tool:
+            toolActions(add)
         case .emoji:
             guard let entry = selectedEmoji else { break }
             add("paste", String(localized: "Coller"), "doc.on.clipboard", "↩") { [weak self] in self?.perform(.primary) }
@@ -2246,6 +2382,9 @@ final class LauncherModel: ObservableObject {
                     add("path", String(localized: "Copier le chemin"), "link") { LauncherAction.copy(path, title: String(localized: "Chemin copié")) }
                     add("terminal-here", String(localized: "Ouvrir un terminal ici"), "apple.terminal") {
                         [weak self] in self?.close(); LauncherAction.openTerminal(at: path)
+                    }
+                    for tool in Self.tools(for: [URL(fileURLWithPath: path)]) {
+                        add("tool-" + tool.rawValue, tool.title, tool.symbol) { [weak self] in self?.enterTool(tool, files: [URL(fileURLWithPath: path)]) }
                     }
                 }
             }
@@ -2382,6 +2521,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private var panel: LauncherPanel?
     private var keyMonitor: Any?
     private var flagsMonitor: Any?
+    private var dropMonitor: Any?
     private var optionTap = OptionTap()
     private var hotkey: UInt32?
     private var installedShortcut = ""
@@ -2493,11 +2633,39 @@ final class LauncherController: NSObject, NSWindowDelegate {
     func hide() {
         guard let panel, panel.isVisible else { return }
         removeKeyMonitor()
+        stopWaiting()
         panel.orderOut(nil)
         model.didHide()
     }
 
-    func windowDidResignKey(_ notification: Notification) { hide() }
+    /// Un clic ailleurs ferme le lanceur. Pendant qu'il attend des fichiers, ce clic peut commencer un glisser depuis
+    /// le Finder : il reste alors jusqu'au dépôt.
+    func windowDidResignKey(_ notification: Notification) {
+        guard model.mode == .tool, model.session?.isPicking ?? true, NSEvent.pressedMouseButtons != 0 else { hide(); return }
+        let before = NSPasteboard(name: .drag).changeCount
+        stopWaiting()
+        dropMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            self?.stopWaiting()
+            let dragged = NSPasteboard(name: .drag).changeCount != before
+            DispatchQueue.main.asyncAfter(deadline: .now() + (dragged ? 0.6 : 0)) {
+                guard let self, let panel = self.panel, !panel.isKeyWindow else { return }
+                self.hide()
+            }
+        }
+    }
+
+    private func stopWaiting() {
+        if let dropMonitor { NSEvent.removeMonitor(dropMonitor) }
+        dropMonitor = nil
+    }
+
+    /// Fichiers déposés sur le lanceur : il reprend le clavier.
+    func drop(_ urls: [URL]) {
+        guard !urls.isEmpty, let panel else { return }
+        panel.makeKey()
+        if let field = model.field { panel.makeFirstResponder(field) }
+        model.receive(urls)
+    }
 
     private func build() {
         let panel = LauncherPanel()
@@ -2604,11 +2772,16 @@ final class LauncherController: NSObject, NSWindowDelegate {
             let text = model.query.trimmingCharacters(in: .whitespaces)
             switch model.mode {
             case .search:
-                if model.completesLink { model.perform(.primary) } else if !text.isEmpty { model.runInTerminal(text) }
+                if model.completesLink || model.query.hasPrefix("/") && model.selectedIsTool { model.perform(.primary) } else if !text.isEmpty { model.runInTerminal(text) }
             case .library: if model.answering { model.followUp() } else { model.askClaude() }
-            case .clipboard, .servers, .processes, .emoji, .agenda, .tasks, .project, .attach, .prep: model.toggleActions()
+            case .clipboard, .servers, .processes, .emoji, .agenda, .tasks, .project, .attach, .prep, .tool: model.toggleActions()
             default: break
             }
+            return true
+        }
+        // ← → : sur un réglage d'outil, la valeur d'avant ou d'après.
+        if model.onToolOption, flags.isEmpty, [123, 124].contains(Int(event.keyCode)) {
+            model.turnSelected(by: event.keyCode == 123 ? -1 : 1)
             return true
         }
         // ← → : dans la grille des emoji, d'une case à l'autre.
@@ -2771,6 +2944,20 @@ struct LauncherView: View {
         // de derrière (et de fermer le lanceur).
         .background(Color.black.opacity(0.012))
         .ignoresSafeArea()
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            Task { @MainActor in
+                var urls: [URL] = []
+                for provider in providers { if let url = await Self.file(provider) { urls.append(url) } }
+                LauncherController.shared.drop(urls)
+            }
+            return true
+        }
+    }
+
+    private static func file(_ provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { done in
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in done.resume(returning: url?.isFileURL == true ? url : nil) }
+        }
     }
 
     private var searchBar: some View {
@@ -2794,6 +2981,7 @@ struct LauncherView: View {
                                      : model.mode == .project ? String(localized: "Chercher dans le projet…")
                                      : model.mode == .attach ? String(localized: "Élément à rattacher…")
                                      : model.mode == .prep ? String(localized: "Chercher dans la fiche…")
+                                     : model.mode == .tool ? model.toolPlaceholder
                                      : model.mode == .alias ? String(localized: "Alias, par exemple « saf »")
                                      : model.mode == .hotkey ? String(localized: "Tapez le raccourci…")
                                      : model.mode == .clipboard ? String(localized: "Rechercher dans le presse-papiers…")
@@ -2803,7 +2991,7 @@ struct LauncherView: View {
                                      : model.mode == .processes ? String(localized: "Nom ou PID du processus…")
                                      : model.mode == .monitor ? String(localized: "Moniteur système")
                                      : model.mode == .servers ? String(localized: "Port, projet ou framework…")
-                                     : String(localized: "Apps, commandes, calculs… (> terminal, + tâche, : emoji)"))
+                                     : String(localized: "Apps, commandes, calculs… (/ outils, > terminal, + tâche, : emoji)"))
             if model.mode == .library {
                 // Question posée à l'IA sans passage à l'appui : ce n'est pas une recherche dans les bibliothèques.
                 let plain = model.answering && model.answer.open && model.answer.passages.isEmpty, weather = model.answering && model.answer.direct
@@ -2865,6 +3053,7 @@ struct LauncherView: View {
         case .tasks: return (String(localized: "Tâches"), .green)
         case .project, .attach: return model.page.map { ($0.project.name, $0.project.color) }
         case .prep: return (String(localized: "Fiche"), .red)
+        case .tool: return (model.session.map { "/" + $0.tool.command } ?? String(localized: "Outils"), .teal)
         case .alias: return (String(localized: "Alias"), .indigo)
         case .hotkey: return (String(localized: "Raccourci"), .indigo)
         default: return nil
@@ -2972,6 +3161,7 @@ struct LauncherView: View {
         case .prep:
             guard model.prepLoaded else { return String(localized: "Lecture de vos réunions, tâches et documents…") }
             return model.prep?.isUseful == true ? model.prep?.project?.name ?? String(localized: "Fiche du rendez-vous") : String(localized: "Rien de lié à ce rendez-vous pour l'instant")
+        case .tool: return model.toolFooter
         case .search, .alias, .hotkey:
             return "Leurenn"
         }
@@ -3003,6 +3193,7 @@ struct LauncherView: View {
             return [(model.selectedEvent?.call != nil ? String(localized: "Rejoindre") : String(localized: "Ouvrir"), "↩")]
                 + (model.flat[model.selection].path == nil ? [] : [(String(localized: "Afficher dans le Finder"), "⌘↩")])
                 + [(String(localized: "Actions"), "⌥"), (String(localized: "Revenir"), "⎋")]
+        case .tool: return model.toolHints
         case .alias:
             return [(typed ? String(localized: "Enregistrer") : String(localized: "Retirer l'alias"), "↩"), (String(localized: "Annuler"), "⎋")]
         case .hotkey:
@@ -3057,8 +3248,10 @@ struct LauncherView: View {
             return [(event.call == nil ? String(localized: "Ouvrir dans Calendrier") : String(localized: "Rejoindre"), "↩"),
                     (String(localized: "Actions"), "⌥"), (String(localized: "Réglages"), "⌘,")]
         }
-        var list = [(item.id == "ai:ask" ? String(localized: "Demander") : item.id == "agenda:create" ? String(localized: "Ajouter") : item.kind == "Commande" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
-        if item.id != "terminal:run", typed, !model.completesLink { list.append((String(localized: "Terminal"), "⇥")) }
+        var list = [(item.id == "ai:ask" ? String(localized: "Demander") : item.id == "agenda:create" ? String(localized: "Ajouter") : item.kind == "Commande" || item.kind == "Outil" ? String(localized: "Lancer") : String(localized: "Ouvrir"), "↩")]
+        if model.selectedIsTool, model.query.hasPrefix("/") {
+            // ⇥ et ↩ ouvrent l'outil : la ligne « Lancer » suffit.
+        } else if item.id != "terminal:run", typed, !model.completesLink { list.append((String(localized: "Terminal"), "⇥")) }
         else if item.path != nil { list.append((String(localized: "Afficher dans le Finder"), "⌘↩")) }
         if item.id != "ai:ask", typed, ClaudeConfig.enabled { list.append((ClaudeConfig.providerTitle, "⌥↩")) }
         list.append((String(localized: "Actions"), "⌥"))
@@ -3111,12 +3304,21 @@ private struct LauncherRow: View {
             }
             Spacer(minLength: 8)
             if let note = item.note { WordTag(text: note).fixedSize() }
-            Text(item.kindLabel).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            if !item.kind.isEmpty { Text(item.kindLabel).font(.system(size: 11.5)).foregroundStyle(.secondary) }
             // Un seul raccourci par ligne : le sien, sinon ⌘1 à ⌘9 (qui marchent aussi pour les autres).
             if let keys = item.accessory ?? shortcut { KeyCap(text: keys) }
         }
         .padding(.leading, 8).padding(.trailing, 14)
         .frame(height: 46)
+        .overlay(alignment: .bottomLeading) {
+            if let progress = item.progress {
+                GeometryReader { box in
+                    Capsule().fill(Nacre.glow).frame(width: max(4, (box.size.width - 100) * progress), height: 2).padding(.leading, 50)
+                        .animation(.easeOut(duration: 0.2), value: progress)
+                }
+                .frame(height: 2).padding(.bottom, 5)
+            }
+        }
         .nacreSelection(selected)
     }
 }
@@ -3299,9 +3501,10 @@ private struct LauncherInput: View {
 
     var body: some View {
         let running = model.mode == .terminal && shell.isRunning
-        let secret = running && shell.awaitsSecret
+        let hidden = model.typesPassword
+        let secret = running && shell.awaitsSecret || hidden
         LauncherField(model: model,
-                      placeholder: secret ? String(localized: "Mot de passe (masqué), puis ↩")
+                      placeholder: secret && !hidden ? String(localized: "Mot de passe (masqué), puis ↩")
                                  : running && shell.takesKeys ? String(localized: "↑ ↓ pour choisir, ou tapez une réponse…")
                                  : running ? String(localized: "Réponse à envoyer au programme…")
                                  : placeholder,

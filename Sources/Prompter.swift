@@ -255,6 +255,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         panel.makeKey()
         installMonitors()
+        Awake.show("prompter", true)
         model.watchAudience()
         model.watchHeard()
         if PrompterListener.startsWithPrompter { PrompterListener.shared.listen("prompter", to: [.computer]) }
@@ -274,6 +275,7 @@ final class PrompterController: NSObject, NSWindowDelegate {
         PrompterListener.shared.release("prompter")
         PrompterListener.shared.clear()
         removeMonitors()
+        Awake.show("prompter", false)
         panel?.orderOut(nil)
     }
 
